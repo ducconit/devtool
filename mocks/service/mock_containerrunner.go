@@ -404,6 +404,69 @@ func (_c *MockContainerRunner_Recreate_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// Reset provides a mock function for the type MockContainerRunner
+func (_mock *MockContainerRunner) Reset(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error {
+	ret := _mock.Called(ctx, engine, cfg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Reset")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, domain.ManagedServiceConfig) error); ok {
+		r0 = returnFunc(ctx, engine, cfg)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockContainerRunner_Reset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Reset'
+type MockContainerRunner_Reset_Call struct {
+	*mock.Call
+}
+
+// Reset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - engine string
+//   - cfg domain.ManagedServiceConfig
+func (_e *MockContainerRunner_Expecter) Reset(ctx any, engine any, cfg any) *MockContainerRunner_Reset_Call {
+	return &MockContainerRunner_Reset_Call{Call: _e.mock.On("Reset", ctx, engine, cfg)}
+}
+
+func (_c *MockContainerRunner_Reset_Call) Run(run func(ctx context.Context, engine string, cfg domain.ManagedServiceConfig)) *MockContainerRunner_Reset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 domain.ManagedServiceConfig
+		if args[2] != nil {
+			arg2 = args[2].(domain.ManagedServiceConfig)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContainerRunner_Reset_Call) Return(err error) *MockContainerRunner_Reset_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockContainerRunner_Reset_Call) RunAndReturn(run func(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error) *MockContainerRunner_Reset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Restart provides a mock function for the type MockContainerRunner
 func (_mock *MockContainerRunner) Restart(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error {
 	ret := _mock.Called(ctx, engine, cfg)

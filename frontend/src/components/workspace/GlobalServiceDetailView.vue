@@ -7,6 +7,8 @@ import {
   Activity,
   Power,
   RotateCw,
+  RotateCcw,
+  AlertTriangle,
   ExternalLink,
   Copy,
   Check,
@@ -29,6 +31,14 @@ import {
 } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -51,6 +61,7 @@ const {
   setServiceDetailTab,
   toggleGlobalService,
   restartGlobalService,
+  resetGlobalService,
   updateGlobalServiceConfig,
   refreshGlobalServiceLogs,
   clearGlobalServiceLogs,
@@ -62,6 +73,8 @@ const isBusy = computed(() => Boolean(serviceActionLoading.value[service.value.i
 const effectiveWebUiUrl = computed(() => service.value.proxyWebUiUrl || service.value.webUiUrl);
 
 const iframeKey = ref(0);
+const resetDialogOpen = ref(false);
+const resetting = ref(false);
 const webUiReachable = ref(true);
 const probingWebUi = ref(false);
 const webUiFullscreen = ref(false);
@@ -367,6 +380,23 @@ async function handleRestart() {
   }
 }
 
+async function handleConfirmReset() {
+  if (resetting.value) return;
+  resetting.value = true;
+  try {
+    const updated = await resetGlobalService(service.value.id);
+    resetDialogOpen.value = false;
+    iframeKey.value += 1;
+    if (updated) {
+      toast.success(`Reset ${updated.name} thành công (đã xóa volume & khởi động lại mới tinh)`);
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Failed to reset service container");
+  } finally {
+    resetting.value = false;
+  }
+}
+
 async function handleOpenExternal() {
   const targetUrl = service.value.webUiUrl || service.value.proxyWebUiUrl;
   if (!targetUrl) return;
@@ -539,12 +569,26 @@ async function handleShellSubmit() {
             size="sm"
             variant="outline"
             data-testid="service-detail-restart-btn"
-            :disabled="isBusy"
+            :disabled="isBusy || resetting"
             class="h-7 px-2.5 text-xs font-mono border-border hover:border-primary/50 cursor-pointer disabled:opacity-50"
             @click="handleRestart"
           >
             <RotateCw :class="['w-3.5 h-3.5 mr-1.5', isBusy && 'animate-spin']" />
             Restart
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="service-detail-reset-btn"
+            :disabled="isBusy || resetting"
+            title="Xóa container + volume dữ liệu và khởi tạo lại mới tinh"
+            class="h-7 px-2.5 text-xs font-mono border-amber-500/40 text-amber-400 hover:bg-amber-500/10 cursor-pointer disabled:opacity-50"
+            @click="resetDialogOpen = true"
+          >
+            <RotateCcw :class="['w-3.5 h-3.5 mr-1.5', resetting && 'animate-spin']" />
+            Reset
           </Button>
 
           <Button
@@ -1352,5 +1396,54 @@ async function handleShellSubmit() {
         </template>
       </div>
     </section>
+
+    <Dialog v-model:open="resetDialogOpen">
+      <DialogContent data-testid="service-reset-confirm-dialog" class="sm:max-w-[460px] bg-card border-border">
+        <DialogHeader>
+          <DialogTitle class="flex items-center gap-2 text-base text-amber-400">
+            <AlertTriangle class="w-4 h-4 shrink-0" />
+            <span>Reset {{ service.name }} (Chạy lại mới tinh)</span>
+          </DialogTitle>
+          <DialogDescription class="text-xs text-muted-foreground leading-relaxed">
+            Thao tác này sẽ dừng và xóa container hiện tại, đồng thời <strong>xóa toàn bộ dữ liệu trong volume</strong> để khởi tạo lại service từ đầu. Các cấu hình port và network hiện tại vẫn được giữ nguyên.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="rounded-lg bg-[#060A14] border border-border p-3 space-y-1.5 font-mono text-[11px]">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-muted-foreground">Container:</span>
+            <span class="text-foreground">{{ service.containerName }}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-muted-foreground">Volume bị xóa:</span>
+            <span class="text-amber-300 truncate">{{ service.volumeHostPath || "none" }}</span>
+          </div>
+        </div>
+
+        <DialogFooter class="pt-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            :disabled="resetting"
+            class="cursor-pointer"
+            @click="resetDialogOpen = false"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            data-testid="service-reset-confirm-btn"
+            :disabled="resetting"
+            class="bg-rose-600 text-white hover:bg-rose-500 font-semibold cursor-pointer"
+            @click="handleConfirmReset"
+          >
+            <RotateCcw :class="['w-3.5 h-3.5 mr-1.5', resetting && 'animate-spin']" />
+            <span>{{ resetting ? "Resetting..." : "Xóa volume & Chạy lại" }}</span>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

@@ -141,7 +141,7 @@ func (s *systemService) InspectProjectDirectory(_ context.Context, dirPath strin
 		FolderName:   folderName,
 		Name:         folderName,
 		Code:         deriveProjectCode(folderName),
-		Domain:       slug + ".devtool.test",
+		Domain:       slug + ".test",
 		UseHTTPS:     false,
 		Branch:       detectGitBranch(expanded),
 		Runtime:      detectProjectRuntime(expanded),
@@ -202,7 +202,7 @@ func (s *systemService) InspectProjectDirectory(_ context.Context, dirPath strin
 				out.Domain = v
 			}
 		} else if strings.TrimSpace(cfg.Name) != "" {
-			out.Domain = slugifyProjectName(out.Name) + ".devtool.test"
+			out.Domain = slugifyProjectName(out.Name) + ".test"
 		}
 
 		if v := strings.TrimSpace(cfg.Branch); v != "" {
@@ -219,4 +219,40 @@ func (s *systemService) InspectProjectDirectory(_ context.Context, dirPath strin
 	}
 
 	return out, nil
+}
+
+// CreateProjectDirectory creates dirPath (expanding leading ~/ safely) if it does not already exist.
+func (s *systemService) CreateProjectDirectory(_ context.Context, dirPath string) (string, error) {
+	trimmed := strings.TrimSpace(dirPath)
+	if trimmed == "" {
+		return "", fmt.Errorf("%w: directory path is required", domain.ErrInvalidState)
+	}
+
+	expanded, err := expandHostVolumePath(trimmed)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(expanded) {
+		return "", fmt.Errorf("%w: project directory %q must be an absolute path or start with ~/", domain.ErrInvalidState, trimmed)
+	}
+	if expanded == filepath.Dir(expanded) {
+		return "", fmt.Errorf("%w: cannot use filesystem root %q as project directory", domain.ErrInvalidState, expanded)
+	}
+	if home, hErr := os.UserHomeDir(); hErr == nil && expanded == filepath.Clean(home) {
+		return "", fmt.Errorf("%w: cannot use home directory %q directly as project directory", domain.ErrInvalidState, expanded)
+	}
+
+	if info, statErr := os.Stat(expanded); statErr == nil {
+		if !info.IsDir() {
+			return "", fmt.Errorf("%w: path %q exists and is not a directory", domain.ErrInvalidState, expanded)
+		}
+		return expanded, nil
+	} else if !os.IsNotExist(statErr) {
+		return "", fmt.Errorf("stat project directory %q: %w", expanded, statErr)
+	}
+
+	if mkErr := os.MkdirAll(expanded, 0o755); mkErr != nil {
+		return "", fmt.Errorf("create project directory %q: %w", expanded, mkErr)
+	}
+	return expanded, nil
 }

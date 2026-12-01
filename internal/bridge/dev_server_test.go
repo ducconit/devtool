@@ -132,6 +132,13 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		Runtime:       "Go 1.27",
 		HasConfigFile: true,
 	}, nil).Once()
+	mockSystemSvc.On("CreateProjectDirectory", mock.Anything, "~/workspace/demo").Return("/home/dev/workspace/demo", nil).Once()
+	mockManagedSvc.On("ResetManagedService", mock.Anything, "global-grafana").Return(&domain.ManagedServiceState{
+		Config:   domain.ManagedServiceConfig{ID: "global-grafana", Name: "Grafana", ContainerName: "devtool-grafana"},
+		Running:  true,
+		Status:   "running",
+		Endpoint: ":3000",
+	}, nil).Once()
 
 	mockDBClientSvc.On("ListDatabaseConnections", mock.Anything).Return([]domain.DatabaseConnection{
 		{ID: "db-1", Name: "Prod PG", Driver: domain.DBDriverPostgres, Host: "10.0.0.5", Port: 5432, SSHEnabled: true},
@@ -471,6 +478,32 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	server.ServeHTTP(recTrustSSH, reqTrustSSH)
 	if recTrustSSH.Code != http.StatusOK {
 		t.Fatalf("expected status 200 for TrustSSHHostKey, got %d: %s", recTrustSSH.Code, recTrustSSH.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-17"
+	rpcBody.Args.MethodID = MethodCreateProjectDirectory
+	rpcBody.Args.Args = json.RawMessage(`["~/workspace/demo"]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqCreateDir := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqCreateDir.Host = "127.0.0.1:9246"
+	reqCreateDir.Header.Set("Content-Type", "application/json")
+	recCreateDir := httptest.NewRecorder()
+	server.ServeHTTP(recCreateDir, reqCreateDir)
+	if recCreateDir.Code != http.StatusOK || !bytes.Contains(recCreateDir.Body.Bytes(), []byte("/home/dev/workspace/demo")) {
+		t.Fatalf("expected status 200 and created path for CreateProjectDirectory, got %d: %s", recCreateDir.Code, recCreateDir.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-18"
+	rpcBody.Args.MethodID = MethodResetManagedService
+	rpcBody.Args.Args = json.RawMessage(`["global-grafana"]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqResetSvc := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqResetSvc.Host = "127.0.0.1:9246"
+	reqResetSvc.Header.Set("Content-Type", "application/json")
+	recResetSvc := httptest.NewRecorder()
+	server.ServeHTTP(recResetSvc, reqResetSvc)
+	if recResetSvc.Code != http.StatusOK || !bytes.Contains(recResetSvc.Body.Bytes(), []byte("devtool-grafana")) {
+		t.Fatalf("expected status 200 and devtool-grafana for ResetManagedService, got %d: %s", recResetSvc.Code, recResetSvc.Body.String())
 	}
 }
 

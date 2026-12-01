@@ -2,14 +2,19 @@ package service
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"devtool/internal/domain"
 )
 
 func TestServiceUIProxyManager_StripsFramingHeaders(t *testing.T) {
@@ -171,5 +176,226 @@ func TestContainerRunnerHelpers(t *testing.T) {
 		if got := qualifyImageName(tc.engine, tc.in); got != tc.want {
 			t.Fatalf("qualifyImageName(%q, %q) = %q, want %q", tc.engine, tc.in, got, tc.want)
 		}
+	}
+}
+
+func TestServiceUIProxyManager_RootDefaultPathDoesNotRedirectLoop(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Frame-Options", "deny")
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/login", http.StatusFound)
+			return
+		}
+		if r.URL.Path == "/login" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = io.WriteString(w, "<html><body><main>Grafana Login</main></body></html>")
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer upstream.Close()
+
+	parsedURL, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatalf("parse upstream url: %v", err)
+	}
+	port, err := strconv.Atoi(parsedURL.Port())
+	if err != nil {
+		t.Fatalf("parse upstream port: %v", err)
+	}
+
+	mgr := newServiceUIProxyManager()
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = mgr.Shutdown(ctx)
+	}()
+
+	proxyURL, err := mgr.EnsureProxy("global-grafana", port, serviceUIProxyOptions{DefaultPath: "/"})
+	if err != nil {
+		t.Fatalf("EnsureProxy failed: %v", err)
+	}
+	if !strings.HasSuffix(proxyURL, "/") {
+		t.Fatalf("expected proxyURL to end with /, got %q", proxyURL)
+	}
+
+	noRedirectClient := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	redirResp, err := noRedirectClient.Get(proxyURL)
+	if err != nil {
+		t.Fatalf("GET / via proxy failed: %v", err)
+	}
+	_ = redirResp.Body.Close()
+	if redirResp.StatusCode != http.StatusFound || redirResp.Header.Get("Location") != "/login" {
+		t.Fatalf("expected upstream 302 redirect to /login, got status=%d loc=%q", redirResp.StatusCode, redirResp.Header.Get("Location"))
+	}
+	if xfo := redirResp.Header.Get("X-Frame-Options"); xfo != "" {
+		t.Fatalf("expected X-Frame-Options stripped on redirect, got %q", xfo)
+	}
+
+	loginResp, err := http.Get(proxyURL)
+	if err != nil {
+		t.Fatalf("GET / following redirect failed: %v", err)
+	}
+	body, _ := io.ReadAll(loginResp.Body)
+	_ = loginResp.Body.Close()
+	if loginResp.StatusCode != http.StatusOK || !strings.Contains(string(body), "Grafana Login") {
+		t.Fatalf("expected 200 OK Grafana login page, got status=%d body=%q", loginResp.StatusCode, string(body))
+	}
+	if xfo := loginResp.Header.Get("X-Frame-Options"); xfo != "" {
+		t.Fatalf("expected X-Frame-Options stripped on login HTML, got %q", xfo)
+	}
+}
+
+func TestServiceUIProxyManager_GrafanaAutoLoginAndOriginRewrite(t *testing.T) {
+	var seenOrigin string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenOrigin = r.Header.Get("Origin")
+		w.Header().Set("X-Frame-Options", "deny")
+		switch r.URL.Path {
+		case "/login":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = io.WriteString(w, "<html><body><main>Grafana</main></body></html>")
+		case "/api/health":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"database":"ok"}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer upstream.Close()
+
+	parsedURL, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatalf("parse upstream url: %v", err)
+	}
+	port, err := strconv.Atoi(parsedURL.Port())
+	if err != nil {
+		t.Fatalf("parse upstream port: %v", err)
+	}
+
+	mgr := newServiceUIProxyManager()
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = mgr.Shutdown(ctx)
+	}()
+
+	proxyURL, err := mgr.EnsureProxy("global-grafana", port, serviceUIProxyOptions{
+		DefaultPath:     "/",
+		GrafanaUsername: "admin",
+		GrafanaPassword: "secret",
+	})
+	if err != nil {
+		t.Fatalf("EnsureProxy failed: %v", err)
+	}
+	baseURL := strings.TrimSuffix(proxyURL, "/")
+
+	// 1. Login HTML gets Grafana autologin script injected & X-Frame-Options stripped
+	resp, err := http.Get(baseURL + "/login")
+	if err != nil {
+		t.Fatalf("GET /login failed: %v", err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	html := string(body)
+	if !strings.Contains(html, `data-devtool-autologin="grafana"`) || !strings.Contains(html, `"admin"`) || !strings.Contains(html, `"secret"`) {
+		t.Fatalf("expected Grafana autologin script with credentials, got %q", html)
+	}
+	if xfo := resp.Header.Get("X-Frame-Options"); xfo != "" {
+		t.Fatalf("expected X-Frame-Options stripped, got %q", xfo)
+	}
+
+	// 2. JSON API response is never rewritten, and Origin header matching proxyURL is rewritten to target URL
+	req, err := http.NewRequest(http.MethodPost, baseURL+"/api/health", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatalf("new request failed: %v", err)
+	}
+	req.Header.Set("Origin", baseURL)
+	apiResp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST /api/health failed: %v", err)
+	}
+	apiBody, _ := io.ReadAll(apiResp.Body)
+	_ = apiResp.Body.Close()
+	if strings.Contains(string(apiBody), "<script") {
+		t.Fatalf("expected JSON response untouched, got %q", string(apiBody))
+	}
+	wantTargetOrigin := "http://127.0.0.1:" + parsedURL.Port()
+	if seenOrigin != wantTargetOrigin {
+		t.Fatalf("expected upstream Origin %q, got %q", wantTargetOrigin, seenOrigin)
+	}
+
+	// 3. Updating Grafana credentials dynamically reflects on subsequent HTML responses
+	if _, err := mgr.EnsureProxy("global-grafana", port, serviceUIProxyOptions{
+		DefaultPath:     "/",
+		GrafanaUsername: "ops_admin",
+		GrafanaPassword: "new_password",
+	}); err != nil {
+		t.Fatalf("second EnsureProxy failed: %v", err)
+	}
+	resp2, err := http.Get(baseURL + "/login")
+	if err != nil {
+		t.Fatalf("second GET /login failed: %v", err)
+	}
+	body2, _ := io.ReadAll(resp2.Body)
+	_ = resp2.Body.Close()
+	if !strings.Contains(string(body2), `"ops_admin"`) || !strings.Contains(string(body2), `"new_password"`) {
+		t.Fatalf("expected updated Grafana credentials in script, got %q", string(body2))
+	}
+}
+
+func TestResolveResettableHostVolumePath(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatalf("resolve home dir: %v", err)
+	}
+
+	for _, valid := range []struct {
+		raw  string
+		want string
+	}{
+		{raw: "~/.devtool/volumes/grafana", want: filepath.Join(home, ".devtool", "volumes", "grafana")},
+		{raw: "~/.devtool/volumes/sockudo/config", want: filepath.Join(home, ".devtool", "volumes", "sockudo", "config")},
+	} {
+		got, err := ResolveResettableHostVolumePath(valid.raw)
+		if err != nil || got != valid.want {
+			t.Fatalf("ResolveResettableHostVolumePath(%q) = (%q, %v), want (%q, nil)", valid.raw, got, err, valid.want)
+		}
+	}
+
+	for _, bad := range []string{
+		"",
+		"   ",
+		"../outside",
+		"/tmp/foo",
+		"~/Documents",
+		"~/.devtool",
+		"~/.devtool/volumes",
+		"~/.devtool/volumes/../ssh",
+	} {
+		if got, err := ResolveResettableHostVolumePath(bad); !errors.Is(err, domain.ErrInvalidState) {
+			t.Fatalf("ResolveResettableHostVolumePath(%q) = (%q, %v), want ErrInvalidState", bad, got, err)
+		}
+	}
+
+	// Verify symlink containment using an isolated temp root without touching ~/.devtool/volumes
+	tmpRoot := filepath.Join(t.TempDir(), "volumes")
+	outsideDir := filepath.Join(t.TempDir(), "outside")
+	if err := os.MkdirAll(tmpRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(outsideDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	symlinkVol := filepath.Join(tmpRoot, "linked-grafana")
+	if err := os.Symlink(outsideDir, symlinkVol); err != nil {
+		t.Fatalf("create symlink fixture: %v", err)
+	}
+	if _, err := resolveResettableHostVolumePathWithRoot(symlinkVol, tmpRoot); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for symlinked volume, got %v", err)
 	}
 }

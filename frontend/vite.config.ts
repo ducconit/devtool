@@ -59,6 +59,11 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    host: "127.0.0.1",
+    port: 4173,
+    proxy: {},
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

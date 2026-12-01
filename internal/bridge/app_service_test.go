@@ -274,8 +274,8 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 
 	// 10. Managed Services RPC (with stub runner)
 	managedList, err := bridgeSvc.ListManagedServices()
-	if err != nil || len(managedList) != 8 {
-		t.Fatalf("expected 8 managed services, got %d, err: %v", len(managedList), err)
+	if err != nil || len(managedList) != 13 {
+		t.Fatalf("expected 13 managed services, got %d, err: %v", len(managedList), err)
 	}
 }
 

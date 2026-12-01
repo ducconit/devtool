@@ -5,7 +5,7 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.goto("/");
   });
 
-  test("1. Initial page load renders 240px collapsible sidebar, 44px Context Header seam, cockpit, and status bar", async ({ page }) => {
+  test("1. Initial page load renders 240px collapsible sidebar, 44px Context Header seam, clean empty state, and status bar", async ({ page }) => {
     const rail = page.getByTestId("project-rail");
     const railHeader = page.getByTestId("project-rail-header");
     const mainHeader = page.locator("header");
@@ -27,66 +27,78 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     expect(Math.round(headerBox!.height)).toBe(44);
     expect(Math.round(railHeaderBox!.y + railHeaderBox!.height)).toBe(Math.round(headerBox!.y + headerBox!.height));
 
-    // Active project defaults to devtool (main, https://devtool.test)
-    await expect(page.getByTestId("active-project-name")).toHaveText("devtool");
-    await expect(page.getByTestId("active-project-branch")).toContainText("main");
-    await expect(page.getByTestId("active-project-domain")).toContainText("https://devtool.test");
-
-    // Workspace cockpit panes and status bar are visible, right inspector hidden by default
-    await expect(page.getByTestId("workspace-telemetry-ribbon")).toBeVisible();
-    await expect(page.getByTestId("active-agent-pane")).toBeVisible();
-    await expect(page.getByTestId("project-cli-pane")).toBeVisible();
-    await expect(page.getByTestId("local-stack-card")).toBeVisible();
-    await expect(page.getByTestId("linked-vps-card")).toBeVisible();
+    // Zero fake seed projects: starts cleanly with empty project prompt
+    await expect(page.getByTestId("active-project-name")).toHaveText("No Project Selected");
+    await expect(page.getByTestId("empty-projects-rail")).toBeVisible();
+    await expect(page.getByTestId("workspace-empty-state")).toBeVisible();
     await expect(page.getByTestId("workspace-status-bar")).toBeVisible();
     await expect(page.getByText("Inspector & Monitor")).toHaveCount(0);
   });
 
-  test("2. Switching projects isolates domain, branch, local stack, agents, and VPS targets", async ({ page }) => {
-    await page.getByTestId("project-pill-shop-api").click();
+  test("2. Creating and switching projects isolates domain, branch, runtime, and linked services", async ({ page }) => {
+    // Create first project with linked PostgreSQL
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("shop-api");
+    await page.getByTestId("project-link-svc-global-postgres").click();
+    await page.getByTestId("create-project-submit-btn").click();
 
     await expect(page.getByTestId("active-project-name")).toHaveText("shop-api");
-    await expect(page.getByTestId("active-project-branch")).toContainText("feat/checkout");
-    await expect(page.getByTestId("active-project-domain")).toContainText("https://shop.devtool.test");
-    await expect(page.getByTestId("local-stack-card")).toContainText("PHP 8.4");
-    await expect(page.getByTestId("linked-vps-card")).toContainText("shop-edge-tokyo");
+    await expect(page.getByTestId("active-project-domain")).toHaveText("http://shop-api.test");
+    await expect(page.getByTestId("project-linked-services-card")).toContainText("PostgreSQL");
 
-    // Switch back to devtool
-    await page.getByTestId("project-pill-devtool").click();
-    await expect(page.getByTestId("active-project-name")).toHaveText("devtool");
-    await expect(page.getByTestId("local-stack-card")).toContainText("Go 1.27");
-    await expect(page.getByTestId("linked-vps-card")).toContainText("prod-sg-01");
+    // Create second project with linked Redis and no PostgreSQL
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("billing-api");
+    await page.getByTestId("new-project-code-input").fill("BL");
+    await page.getByTestId("project-link-svc-global-redis").click();
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await expect(page.getByTestId("active-project-name")).toHaveText("billing-api");
+    await expect(page.getByTestId("project-linked-services-card")).toContainText("Redis");
+    await expect(page.getByTestId("project-service-row-global-postgres")).toHaveCount(0);
+
+    // Switch back to shop-api
+    await page.getByTestId("project-pill-shop-api").click();
+    await expect(page.getByTestId("active-project-name")).toHaveText("shop-api");
+    await expect(page.getByTestId("project-service-row-global-postgres")).toBeVisible();
+    await expect(page.getByTestId("project-service-row-global-redis")).toHaveCount(0);
   });
 
-  test("3. Interactive Workspace controls: Send Logs to Agent, prompt dispatch, CLI input, and service toggle", async ({ page }) => {
-    // 1. Toggle Redis service ON in Local Stack
-    const redisToggle = page.getByTestId("stack-toggle-dt-redis");
+  test("3. Project Detail view: link/unlink workstation services, toggle container, and delete project", async ({ page }) => {
+    await page.getByTestId("empty-create-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("core-api");
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await expect(page.getByTestId("workspace-telemetry-ribbon")).toBeVisible();
+    await expect(page.getByTestId("project-info-card")).toContainText("core-api");
+
+    // Link Redis -> appears in linked services -> toggle ON -> persists
+    await page.getByTestId("link-service-btn-global-redis").click();
+    await expect(page.getByTestId("project-service-row-global-redis")).toBeVisible();
+    const redisToggle = page.getByTestId("project-service-toggle-global-redis");
     await expect(redisToggle).toHaveAttribute("aria-checked", "false");
     await redisToggle.click();
     await expect(redisToggle).toHaveAttribute("aria-checked", "true");
 
-    // 2. Click "Send Logs to Agent"
-    await page.getByTestId("send-logs-to-agent-btn").click();
-    const promptInput = page.getByTestId("agent-prompt-input");
-    await expect(promptInput).toHaveValue(/Inspect recent logs for devtool/i);
-    await expect(page.getByTestId("composer-chip-logs")).toHaveClass(/bg-primary\/20/);
-
-    // 3. Dispatch prompt to active agent pane
-    await promptInput.fill("Verify TLS timeout config");
-    await page.getByTestId("agent-send-btn").click();
-    await expect(page.getByTestId("active-agent-pane")).toContainText("Verify TLS timeout config");
-    await expect(promptInput).toHaveValue("");
-
-    // 4. Execute command in embedded devtool-cli shell
-    const cliInput = page.getByTestId("project-cli-input");
-    await cliInput.fill("devtool status");
-    await cliInput.press("Enter");
-    await expect(page.getByTestId("project-cli-pane")).toContainText("project=devtool branch=main");
+    // 2-click delete confirmation removes project cleanly back to empty state
+    await page.getByTestId("project-delete-btn").click();
+    await expect(page.getByTestId("project-delete-btn")).toContainText("Confirm Delete");
+    await page.getByTestId("project-delete-btn").click();
+    await expect(page.getByTestId("workspace-empty-state")).toBeVisible();
   });
 
-  test("4. Tool mode navigation (Services, DB/DSN, VPS/SSH, Logs) & Add Isolated Project dialog", async ({ page }) => {
+  test("4. Tool mode navigation (Services, DB/DSN, VPS/SSH, Logs) renders honest empty/real views", async ({ page }) => {
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("billing-core");
+    await page.getByTestId("new-project-code-input").fill("BC");
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await expect(page.getByTestId("active-project-name")).toHaveText("billing-core");
+    await expect(page.getByTestId("project-pill-billing-core")).toContainText("BC");
+
     await page.getByTestId("tool-tab-services").click();
     await expect(page.getByTestId("project-services-view")).toBeVisible();
+    await expect(page.getByTestId("global-services-card")).toBeVisible();
 
     await page.getByTestId("tool-tab-dsn").click();
     await expect(page.getByTestId("project-dsn-view")).toBeVisible();
@@ -98,19 +110,21 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("project-logs-view")).toBeVisible();
 
     await page.getByTestId("tool-tab-workspace").click();
-    await expect(page.getByTestId("workspace-agents-column")).toBeVisible();
-
-    // Create a new isolated project workspace via '+' button
-    await page.getByTestId("add-project-btn").click();
-    await page.getByTestId("new-project-name-input").fill("billing-core");
-    await page.getByTestId("new-project-code-input").fill("BC");
-    await page.getByTestId("create-project-submit-btn").click();
-
-    await expect(page.getByTestId("active-project-name")).toHaveText("billing-core");
-    await expect(page.getByTestId("project-pill-billing-core")).toContainText("BC");
+    await expect(page.getByTestId("project-info-card")).toBeVisible();
   });
 
   test("5. Global Search (Ctrl+K) switches projects, toggles Right Inspector, and closes on Esc", async ({ page }) => {
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("alpha-core");
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("shop-api");
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await page.getByTestId("project-pill-alpha-core").click();
+    await expect(page.getByTestId("active-project-name")).toHaveText("alpha-core");
+
     await page.keyboard.press("Control+k");
     const modalInput = page.getByPlaceholder("Search projects, views, SSH, or actions... (Esc to close)");
     await expect(modalInput).toBeVisible();
@@ -316,55 +330,70 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
   });
 
   test("10. Workspace pinning, filtering, and sorting (default: recently updated)", async ({ page }) => {
+    // Seed 3 real projects sequentially (oldest -> newest): alpha-app, shop-api (running postgres), web-ui (idle)
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("alpha-app");
+    await page.getByTestId("project-link-svc-global-postgres").click();
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("shop-api");
+    await page.getByTestId("project-link-svc-global-mysql").click();
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("web-ui");
+    await page.getByTestId("create-project-submit-btn").click();
+
     const workspaceRows = page.locator('[data-testid="workspace-list"] > [data-testid^="project-row-"]');
 
-    // Default sort is "Recently updated": devtool -> shop-api -> web-ui
+    // Default sort is "Recently updated": web-ui -> shop-api -> alpha-app
     await expect(workspaceRows).toHaveCount(3);
-    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-devtool");
-    await expect(workspaceRows.nth(1)).toHaveAttribute("data-testid", "project-row-shop-api");
-    await expect(workspaceRows.nth(2)).toHaveAttribute("data-testid", "project-row-web-ui");
-
-    // Pin web-ui -> moves to top and persists across reload
-    await page.getByTestId("project-row-web-ui").hover();
-    await page.getByTestId("pin-project-web-ui").click();
     await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-web-ui");
+    await expect(workspaceRows.nth(1)).toHaveAttribute("data-testid", "project-row-shop-api");
+    await expect(workspaceRows.nth(2)).toHaveAttribute("data-testid", "project-row-alpha-app");
+
+    // Pin alpha-app -> moves to top and persists across reload
+    await page.getByTestId("project-row-alpha-app").hover();
+    await page.getByTestId("pin-project-alpha-app").click();
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-alpha-app");
 
     await page.reload();
-    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-web-ui");
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-alpha-app");
 
-    // Filter by Pinned -> only web-ui shown
+    // Filter by Pinned -> only alpha-app shown
     await page.getByTestId("workspace-filter-btn").click();
     await expect(page.getByTestId("workspace-filter-popover")).toBeVisible();
     await page.getByTestId("workspace-filter-pinned").click();
     await expect(workspaceRows).toHaveCount(1);
-    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-web-ui");
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-alpha-app");
 
-    // Filter by Running -> web-ui (idle) hidden, devtool & shop-api shown
+    // Filter by Running -> web-ui (no linked running services) hidden; alpha-app & shop-api shown
     await page.getByTestId("workspace-filter-running").click();
     await expect(workspaceRows).toHaveCount(2);
     await expect(page.getByTestId("project-row-web-ui")).toHaveCount(0);
 
-    // Reset back to All, close popover, & unpin web-ui
+    // Reset back to All, close popover, & unpin alpha-app
     await page.getByTestId("workspace-filter-all").click();
     await expect(workspaceRows).toHaveCount(3);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("workspace-filter-popover")).toHaveCount(0);
-    await page.getByTestId("pin-project-web-ui").click();
+    await page.getByTestId("pin-project-alpha-app").click();
 
-    // Sort by Name (Z -> A): web-ui -> shop-api -> devtool
+    // Sort by Name (Z -> A): web-ui -> shop-api -> alpha-app
     await page.getByTestId("workspace-filter-btn").click();
     await expect(page.getByTestId("workspace-filter-popover")).toBeVisible();
     await page.getByTestId("workspace-sort-name-desc").click();
     await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-web-ui");
     await expect(workspaceRows.nth(1)).toHaveAttribute("data-testid", "project-row-shop-api");
-    await expect(workspaceRows.nth(2)).toHaveAttribute("data-testid", "project-row-devtool");
+    await expect(workspaceRows.nth(2)).toHaveAttribute("data-testid", "project-row-alpha-app");
 
-    // Switch back to Recently updated, close popover, mutate shop-api -> shop-api moves to top
+    // Switch back to Recently updated, mutate alpha-app by linking Redis -> alpha-app moves to top
     await page.getByTestId("workspace-sort-recent").click();
     await page.keyboard.press("Escape");
-    await page.getByTestId("project-pill-shop-api").click();
-    await page.getByTestId("stack-toggle-sh-mail").click();
-    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-shop-api");
+    await page.getByTestId("project-pill-alpha-app").click();
+    await page.getByTestId("link-service-btn-global-redis").click();
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-alpha-app");
   });
 
   test("11. Resizable sidebar respects max/min width, clean 2-group Projects/Services layout, and bottom bar build metadata", async ({ page }) => {
@@ -377,19 +406,36 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("rail-search-btn")).toHaveCount(0);
     await expect(page.getByTestId("rail-settings-btn")).toHaveCount(0);
 
-    // Services group contains Database (PostgreSQL, MySQL, Redis, Valkey), RustFS, Meilisearch, OTEL, Sockudo
+    // Services group contains Database (PostgreSQL, MySQL, Redis, Valkey), Observability (OTEL, Grafana, VictoriaMetrics, VictoriaLogs, Vector, vmagent), and standalone services
     const servicesGroup = page.getByTestId("sidebar-services-group");
-    for (const label of ["PostgreSQL", "MySQL", "Redis", "Valkey", "RustFS", "Meilisearch", "OTEL", "Sockudo"]) {
+    const obsSubgroup = page.getByTestId("sidebar-service-category-observability");
+    await expect(obsSubgroup).toBeVisible();
+    for (const label of [
+      "PostgreSQL",
+      "MySQL",
+      "Redis",
+      "Valkey",
+      "Observability",
+      "OTEL",
+      "Grafana",
+      "VictoriaMetrics",
+      "VictoriaLogs",
+      "Vector",
+      "vmagent",
+      "RustFS",
+      "Meilisearch",
+      "Sockudo",
+    ]) {
       await expect(servicesGroup).toContainText(label);
     }
 
     // Toggle Meilisearch in sidebar and verify persistence across reload
     const meiliToggle = page.getByTestId("global-service-toggle-global-meilisearch");
-    await expect(servicesGroup).toContainText("3/8");
+    await expect(servicesGroup).toContainText("3/13");
     await meiliToggle.click();
-    await expect(servicesGroup).toContainText("4/8");
+    await expect(servicesGroup).toContainText("4/13");
     await page.reload();
-    await expect(page.getByTestId("sidebar-services-group")).toContainText("4/8");
+    await expect(page.getByTestId("sidebar-services-group")).toContainText("4/13");
 
     // Drag resize handle right past max width -> clamps strictly to 360px
     const handleBox = await handle.boundingBox();
@@ -545,8 +591,8 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("service-db-reveal-dsn").click();
     await expect(dsnCard).toContainText("devtool_local");
 
-    await page.getByTestId("project-pill-devtool").click();
-    await expect(page.getByTestId("active-agent-pane")).toBeVisible();
+    await page.getByTestId("tool-tab-workspace").click();
+    await expect(page.getByTestId("workspace-empty-state")).toBeVisible();
   });
 
   test("14. Live managed service backend hydration, proxy Web UI iframe, real logs, and container shell exec", async ({ page }) => {
@@ -638,6 +684,13 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
         const meiliState = baseStates().find((s) => s.config.id === "global-meilisearch");
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(meiliState) });
       }
+      if (methodID === 3228329653) {
+        const argID = String(payload?.args?.args?.[0] ?? "");
+        openedExternalUrls.push(`reset:${argID}`);
+        meiliRunning = true;
+        const meiliState = baseStates().find((s) => s.config.id === "global-meilisearch");
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(meiliState) });
+      }
       if (methodID === 3162614205) {
         const logLines = Array.from({ length: 29 }, (_, idx) => ({
           timestamp: `20:25:${String(idx).padStart(2, "0")}`,
@@ -724,6 +777,15 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await shellInput.fill("meilisearch --version");
     await shellInput.press("Enter");
     await expect(page.getByTestId("service-bottom-drawer")).toContainText("meilisearch 1.12.0 (podman exec)");
+
+    // Verify Reset Service confirmation modal & RPC invocation
+    await page.getByTestId("service-detail-reset-btn").click();
+    const resetDialog = page.getByTestId("service-reset-confirm-dialog");
+    await expect(resetDialog).toBeVisible();
+    await expect(resetDialog).toContainText("devtool-meilisearch");
+    await page.getByTestId("service-reset-confirm-btn").click();
+    await expect(resetDialog).toBeHidden();
+    await expect.poll(() => openedExternalUrls.includes("reset:global-meilisearch")).toBe(true);
   });
 
   test("15. Sockudo Realtime Control Deck: Multi-App CRUD, live stats, active channels, and HTTP event trigger", async ({ page }) => {
@@ -1208,12 +1270,22 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
   });
 
   test("17. Project Create: Quick vs Existing Folder with devtool.yml parsing, HTTP default domain & linked DBs/Services", async ({ page }) => {
+    const createDirArgs: string[] = [];
     await page.route("**/wails/runtime", async (route) => {
       const payload = route.request().postDataJSON() as {
         args?: { methodID?: number; args?: unknown[] };
       };
       const methodID = payload?.args?.methodID;
 
+      if (methodID === 37667558) {
+        const argPath = String(payload?.args?.args?.[0] ?? "");
+        createDirArgs.push(argPath);
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify("/home/dev/workspace/quick-app"),
+        });
+      }
       if (methodID === 276908968) {
         return route.fulfill({
           status: 200,
@@ -1251,7 +1323,7 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
             folder_name: "awesome-shop",
             name: "awesome-shop",
             code: "AW",
-            domain: "awesome-shop.devtool.test",
+            domain: "awesome-shop.test",
             use_https: false,
             branch: "feat/v2",
             runtime: "Go + Vite",
@@ -1267,15 +1339,28 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
 
     await page.goto("/");
 
-    // 1. Quick create -> defaults to http:// (no HTTPS) + allows linking service
+    // 1. Quick create -> defaults to http:// (no HTTPS), auto-derives Rail Code, omits branch/runtime inputs
     await page.getByTestId("add-project-btn").click();
+    await expect(page.locator("#proj-branch")).toHaveCount(0);
+    await expect(page.locator("#proj-runtime")).toHaveCount(0);
     await page.getByTestId("new-project-name-input").fill("quick-app");
-    await expect(page.getByTestId("new-project-domain-input")).toHaveValue("quick-app.devtool.test");
+    await expect(page.getByTestId("new-project-code-input")).toHaveValue("QA");
+    await expect(page.getByTestId("new-project-domain-input")).toHaveValue("quick-app.test");
+
+    // Manual Rail Code override sticks even when project name is updated afterward
+    await page.getByTestId("new-project-code-input").fill("QK");
+    await page.getByTestId("new-project-name-input").fill("quick-app-v2");
+    await expect(page.getByTestId("new-project-code-input")).toHaveValue("QK");
+    await page.getByTestId("new-project-name-input").fill("quick-app");
+
     await page.getByTestId("project-link-svc-global-redis").click();
     await page.getByTestId("create-project-submit-btn").click();
 
     await expect(page.getByTestId("active-project-name")).toHaveText("quick-app");
-    await expect(page.getByTestId("active-project-domain")).toHaveText("http://quick-app.devtool.test");
+    await expect(page.getByTestId("project-pill-quick-app")).toContainText("QK");
+    await expect(page.getByTestId("active-project-domain")).toHaveText("http://quick-app.test");
+    expect(createDirArgs).toEqual(["~/workspace/quick-app"]);
+    await expect(page.getByTestId("project-info-card")).toContainText("/home/dev/workspace/quick-app");
 
     // 2. Existing Folder mode -> pick folder -> auto-parse devtool.yml -> link DB & Services -> create
     await page.getByTestId("add-project-btn").click();
@@ -1285,13 +1370,14 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("existing-project-path-input")).toHaveValue("/home/dev/projects/awesome-shop");
     await expect(page.getByTestId("devtool-yml-badge")).toBeVisible();
     await expect(page.getByTestId("new-project-name-input")).toHaveValue("awesome-shop");
-    await expect(page.getByTestId("new-project-domain-input")).toHaveValue("awesome-shop.devtool.test");
+    await expect(page.getByTestId("new-project-code-input")).toHaveValue("AW");
+    await expect(page.getByTestId("new-project-domain-input")).toHaveValue("awesome-shop.test");
 
     await page.getByTestId("create-project-submit-btn").click();
 
     await expect(page.getByTestId("active-project-name")).toHaveText("awesome-shop");
     await expect(page.getByTestId("active-project-branch")).toHaveText("feat/v2");
-    await expect(page.getByTestId("active-project-domain")).toHaveText("http://awesome-shop.devtool.test");
+    await expect(page.getByTestId("active-project-domain")).toHaveText("http://awesome-shop.test");
 
     const linkedCard = page.getByTestId("workspace-linked-resources");
     await expect(linkedCard).toBeVisible();

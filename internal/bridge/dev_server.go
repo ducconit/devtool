@@ -21,6 +21,7 @@ const (
 	MethodCreateAgent                uint32 = 28843867
 	MethodCreateDSN                  uint32 = 4013933755
 	MethodCreateDomain               uint32 = 341630226
+	MethodCreateProjectDirectory     uint32 = 37667558
 	MethodCreateServer               uint32 = 521071081
 	MethodCreateService              uint32 = 2995843045
 	MethodCreateSockudoApp           uint32 = 3980136811
@@ -67,6 +68,7 @@ const (
 	MethodMarkNotificationAsRead     uint32 = 3357808448
 	MethodPickProjectDirectory       uint32 = 2999458843
 	MethodPingServer                 uint32 = 39678949
+	MethodResetManagedService        uint32 = 3228329653
 	MethodRestartManagedService      uint32 = 2808305317
 	MethodSaveDatabaseConnection     uint32 = 2245683478
 	MethodSendTestNotification       uint32 = 1494842467
@@ -291,6 +293,12 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 			resp, err = s.bridge.InspectProjectDirectory(dirPath)
 		}
 
+	case MethodCreateProjectDirectory:
+		var dirPath string
+		if err = parseArgs(argsRaw, &dirPath); err == nil {
+			resp, err = s.bridge.CreateProjectDirectory(dirPath)
+		}
+
 	case MethodPickProjectDirectory:
 		resp, err = s.bridge.PickProjectDirectory()
 
@@ -480,6 +488,12 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 		var id string
 		if err = parseArgs(argsRaw, &id); err == nil {
 			resp, err = s.bridge.RestartManagedService(id)
+		}
+
+	case MethodResetManagedService:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			resp, err = s.bridge.ResetManagedService(id)
 		}
 
 	case MethodUpdateManagedServiceConfig:

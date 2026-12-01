@@ -177,11 +177,13 @@ async function handleDeleteDatabase(connId: string) {
 }
 
 async function copyDomain() {
+  const domain = activeProject.value?.domain;
+  if (!domain) return;
   try {
-    await navigator.clipboard.writeText(activeProject.value.domain);
-    toast.success(`Copied ${activeProject.value.domain}`);
+    await navigator.clipboard.writeText(domain);
+    toast.success(`Copied ${domain}`);
   } catch {
-    toast.info(activeProject.value.domain);
+    toast.info(domain);
   }
 }
 
@@ -338,10 +340,11 @@ function handleClose() {
               data-testid="active-project-name"
               class="text-sm font-bold tracking-tight text-foreground truncate"
             >
-              {{ activeProject.name }}
+              {{ activeProject?.name || "No Project Selected" }}
             </span>
 
             <span
+              v-if="activeProject?.branch"
               data-testid="active-project-branch"
               class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-secondary/70 border border-border font-mono text-[11px] text-primary shrink-0"
             >
@@ -350,6 +353,7 @@ function handleClose() {
             </span>
 
             <button
+              v-if="activeProject?.domain"
               type="button"
               data-testid="active-project-domain"
               class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 font-mono text-[11px] text-emerald-400 hover:bg-emerald-500/15 transition-colors cursor-pointer shrink-0"
@@ -477,6 +481,8 @@ function handleClose() {
               :is="activeViewComponent"
               :key="activeToolTab === 'service-detail' ? `svc:${activeGlobalServiceId}` : activeToolTab === 'database-studio' ? `db:${activeDatabaseId}` : `${activeProjectId}:${activeToolTab}`"
               @edit-connection="handleEditDatabase"
+              @open-add-project="addProjectOpen = true"
+              @open-add-database="handleOpenAddDatabase"
             />
           </main>
 

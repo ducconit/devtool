@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import {
-  Terminal,
-  CornerDownLeft,
-  Layers,
-  Server,
-  Pause,
-  Play,
-  Send,
-  ArrowUpRight,
-  Lock,
+  FolderGit2,
+  GitBranch,
   Globe,
-  Cpu,
-  Maximize2,
-  Minimize2,
+  Layers,
   Database,
+  Server,
+  ScrollText,
+  Copy,
+  RefreshCw,
+  Trash2,
+  Plus,
+  Unlink,
+  ExternalLink,
+  Lock,
+  ShieldCheck,
+  ArrowUpRight,
 } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,520 +24,686 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useWorkspaceStore } from "@/composables/useWorkspaceStore";
+import { InspectProjectDirectory } from "../../../bindings/devtool/internal/bridge/devtoolservice";
+
+const emit = defineEmits<{
+  (e: "open-add-project"): void;
+  (e: "open-add-database"): void;
+}>();
 
 const {
   activeProject,
-  activeAgent,
   databaseConnections,
   globalServices,
-  composerDraft,
-  composerTags,
-  selectAgent,
-  toggleService,
-  toggleVpsTunnel,
-  toggleComposerTag,
-  injectLogsToComposer,
-  sendPromptToAgent,
-  toggleAgentRunState,
-  runProjectCliCommand,
-  openDatabaseConnection,
+  serviceActionLoading,
+  setToolTab,
+  updateProject,
+  deleteProject,
+  toggleProjectLinkedDatabase,
+  toggleProjectLinkedService,
+  toggleGlobalService,
   openGlobalService,
+  openDatabaseConnection,
 } = useWorkspaceStore();
 
-const cliInput = ref("");
-const cliExpanded = ref(false);
-const contextChips = ["@file", "@logs", "@dsn", "@vps"];
+const rescanning = ref(false);
+const confirmDelete = ref(false);
 
-const linkedDatabases = computed(() =>
-  (activeProject.value.linkedDatabaseIds ?? [])
+const linkedDatabases = computed(() => {
+  const proj = activeProject.value;
+  if (!proj) return [];
+  return (proj.linkedDatabaseIds ?? [])
     .map((id) => databaseConnections.value.find((db) => db.id === id))
-    .filter((db): db is NonNullable<typeof db> => Boolean(db)),
-);
+    .filter((db): db is NonNullable<typeof db> => Boolean(db));
+});
 
-const linkedGlobalServices = computed(() =>
-  (activeProject.value.linkedServiceIds ?? [])
+const unlinkedDatabases = computed(() => {
+  const proj = activeProject.value;
+  if (!proj) return [];
+  const linked = new Set(proj.linkedDatabaseIds ?? []);
+  return databaseConnections.value.filter((db) => !linked.has(db.id));
+});
+
+const linkedGlobalServices = computed(() => {
+  const proj = activeProject.value;
+  if (!proj) return [];
+  return (proj.linkedServiceIds ?? [])
     .map((id) => globalServices.value.find((svc) => svc.id === id))
-    .filter((svc): svc is NonNullable<typeof svc> => Boolean(svc)),
+    .filter((svc): svc is NonNullable<typeof svc> => Boolean(svc));
+});
+
+const unlinkedGlobalServices = computed(() => {
+  const proj = activeProject.value;
+  if (!proj) return [];
+  const linked = new Set(proj.linkedServiceIds ?? []);
+  return globalServices.value.filter((svc) => !linked.has(svc.id));
+});
+
+const runningLinkedServicesCount = computed(
+  () => linkedGlobalServices.value.filter((s) => s.enabled).length,
 );
 
-const enabledServicesCount = computed(
-  () => activeProject.value.services.filter((s) => s.enabled).length,
-);
-const runningAgentsCount = computed(
-  () => activeProject.value.agents.filter((a) => a.status === "running").length,
-);
-const onlineVpsCount = computed(
-  () => activeProject.value.vpsNodes.filter((v) => v.status === "online").length,
-);
-const activeTunnelsCount = computed(
-  () => activeProject.value.vpsNodes.filter((v) => v.tunnelActive).length,
+const linkedSshCount = computed(
+  () => linkedDatabases.value.filter((d) => Boolean(d.ssh_enabled)).length,
 );
 
-function handleSendPrompt() {
-  if (!activeAgent.value || !composerDraft.value.trim()) return;
-  sendPromptToAgent(activeProject.value.id, activeAgent.value.id, composerDraft.value);
-  toast.success(`Dispatched prompt to ${activeAgent.value.name}`);
-}
-
-function handleCliSubmit() {
-  if (!cliInput.value.trim()) return;
-  runProjectCliCommand(activeProject.value.id, cliInput.value);
-  cliInput.value = "";
-}
-
-function handleToggleService(serviceId: string) {
-  const svc = toggleService(activeProject.value.id, serviceId);
-  if (svc) {
-    toast.info(`${svc.name} is now ${svc.enabled ? "ON" : "OFF"}`);
-  }
-}
-
-async function handleCopyDomain() {
+async function copyText(text: string, label: string) {
+  if (!text) return;
   try {
-    await navigator.clipboard.writeText(activeProject.value.domain);
-    toast.success(`Copied ${activeProject.value.domain}`);
+    await navigator.clipboard.writeText(text);
+    toast.success(`Copied ${label}`);
   } catch {
-    toast.info(activeProject.value.domain);
+    toast.info(text);
   }
 }
 
-async function handleCopySsh(hostSpec: string) {
-  const cmd = `ssh ${hostSpec}`;
+function formatDbSummary(db: (typeof databaseConnections.value)[number]): string {
+  if (db.driver === "sqlite") {
+    return db.file_path || "~/.devtool/devtool.db";
+  }
+  return `${db.host || "127.0.0.1"}:${db.port}/${db.database || ""}`;
+}
+
+function buildDbDsn(db: (typeof databaseConnections.value)[number]): string {
+  if (db.driver === "sqlite") {
+    return `sqlite://${db.file_path || ""}`;
+  }
+  const auth = db.password ? `${db.username}:${db.password}@` : (db.username ? `${db.username}@` : "");
+  return `${db.driver}://${auth}${db.host}:${db.port}/${db.database}`;
+}
+
+async function handleToggleLinkedService(serviceId: string) {
   try {
-    await navigator.clipboard.writeText(cmd);
-    toast.success(`Copied SSH command: ${cmd}`);
-  } catch {
-    toast.info(cmd);
+    const svc = await toggleGlobalService(serviceId);
+    if (svc) {
+      toast.info(`${svc.name} (${svc.endpoint}) is now ${svc.enabled ? "ON" : "OFF"}`);
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Failed to toggle service container");
   }
 }
 
-function handleToggleTunnel(vpsId: string) {
-  const node = toggleVpsTunnel(activeProject.value.id, vpsId);
-  if (node) {
-    toast.success(`${node.name} tunnel ${node.tunnelActive ? "connected" : "closed"} (${node.tunnelSpec})`);
+function matchInspectedServiceIds(refs: string[]): string[] {
+  const matched: string[] = [];
+  for (const r of refs) {
+    const low = r.trim().toLowerCase();
+    if (!low) continue;
+    const found = globalServices.value.find(
+      (s) =>
+        s.id.toLowerCase() === low ||
+        s.id.toLowerCase() === `global-${low}` ||
+        s.name.toLowerCase() === low,
+    );
+    if (found && !matched.includes(found.id)) {
+      matched.push(found.id);
+    }
+  }
+  return matched;
+}
+
+function matchInspectedDatabaseIds(refs: string[]): string[] {
+  const matched: string[] = [];
+  for (const r of refs) {
+    const low = r.trim().toLowerCase();
+    if (!low) continue;
+    const found = databaseConnections.value.find(
+      (d) =>
+        d.id.toLowerCase() === low ||
+        d.name.toLowerCase() === low ||
+        d.driver.toLowerCase() === low,
+    );
+    if (found && !matched.includes(found.id)) {
+      matched.push(found.id);
+    }
+  }
+  return matched;
+}
+
+async function handleRescanDirectory() {
+  const proj = activeProject.value;
+  if (!proj || !proj.path) return;
+  rescanning.value = true;
+  try {
+    const info = await InspectProjectDirectory(proj.path);
+    if (!info) return;
+    const nextServices = Array.from(
+      new Set([
+        ...proj.linkedServiceIds,
+        ...matchInspectedServiceIds(info.service_refs ?? []),
+      ]),
+    );
+    const nextDatabases = Array.from(
+      new Set([
+        ...proj.linkedDatabaseIds,
+        ...matchInspectedDatabaseIds(info.database_refs ?? []),
+      ]),
+    );
+    updateProject(proj.id, {
+      branch: info.branch || proj.branch,
+      runtime: info.runtime || proj.runtime,
+      configSource: info.has_config_file ? "devtool.yml" : proj.configSource,
+      linkedServiceIds: nextServices,
+      linkedDatabaseIds: nextDatabases,
+    });
+    toast.success(
+      info.has_config_file
+        ? `Synced project metadata from ${info.config_file_path || "devtool.yml"}`
+        : `Refreshed directory metadata (${info.branch || proj.branch})`,
+    );
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Unable to inspect project directory");
+  } finally {
+    rescanning.value = false;
   }
 }
 
-function handleSendLogs() {
-  injectLogsToComposer(activeProject.value.id);
-  toast.info("Attached recent stack logs to agent prompt composer");
+function handleDeleteActiveProject() {
+  const proj = activeProject.value;
+  if (!proj) return;
+  if (!confirmDelete.value) {
+    confirmDelete.value = true;
+    setTimeout(() => {
+      confirmDelete.value = false;
+    }, 4000);
+    return;
+  }
+  const deletedName = proj.name;
+  confirmDelete.value = false;
+  deleteProject(proj.id);
+  toast.success(`Removed project "${deletedName}"`);
 }
 </script>
 
 <template>
   <div class="w-full h-full min-h-0 flex flex-col gap-3.5">
-    <!-- Top Compact Telemetry Ribbon -->
+    <!-- Empty State when no projects exist -->
     <div
-      data-testid="workspace-telemetry-ribbon"
-      class="grid grid-cols-2 xl:grid-cols-4 gap-2.5 shrink-0"
+      v-if="!activeProject"
+      data-testid="workspace-empty-state"
+      class="flex-1 min-h-[280px] flex items-center justify-center p-8"
     >
-      <div class="bg-[#0B1120] border border-border/80 rounded-lg px-3 py-2 flex items-center justify-between gap-2 min-w-0">
-        <div class="min-w-0">
-          <div class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Local Stack</div>
-          <div class="text-xs font-semibold text-foreground truncate mt-0.5">{{ activeProject.runtime }}</div>
+      <div class="max-w-md w-full rounded-xl border border-dashed border-border bg-[#0B1120]/70 p-6 text-center space-y-3">
+        <div class="w-10 h-10 rounded-lg bg-primary/10 border border-primary/30 text-primary flex items-center justify-center mx-auto">
+          <FolderGit2 class="w-5 h-5" />
         </div>
-        <div class="flex items-center gap-1.5 font-mono text-xs tabular-nums text-emerald-400 shrink-0">
-          <Layers class="w-3.5 h-3.5 text-primary" />
-          <span>{{ enabledServicesCount }}/{{ activeProject.services.length }}</span>
+        <div class="space-y-1">
+          <h2 class="text-sm font-bold text-foreground">No Project Selected</h2>
+          <p class="text-xs font-mono text-muted-foreground leading-relaxed">
+            Create a quick project or open an existing directory (with optional devtool.yml auto-detection) to manage linked services, databases, and logs.
+          </p>
         </div>
+        <Button
+          type="button"
+          size="sm"
+          data-testid="empty-create-project-btn"
+          class="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold text-xs cursor-pointer"
+          @click="emit('open-add-project')"
+        >
+          <Plus class="w-3.5 h-3.5 mr-1.5" />
+          New Project
+        </Button>
       </div>
-
-      <div class="bg-[#0B1120] border border-border/80 rounded-lg px-3 py-2 flex items-center justify-between gap-2 min-w-0">
-        <div class="min-w-0">
-          <div class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">AI Agents</div>
-          <div class="text-xs font-semibold text-foreground truncate mt-0.5">
-            {{ activeAgent?.name || "No active agent" }}
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5 font-mono text-xs tabular-nums text-primary shrink-0">
-          <Cpu class="w-3.5 h-3.5" />
-          <span>{{ runningAgentsCount }}/{{ activeProject.agents.length }}</span>
-        </div>
-      </div>
-
-      <div class="bg-[#0B1120] border border-border/80 rounded-lg px-3 py-2 flex items-center justify-between gap-2 min-w-0">
-        <div class="min-w-0">
-          <div class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Linked VPS</div>
-          <div class="text-xs font-semibold text-foreground truncate mt-0.5">
-            {{ activeTunnelsCount }} active {{ activeTunnelsCount === 1 ? "tunnel" : "tunnels" }}
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5 font-mono text-xs tabular-nums text-emerald-400 shrink-0">
-          <Server class="w-3.5 h-3.5 text-primary" />
-          <span>{{ onlineVpsCount }}/{{ activeProject.vpsNodes.length }}</span>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        class="bg-[#0B1120] border border-border/80 hover:border-primary/40 rounded-lg px-3 py-2 flex items-center justify-between gap-2 min-w-0 text-left transition-colors cursor-pointer"
-        title="Click to copy local TLS route"
-        @click="handleCopyDomain"
-      >
-        <div class="min-w-0">
-          <div class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Local Route</div>
-          <div class="text-xs font-mono text-emerald-400 truncate mt-0.5">{{ activeProject.domain }}</div>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <Globe class="w-3.5 h-3.5 text-muted-foreground" />
-        </div>
-      </button>
     </div>
 
-    <!-- Main Split Cockpit -->
-    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-      <!-- LEFT 8 COLS: Primary AI Agents + devtool-cli + Composer -->
-      <section
-        data-testid="workspace-agents-column"
-        class="lg:col-span-8 flex flex-col gap-3 min-h-0 min-w-0"
+    <template v-else>
+      <!-- Top Real Project Summary Ribbon -->
+      <div
+        data-testid="workspace-telemetry-ribbon"
+        class="grid grid-cols-2 xl:grid-cols-4 gap-2.5 shrink-0"
       >
-        <!-- Pane 1: Unified Active AI Agent Console -->
-        <div
-          v-if="activeAgent"
-          data-testid="active-agent-pane"
-          class="flex-1 min-h-[190px] flex flex-col rounded-xl border border-border bg-[#060A14] overflow-hidden"
-        >
-          <div class="px-3 py-2 border-b border-border/80 bg-[#0B1120] flex flex-wrap items-center justify-between gap-2 shrink-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <button
-                v-for="agent in activeProject.agents"
-                :key="agent.id"
-                type="button"
-                :data-testid="`agent-pill-${agent.id}`"
-                :class="[
-                  'px-2.5 py-1 rounded-md text-xs font-mono transition-colors cursor-pointer border flex items-center gap-1.5',
-                  activeAgent.id === agent.id
-                    ? 'bg-primary/15 text-primary border-primary/40 font-semibold'
-                    : 'bg-[#060A14] text-muted-foreground border-border hover:text-foreground'
-                ]"
-                @click="selectAgent(agent.id)"
-              >
-                <span
-                  :class="[
-                    'w-1.5 h-1.5 rounded-full',
-                    agent.status === 'running' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
-                  ]"
-                ></span>
-                <span>{{ agent.name }}</span>
-              </button>
-            </div>
-
-            <div class="flex items-center gap-2 font-mono text-xs">
-              <Badge variant="outline" class="font-mono text-[10px] border-border bg-[#060A14] text-muted-foreground">
-                tmux
-              </Badge>
-              <span class="hidden sm:inline text-[11px] text-muted-foreground">{{ activeAgent.branch }}</span>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                class="h-6 px-2 text-[11px] font-mono text-muted-foreground hover:text-foreground cursor-pointer"
-                @click="toggleAgentRunState(activeProject.id, activeAgent.id)"
-              >
-                <Pause v-if="activeAgent.status === 'running'" class="w-3 h-3 mr-1" />
-                <Play v-else class="w-3 h-3 mr-1" />
-                {{ activeAgent.status === 'running' ? "Pause" : "Resume" }}
-              </Button>
-            </div>
+        <div class="bg-[#0B1120] border border-border/80 rounded-lg px-3 py-2 flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Runtime &amp; Git</div>
+            <div class="text-xs font-semibold text-foreground truncate mt-0.5">{{ activeProject.runtime }}</div>
           </div>
+          <Badge variant="outline" class="font-mono text-[10px] border-border text-primary shrink-0 flex items-center gap-1">
+            <GitBranch class="w-2.5 h-2.5" />
+            <span>{{ activeProject.branch }}</span>
+          </Badge>
+        </div>
 
-          <div class="flex-1 overflow-y-auto p-3.5 font-mono text-xs leading-relaxed space-y-1 select-text">
-            <div
-              v-for="(line, idx) in activeAgent.lines"
-              :key="idx"
+        <button
+          type="button"
+          class="bg-[#0B1120] border border-border/80 hover:border-primary/40 rounded-lg px-3 py-2 flex items-center justify-between gap-2 min-w-0 text-left transition-colors cursor-pointer"
+          title="Click to copy local URL"
+          @click="copyText(activeProject.domain, activeProject.domain)"
+        >
+          <div class="min-w-0">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Virtual Domain</div>
+            <div class="text-xs font-mono text-emerald-400 truncate mt-0.5">{{ activeProject.domain }}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <Badge
+              variant="outline"
               :class="[
-                'rounded-r py-0.5',
-                line.kind === 'diff-add' && 'text-emerald-400 bg-emerald-500/8 border-l-2 border-emerald-400 pl-2 -ml-2',
-                line.kind === 'diff-del' && 'text-rose-400 bg-rose-500/8 border-l-2 border-rose-400 pl-2 -ml-2',
-                line.kind === 'success' && 'text-emerald-400 font-semibold',
-                line.kind === 'prompt' && 'text-primary font-semibold bg-primary/10 border-l-2 border-primary pl-2 -ml-2',
-                line.kind === 'cmd' && 'text-primary',
-                line.kind === 'info' && 'text-slate-300'
+                'font-mono text-[10px]',
+                activeProject.useHttps ? 'border-emerald-500/40 text-emerald-400' : 'border-border text-muted-foreground'
               ]"
             >
-              {{ line.text }}
+              {{ activeProject.useHttps ? "HTTPS" : "HTTP" }}
+            </Badge>
+            <Globe class="w-3.5 h-3.5 text-muted-foreground" />
+          </div>
+        </button>
+
+        <div class="bg-[#0B1120] border border-border/80 rounded-lg px-3 py-2 flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Linked Services</div>
+            <div class="text-xs font-semibold text-foreground truncate mt-0.5">
+              {{ runningLinkedServicesCount }} running
             </div>
+          </div>
+          <div class="flex items-center gap-1.5 font-mono text-xs tabular-nums text-emerald-400 shrink-0">
+            <Layers class="w-3.5 h-3.5 text-primary" />
+            <span>{{ runningLinkedServicesCount }}/{{ linkedGlobalServices.length }}</span>
           </div>
         </div>
 
-        <!-- Pane 2: Project devtool-cli Shell -->
-        <div
-          data-testid="project-cli-pane"
-          class="shrink-0 flex flex-col rounded-xl border border-border bg-[#060A14] overflow-hidden"
-        >
-          <div class="px-3 py-1.5 border-b border-border/80 bg-[#0B1120] flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 font-mono text-xs">
-              <span class="text-primary font-bold">&gt;_</span>
-              <span class="font-semibold text-foreground">devtool-cli</span>
-              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="font-mono text-[10px] text-muted-foreground hidden sm:inline">{{ activeProject.path }}</span>
-              <button
-                type="button"
-                class="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer"
-                :title="cliExpanded ? 'Compact CLI height' : 'Expand CLI height'"
-                @click="cliExpanded = !cliExpanded"
-              >
-                <Minimize2 v-if="cliExpanded" class="w-3 h-3" />
-                <Maximize2 v-else class="w-3 h-3" />
-              </button>
+        <div class="bg-[#0B1120] border border-border/80 rounded-lg px-3 py-2 flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Linked Databases</div>
+            <div class="text-xs font-semibold text-foreground truncate mt-0.5">
+              {{ linkedDatabases.length === 0 ? "None linked" : `${linkedDatabases.length} saved (${linkedSshCount} SSH)` }}
             </div>
           </div>
-
-          <div
-            :class="[
-              'p-3 font-mono text-xs leading-relaxed text-slate-300 space-y-0.5 overflow-y-auto select-text transition-[max-height] duration-200',
-              cliExpanded ? 'max-h-56' : 'max-h-32'
-            ]"
-          >
-            <div
-              v-for="(line, idx) in activeProject.cliHistory"
-              :key="idx"
-              :class="line.startsWith('$') ? 'text-primary font-semibold' : 'text-slate-300'"
-            >
-              {{ line }}
-            </div>
+          <div class="flex items-center gap-1.5 font-mono text-xs tabular-nums text-primary shrink-0">
+            <Database class="w-3.5 h-3.5" />
+            <span>{{ linkedDatabases.length }}</span>
           </div>
-
-          <form
-            class="px-3 py-2 border-t border-border/80 bg-[#0B1120]/40 flex items-center gap-2 font-mono text-xs"
-            @submit.prevent="handleCliSubmit"
-          >
-            <span class="text-primary font-bold">$</span>
-            <input
-              v-model="cliInput"
-              data-testid="project-cli-input"
-              type="text"
-              placeholder="devtool status | help | clear"
-              class="flex-1 bg-transparent text-foreground placeholder:text-muted-foreground/60 outline-none"
-            />
-          </form>
         </div>
+      </div>
 
-        <!-- Pane 3: Docked Prompt Composer -->
-        <form
-          data-testid="agent-prompt-composer"
-          class="shrink-0 rounded-xl bg-card border border-primary/45 focus-within:border-primary focus-within:shadow-[0_0_24px_rgba(147,197,253,0.16)] transition-all p-3 space-y-2"
-          @submit.prevent="handleSendPrompt"
-        >
-          <textarea
-            v-model="composerDraft"
-            data-testid="agent-prompt-input"
-            rows="2"
-            :placeholder="`Prompt ${activeAgent?.name || 'agent'} in ${activeProject.name} (${activeProject.branch})...`"
-            class="w-full resize-none bg-transparent text-xs text-foreground placeholder:text-muted-foreground/70 outline-none font-mono leading-relaxed"
-            @keydown.meta.enter.prevent="handleSendPrompt"
-            @keydown.ctrl.enter.prevent="handleSendPrompt"
-          ></textarea>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-border/60">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button
-                v-for="chip in contextChips"
-                :key="chip"
-                type="button"
-                :data-testid="`composer-chip-${chip.slice(1)}`"
-                :class="[
-                  'px-2 py-0.5 rounded-md font-mono text-[11px] border transition-colors cursor-pointer',
-                  composerTags.includes(chip)
-                    ? 'bg-primary/20 text-primary border-primary/50 font-semibold'
-                    : 'bg-[#060A14] text-muted-foreground border-border hover:text-foreground'
-                ]"
-                @click="toggleComposerTag(chip)"
-              >
-                {{ chip }}
-              </button>
-            </div>
-
-            <Button
-              type="submit"
-              size="sm"
-              data-testid="agent-send-btn"
-              class="h-7 px-3 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold text-xs cursor-pointer"
-            >
-              Send
-              <CornerDownLeft class="w-3.5 h-3.5 ml-1" />
-            </Button>
-          </div>
-        </form>
-      </section>
-
-      <!-- RIGHT 4 COLS: Operations Dock (Local Stack & Linked VPS) -->
-      <section class="lg:col-span-4 flex flex-col gap-3.5 min-h-0 min-w-0 lg:overflow-y-auto pr-0.5">
-        <!-- Project Local Stack -->
-        <Card data-testid="local-stack-card" class="bg-card border-border overflow-hidden py-0 gap-0 shrink-0">
-          <CardHeader class="px-3.5 py-2.5 border-b border-border/80 bg-[#0B1120] flex flex-row items-center justify-between">
-            <CardTitle class="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-              <Layers class="w-3.5 h-3.5 text-primary" />
-              Project Local Stack
-            </CardTitle>
-            <span class="font-mono text-[10px] text-muted-foreground truncate max-w-[140px]">
-              {{ activeProject.runtime }}
-            </span>
-          </CardHeader>
-
-          <CardContent class="p-3 space-y-2">
-            <div
-              v-for="svc in activeProject.services"
-              :key="svc.id"
-              :data-testid="`stack-service-${svc.id}`"
-              class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#060A14]/75 border border-border/80 hover:border-primary/30 transition-colors"
-            >
+      <!-- Main Split: Real Project Metadata & Linked Resources -->
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        <!-- LEFT 7 COLS: Project Config + Linked Services -->
+        <section class="lg:col-span-7 flex flex-col gap-3.5 min-h-0 min-w-0 lg:overflow-y-auto pr-0.5">
+          <!-- Project Metadata & Actions -->
+          <Card data-testid="project-info-card" class="bg-card border-border overflow-hidden py-0 gap-0 shrink-0">
+            <CardHeader class="px-4 py-2.5 border-b border-border/80 bg-[#0B1120] flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                <span
+                <FolderGit2 class="w-4 h-4 text-primary shrink-0" />
+                <CardTitle class="text-xs font-bold uppercase tracking-wider truncate">
+                  Project Details — {{ activeProject.name }}
+                </CardTitle>
+                <Badge
+                  v-if="activeProject.configSource"
+                  variant="outline"
+                  class="font-mono text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-300 shrink-0"
+                >
+                  {{ activeProject.configSource }}
+                </Badge>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  data-testid="project-rescan-btn"
+                  :disabled="rescanning || !activeProject.path"
+                  class="h-7 px-2.5 text-[11px] font-mono border-border hover:border-primary/40 hover:text-primary cursor-pointer"
+                  @click="handleRescanDirectory"
+                >
+                  <RefreshCw :class="['w-3 h-3 mr-1', rescanning && 'animate-spin']" />
+                  {{ rescanning ? "Scanning..." : "Re-scan" }}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  data-testid="project-delete-btn"
                   :class="[
-                    'w-2 h-2 rounded-full shrink-0',
-                    svc.enabled ? 'bg-emerald-400' : 'bg-amber-400'
+                    'h-7 px-2.5 text-[11px] font-mono cursor-pointer',
+                    confirmDelete
+                      ? 'border-rose-500 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
+                      : 'border-border text-muted-foreground hover:border-rose-500/40 hover:text-rose-300'
                   ]"
-                ></span>
-                <span class="text-xs font-semibold text-foreground truncate">{{ svc.name }}</span>
+                  @click="handleDeleteActiveProject"
+                >
+                  <Trash2 class="w-3 h-3 mr-1" />
+                  {{ confirmDelete ? "Confirm Delete" : "Delete" }}
+                </Button>
+              </div>
+            </CardHeader>
+
+            <CardContent class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
+              <div class="rounded-lg bg-[#060A14] border border-border/80 px-3 py-2 space-y-0.5 min-w-0 sm:col-span-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] uppercase tracking-wider text-muted-foreground">Directory Path</span>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 text-[10px] text-primary hover:underline cursor-pointer"
+                    @click="copyText(activeProject.path, 'project path')"
+                  >
+                    <Copy class="w-2.5 h-2.5" />
+                    Copy
+                  </button>
+                </div>
+                <div class="text-slate-200 truncate select-text">{{ activeProject.path }}</div>
               </div>
 
-              <div class="flex items-center gap-2.5 shrink-0">
-                <span class="font-mono text-[11px] tabular-nums text-muted-foreground">{{ svc.endpoint }}</span>
-                <Switch
-                  :data-testid="`stack-toggle-${svc.id}`"
-                  :model-value="svc.enabled"
-                  @update:model-value="handleToggleService(svc.id)"
-                />
+              <div class="rounded-lg bg-[#060A14] border border-border/80 px-3 py-2 space-y-0.5 min-w-0">
+                <span class="text-[10px] uppercase tracking-wider text-muted-foreground block">Virtual Domain</span>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-emerald-400 truncate select-text">{{ activeProject.domain }}</span>
+                  <Badge variant="outline" class="text-[10px] border-border shrink-0">
+                    {{ activeProject.useHttps ? "HTTPS" : "HTTP" }}
+                  </Badge>
+                </div>
               </div>
-            </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              data-testid="send-logs-to-agent-btn"
-              class="w-full mt-1 border-primary/40 text-primary hover:bg-primary/15 hover:text-primary font-semibold text-xs cursor-pointer"
-              @click="handleSendLogs"
-            >
-              <Send class="w-3.5 h-3.5 mr-1.5" />
-              Send Logs to Agent
-            </Button>
-          </CardContent>
-        </Card>
+              <div class="rounded-lg bg-[#060A14] border border-border/80 px-3 py-2 space-y-0.5 min-w-0">
+                <span class="text-[10px] uppercase tracking-wider text-muted-foreground block">Runtime &amp; Branch</span>
+                <div class="text-slate-200 truncate">{{ activeProject.runtime }} • {{ activeProject.branch }}</div>
+              </div>
+            </CardContent>
+          </Card>
 
-        <!-- Linked Databases & Global Services -->
-        <Card
-          v-if="linkedDatabases.length > 0 || linkedGlobalServices.length > 0"
-          data-testid="workspace-linked-resources"
-          class="bg-card border-border overflow-hidden py-0 gap-0 shrink-0"
-        >
-          <CardHeader class="px-3.5 py-2.5 border-b border-border/80 bg-[#0B1120] flex flex-row items-center justify-between">
-            <CardTitle class="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-              <Database class="w-3.5 h-3.5 text-primary" />
-              Linked Databases &amp; Services
-            </CardTitle>
-            <span v-if="activeProject.configSource" class="font-mono text-[10px] text-emerald-400">
-              {{ activeProject.configSource }}
-            </span>
-          </CardHeader>
+          <!-- Linked Services Management -->
+          <Card data-testid="project-linked-services-card" class="bg-card border-border overflow-hidden py-0 gap-0 shrink-0">
+            <CardHeader class="px-4 py-2.5 border-b border-border/80 bg-[#0B1120] flex flex-row items-center justify-between gap-2">
+              <CardTitle class="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                <Layers class="w-3.5 h-3.5 text-primary" />
+                Linked Services
+              </CardTitle>
+              <span class="font-mono text-[10px] tabular-nums text-muted-foreground">
+                {{ runningLinkedServicesCount }}/{{ linkedGlobalServices.length }} running
+              </span>
+            </CardHeader>
 
-          <CardContent class="p-3 flex flex-wrap gap-1.5">
-            <button
-              v-for="db in linkedDatabases"
-              :key="db.id"
-              type="button"
-              :data-testid="`linked-db-chip-${db.id}`"
-              class="px-2.5 py-1 rounded-md border border-primary/40 bg-primary/10 hover:bg-primary/20 text-[11px] font-mono text-primary flex items-center gap-1.5 cursor-pointer"
-              @click="openDatabaseConnection(db.id)"
-            >
-              <Database class="w-3 h-3" />
-              <span>{{ db.name }}</span>
-            </button>
+            <CardContent class="p-3.5 space-y-2.5">
+              <div
+                v-if="linkedGlobalServices.length === 0"
+                class="px-3 py-4 rounded-lg bg-[#060A14]/60 border border-dashed border-border text-xs text-muted-foreground text-center font-mono"
+              >
+                No workstation services linked to {{ activeProject.name }} yet.
+              </div>
 
-            <button
-              v-for="gSvc in linkedGlobalServices"
-              :key="gSvc.id"
-              type="button"
-              :data-testid="`linked-svc-chip-${gSvc.id}`"
-              class="px-2.5 py-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-[11px] font-mono text-emerald-300 flex items-center gap-1.5 cursor-pointer"
-              @click="openGlobalService(gSvc.id, 'ui')"
-            >
-              <span>{{ gSvc.name }}</span>
-              <span class="opacity-70">{{ gSvc.endpoint }}</span>
-            </button>
-          </CardContent>
-        </Card>
-
-        <!-- Linked VPS & Deploy -->
-        <Card data-testid="linked-vps-card" class="bg-card border-border overflow-hidden py-0 gap-0 shrink-0">
-          <CardHeader class="px-3.5 py-2.5 border-b border-border/80 bg-[#0B1120] flex flex-row items-center justify-between">
-            <CardTitle class="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-              <Server class="w-3.5 h-3.5 text-primary" />
-              Linked VPS &amp; Deploy
-            </CardTitle>
-            <span class="font-mono text-[10px] tabular-nums text-muted-foreground">
-              {{ activeProject.vpsNodes.length }} nodes
-            </span>
-          </CardHeader>
-
-          <CardContent class="p-3 space-y-2">
-            <div
-              v-if="activeProject.vpsNodes.length === 0"
-              class="px-3 py-4 rounded-lg bg-[#060A14]/60 border border-dashed border-border text-xs text-muted-foreground text-center font-mono"
-            >
-              No VPS linked to {{ activeProject.name }} yet.
-            </div>
-
-            <div
-              v-for="node in activeProject.vpsNodes"
-              :key="node.id"
-              :data-testid="`vps-row-${node.id}`"
-              class="p-2.5 rounded-lg bg-[#060A14]/75 border border-border/80 hover:border-primary/30 transition-colors space-y-2"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
+              <div
+                v-for="svc in linkedGlobalServices"
+                :key="svc.id"
+                :data-testid="`project-service-row-${svc.id}`"
+                class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#060A14]/80 border border-border/80 hover:border-primary/30 transition-colors"
+              >
+                <div class="flex items-center gap-2.5 min-w-0">
                   <span
                     :class="[
                       'w-2 h-2 rounded-full shrink-0',
-                      node.status === 'online' ? 'bg-emerald-400' : 'bg-amber-400'
+                      svc.enabled ? 'bg-emerald-400' : 'bg-slate-500'
                     ]"
                   ></span>
-                  <span class="text-xs font-semibold text-foreground truncate">{{ node.name }}</span>
-                </div>
-                <span class="font-mono text-[10px] tabular-nums text-primary shrink-0">{{ node.latencyMs }}ms</span>
-              </div>
-
-              <div class="flex items-center justify-between gap-2">
-                <div class="font-mono text-[11px] text-muted-foreground truncate">
-                  {{ node.os }} • {{ node.host }}
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-foreground truncate">{{ svc.name }}</div>
+                    <div class="text-[10px] font-mono text-muted-foreground truncate">
+                      v{{ svc.version }} • {{ svc.endpoint || "container" }}
+                    </div>
+                  </div>
                 </div>
 
-                <div class="flex items-center gap-1.5 shrink-0">
+                <div class="flex items-center gap-2 shrink-0">
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    class="h-6 px-2 text-[10px] font-mono border-border hover:border-primary/50 hover:text-primary cursor-pointer"
-                    @click="handleCopySsh(`${node.user}@${node.host}`)"
+                    class="h-6 px-2 text-[10px] font-mono border-border hover:border-primary/40 hover:text-primary cursor-pointer"
+                    @click="openGlobalService(svc.id, 'ui')"
                   >
-                    SSH
-                    <ArrowUpRight class="w-3 h-3 ml-0.5" />
+                    Open
+                    <ExternalLink class="w-2.5 h-2.5 ml-1" />
                   </Button>
                   <Button
                     type="button"
                     size="sm"
-                    :variant="node.tunnelActive ? 'default' : 'outline'"
-                    :class="[
-                      'h-6 px-2 text-[10px] font-mono cursor-pointer',
-                      node.tunnelActive
-                        ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                        : 'border-border hover:border-primary/50'
-                    ]"
-                    @click="handleToggleTunnel(node.id)"
+                    variant="ghost"
+                    title="Unlink service from project"
+                    class="h-6 px-1.5 text-[10px] font-mono text-muted-foreground hover:text-rose-300 cursor-pointer"
+                    @click="toggleProjectLinkedService(activeProject.id, svc.id)"
                   >
-                    <Lock class="w-2.5 h-2.5 mr-1" />
-                    {{ node.tunnelActive ? "Tunnel ON" : "Tunnel" }}
+                    <Unlink class="w-3 h-3" />
                   </Button>
+                  <Switch
+                    :data-testid="`project-service-toggle-${svc.id}`"
+                    :disabled="Boolean(serviceActionLoading[svc.id])"
+                    :model-value="svc.enabled"
+                    @update:model-value="handleToggleLinkedService(svc.id)"
+                  />
                 </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-    </div>
+
+              <!-- Quick Link Available Services -->
+              <div v-if="unlinkedGlobalServices.length > 0" class="pt-2 border-t border-border/60 space-y-1.5">
+                <span class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
+                  Link Workstation Service
+                </span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="svc in unlinkedGlobalServices"
+                    :key="svc.id"
+                    type="button"
+                    :data-testid="`link-service-btn-${svc.id}`"
+                    class="px-2 py-1 rounded border border-border bg-[#060A14] hover:border-primary/40 hover:text-primary text-[11px] font-mono text-muted-foreground flex items-center gap-1 transition-colors cursor-pointer"
+                    @click="toggleProjectLinkedService(activeProject.id, svc.id)"
+                  >
+                    <Plus class="w-3 h-3" />
+                    <span>{{ svc.name }}</span>
+                  </button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
+        <!-- RIGHT 5 COLS: Linked Databases & Quick Views -->
+        <section class="lg:col-span-5 flex flex-col gap-3.5 min-h-0 min-w-0 lg:overflow-y-auto pr-0.5">
+          <!-- Linked Databases -->
+          <Card data-testid="project-linked-databases-card" class="bg-card border-border overflow-hidden py-0 gap-0 shrink-0">
+            <CardHeader class="px-4 py-2.5 border-b border-border/80 bg-[#0B1120] flex flex-row items-center justify-between gap-2">
+              <CardTitle class="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                <Database class="w-3.5 h-3.5 text-primary" />
+                Linked Databases
+              </CardTitle>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                class="h-6 px-2 text-[10px] font-mono border-border hover:border-primary/40 hover:text-primary cursor-pointer"
+                @click="emit('open-add-database')"
+              >
+                <Plus class="w-2.5 h-2.5 mr-1" />
+                New DB
+              </Button>
+            </CardHeader>
+
+            <CardContent class="p-3.5 space-y-2.5">
+              <div
+                v-if="linkedDatabases.length === 0"
+                class="px-3 py-4 rounded-lg bg-[#060A14]/60 border border-dashed border-border text-xs text-muted-foreground text-center font-mono"
+              >
+                No database connections linked to {{ activeProject.name }} yet.
+              </div>
+
+              <div
+                v-for="db in linkedDatabases"
+                :key="db.id"
+                :data-testid="`project-db-row-${db.id}`"
+                class="p-2.5 rounded-lg bg-[#060A14]/80 border border-border/80 hover:border-primary/30 transition-colors space-y-1.5"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      class="w-2 h-2 rounded-full shrink-0"
+                      :style="{ backgroundColor: db.color || '#38BDF8' }"
+                    ></span>
+                    <span class="text-xs font-semibold text-foreground truncate">{{ db.name }}</span>
+                    <Badge variant="outline" class="font-mono text-[10px] uppercase border-primary/30 text-primary shrink-0">
+                      {{ db.driver }}
+                    </Badge>
+                    <Lock v-if="db.ssh_enabled" class="w-3 h-3 text-amber-400 shrink-0" title="SSH Tunnel enabled" />
+                    <ShieldCheck v-if="db.read_only" class="w-3 h-3 text-rose-400 shrink-0" title="Read-Only mode" />
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    title="Unlink database from project"
+                    class="h-6 px-1.5 text-[10px] font-mono text-muted-foreground hover:text-rose-300 cursor-pointer shrink-0"
+                    @click="toggleProjectLinkedDatabase(activeProject.id, db.id)"
+                  >
+                    <Unlink class="w-3 h-3" />
+                  </Button>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono text-[11px] text-muted-foreground truncate">
+                    {{ formatDbSummary(db) }}
+                  </span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      class="h-6 px-2 text-[10px] font-mono border-border hover:border-primary/40 cursor-pointer"
+                      @click="copyText(buildDbDsn(db), `${db.name} DSN`)"
+                    >
+                      <Copy class="w-2.5 h-2.5 mr-1" />
+                      DSN
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      class="h-6 px-2 text-[10px] font-mono border-primary/40 text-primary hover:bg-primary/15 cursor-pointer"
+                      @click="openDatabaseConnection(db.id)"
+                    >
+                      Studio
+                      <ArrowUpRight class="w-2.5 h-2.5 ml-0.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quick Link Available DBs -->
+              <div v-if="unlinkedDatabases.length > 0" class="pt-2 border-t border-border/60 space-y-1.5">
+                <span class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
+                  Link Saved Database
+                </span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="db in unlinkedDatabases"
+                    :key="db.id"
+                    type="button"
+                    :data-testid="`link-db-btn-${db.id}`"
+                    class="px-2 py-1 rounded border border-border bg-[#060A14] hover:border-primary/40 hover:text-primary text-[11px] font-mono text-muted-foreground flex items-center gap-1 transition-colors cursor-pointer"
+                    @click="toggleProjectLinkedDatabase(activeProject.id, db.id)"
+                  >
+                    <Plus class="w-3 h-3" />
+                    <span>{{ db.name }}</span>
+                  </button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <!-- Linked Resources Quick Access & Navigation -->
+          <Card
+            v-if="linkedDatabases.length > 0 || linkedGlobalServices.length > 0"
+            data-testid="workspace-linked-resources"
+            class="bg-card border-border overflow-hidden py-0 gap-0 shrink-0"
+          >
+            <CardHeader class="px-3.5 py-2.5 border-b border-border/80 bg-[#0B1120] flex flex-row items-center justify-between">
+              <CardTitle class="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                <Database class="w-3.5 h-3.5 text-primary" />
+                Linked Databases &amp; Services
+              </CardTitle>
+              <span v-if="activeProject.configSource" class="font-mono text-[10px] text-emerald-400">
+                {{ activeProject.configSource }}
+              </span>
+            </CardHeader>
+
+            <CardContent class="p-3 flex flex-wrap gap-1.5">
+              <button
+                v-for="db in linkedDatabases"
+                :key="db.id"
+                type="button"
+                :data-testid="`linked-db-chip-${db.id}`"
+                class="px-2.5 py-1 rounded-md border border-primary/40 bg-primary/10 hover:bg-primary/20 text-[11px] font-mono text-primary flex items-center gap-1.5 cursor-pointer"
+                @click="openDatabaseConnection(db.id)"
+              >
+                <Database class="w-3 h-3" />
+                <span>{{ db.name }}</span>
+              </button>
+
+              <button
+                v-for="gSvc in linkedGlobalServices"
+                :key="gSvc.id"
+                type="button"
+                :data-testid="`linked-svc-chip-${gSvc.id}`"
+                class="px-2.5 py-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-[11px] font-mono text-emerald-300 flex items-center gap-1.5 cursor-pointer"
+                @click="openGlobalService(gSvc.id, 'ui')"
+              >
+                <span>{{ gSvc.name }}</span>
+                <span class="opacity-70">{{ gSvc.endpoint }}</span>
+              </button>
+            </CardContent>
+          </Card>
+
+          <!-- Real Quick Navigation to Project Sub-views -->
+          <Card data-testid="project-quick-nav-card" class="bg-card border-border overflow-hidden py-0 gap-0 shrink-0">
+            <CardHeader class="px-3.5 py-2.5 border-b border-border/80 bg-[#0B1120]">
+              <CardTitle class="text-xs font-bold uppercase tracking-wider">Project Tools</CardTitle>
+            </CardHeader>
+            <CardContent class="p-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                class="p-2.5 rounded-lg bg-[#060A14] border border-border/80 hover:border-primary/40 text-left transition-colors cursor-pointer space-y-0.5"
+                @click="setToolTab('services')"
+              >
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <Layers class="w-3.5 h-3.5 text-primary" />
+                  <span>Services</span>
+                </div>
+                <div class="text-[10px] font-mono text-muted-foreground">Containers &amp; links</div>
+              </button>
+
+              <button
+                type="button"
+                class="p-2.5 rounded-lg bg-[#060A14] border border-border/80 hover:border-primary/40 text-left transition-colors cursor-pointer space-y-0.5"
+                @click="setToolTab('dsn')"
+              >
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <Database class="w-3.5 h-3.5 text-primary" />
+                  <span>DB / DSN</span>
+                </div>
+                <div class="text-[10px] font-mono text-muted-foreground">DSNs &amp; SQLite Vault</div>
+              </button>
+
+              <button
+                type="button"
+                class="p-2.5 rounded-lg bg-[#060A14] border border-border/80 hover:border-primary/40 text-left transition-colors cursor-pointer space-y-0.5"
+                @click="setToolTab('vps')"
+              >
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <Server class="w-3.5 h-3.5 text-primary" />
+                  <span>VPS / SSH</span>
+                </div>
+                <div class="text-[10px] font-mono text-muted-foreground">SSH hosts &amp; ping</div>
+              </button>
+
+              <button
+                type="button"
+                class="p-2.5 rounded-lg bg-[#060A14] border border-border/80 hover:border-primary/40 text-left transition-colors cursor-pointer space-y-0.5"
+                @click="setToolTab('logs')"
+              >
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <ScrollText class="w-3.5 h-3.5 text-primary" />
+                  <span>Logs</span>
+                </div>
+                <div class="text-[10px] font-mono text-muted-foreground">Live container logs</div>
+              </button>
+            </CardContent>
+          </Card>
+        </section>
+      </div>
+    </template>
   </div>
 </template>

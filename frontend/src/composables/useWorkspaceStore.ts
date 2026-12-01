@@ -6,6 +6,7 @@ import {
   GetSystemStats,
   ListDatabaseConnections,
   ListManagedServices,
+  ResetManagedService,
   RestartManagedService,
   SaveDatabaseConnection,
   StartManagedService,
@@ -25,60 +26,6 @@ export type ServiceDetailTab = "ui" | "config" | "inspect";
 export type WorkspaceFilterMode = "all" | "running" | "pinned";
 export type WorkspaceSortMode = "recent" | "name-asc" | "name-desc" | "services";
 
-export interface WorkspaceAgentLine {
-  kind: "cmd" | "diff-add" | "diff-del" | "success" | "info" | "prompt";
-  text: string;
-}
-
-export interface WorkspaceAgentSession {
-  id: string;
-  name: string;
-  cli: string;
-  status: "running" | "idle" | "stopped";
-  branch: string;
-  uptime: string;
-  lines: WorkspaceAgentLine[];
-}
-
-export interface WorkspaceServiceItem {
-  id: string;
-  name: string;
-  version: string;
-  endpoint: string;
-  kind: "runtime" | "database" | "cache" | "proxy" | "mail";
-  enabled: boolean;
-}
-
-export interface WorkspaceDsnItem {
-  id: string;
-  name: string;
-  serviceType: string;
-  rawDsn: string;
-  environment: string;
-  notes: string;
-}
-
-export interface WorkspaceVpsNode {
-  id: string;
-  name: string;
-  host: string;
-  port: number;
-  user: string;
-  os: string;
-  latencyMs: number;
-  status: "online" | "warning" | "offline";
-  tunnelActive: boolean;
-  tunnelSpec: string;
-}
-
-export interface WorkspaceLogEntry {
-  id: string;
-  timestamp: string;
-  level: "INFO" | "WARN" | "ERROR";
-  source: string;
-  message: string;
-}
-
 export interface ProjectWorkspace {
   id: string;
   code: string;
@@ -86,21 +33,13 @@ export interface ProjectWorkspace {
   path: string;
   branch: string;
   domain: string;
-  useHttps?: boolean;
+  useHttps: boolean;
   runtime: string;
-  status: "running" | "idle";
   pinned: boolean;
   updatedAt: number;
-  activeAgentId: string;
-  linkedDatabaseIds?: string[];
-  linkedServiceIds?: string[];
+  linkedDatabaseIds: string[];
+  linkedServiceIds: string[];
   configSource?: string;
-  agents: WorkspaceAgentSession[];
-  cliHistory: string[];
-  services: WorkspaceServiceItem[];
-  dsns: WorkspaceDsnItem[];
-  vpsNodes: WorkspaceVpsNode[];
-  logs: WorkspaceLogEntry[];
 }
 
 export const SIDEBAR_MIN_WIDTH = 200;
@@ -189,7 +128,7 @@ export interface AddProjectInput {
   configSource?: string;
 }
 
-const STORAGE_KEY = "devtool_workspaces_v1";
+const STORAGE_KEY = "devtool_workspaces_v2";
 const SIDEBAR_OPEN_STORAGE_KEY = "devtool_sidebar_open_v1";
 const SIDEBAR_WIDTH_STORAGE_KEY = "devtool_sidebar_width_v1";
 const GLOBAL_SERVICES_STORAGE_KEY = "devtool_global_services_v1";
@@ -502,6 +441,170 @@ function createInitialGlobalServices(): GlobalServiceItem[] {
         "OK",
       ],
     },
+    {
+      id: "global-grafana",
+      name: "Grafana",
+      category: "observability",
+      version: "11.6",
+      endpoint: ":3000",
+      description: "Metrics, logs & traces dashboards",
+      enabled: false,
+      uptime: "stopped",
+      containerName: "devtool-grafana",
+      image: "grafana/grafana:latest",
+      network: "devtool-net",
+      webUiUrl: "http://127.0.0.1:3000",
+      webUiLabel: "Grafana UI",
+      ports: [
+        { id: "grf-ui", label: "Grafana HTTP", hostIp: "127.0.0.1", hostPort: 3000, containerPort: 3000, protocol: "tcp" },
+      ],
+      envVars: [
+        { id: "grf-e1", key: "GF_SECURITY_ADMIN_USER", value: "admin" },
+        { id: "grf-e2", key: "GF_SECURITY_ADMIN_PASSWORD", value: "admin", secret: true },
+        { id: "grf-e3", key: "GF_USERS_ALLOW_SIGN_UP", value: "false" },
+        { id: "grf-e4", key: "GF_SECURITY_ALLOW_EMBEDDING", value: "true" },
+        { id: "grf-e5", key: "GF_SECURITY_COOKIE_SAMESITE", value: "disabled" },
+        { id: "grf-e6", key: "GF_PATHS_PROVISIONING", value: "/var/lib/grafana/provisioning" },
+        { id: "grf-e7", key: "GF_INSTALL_PLUGINS", value: "victoriametrics-logs-datasource" },
+      ],
+      volumeHostPath: "~/.devtool/volumes/grafana",
+      volumeContainerPath: "/var/lib/grafana",
+      memoryLimitMb: 512,
+      restartPolicy: "unless-stopped",
+      autoStart: false,
+      logs: [
+        { timestamp: "19:18:00", level: "INFO", message: "Grafana UI (:3000) configured" },
+      ],
+      shellHistory: [
+        "$ curl -s http://127.0.0.1:3000/api/health",
+        "{\"database\":\"ok\"}",
+      ],
+    },
+    {
+      id: "global-victoriametrics",
+      name: "VictoriaMetrics",
+      category: "observability",
+      version: "1.113",
+      endpoint: ":8428",
+      description: "Fast time-series database & PromQL engine",
+      enabled: false,
+      uptime: "stopped",
+      containerName: "devtool-victoriametrics",
+      image: "victoriametrics/victoria-metrics:latest",
+      network: "devtool-net",
+      webUiUrl: "http://127.0.0.1:8428/vmui",
+      webUiLabel: "VictoriaMetrics VMUI",
+      ports: [
+        { id: "vm-http", label: "HTTP / VMUI", hostIp: "127.0.0.1", hostPort: 8428, containerPort: 8428, protocol: "tcp" },
+      ],
+      envVars: [],
+      volumeHostPath: "~/.devtool/volumes/victoriametrics",
+      volumeContainerPath: "/victoria-metrics-data",
+      memoryLimitMb: 512,
+      restartPolicy: "unless-stopped",
+      autoStart: false,
+      logs: [
+        { timestamp: "19:18:10", level: "INFO", message: "VictoriaMetrics (:8428/vmui) configured" },
+      ],
+      shellHistory: [
+        "$ curl -s http://127.0.0.1:8428/health",
+        "OK",
+      ],
+    },
+    {
+      id: "global-victorialogs",
+      name: "VictoriaLogs",
+      category: "observability",
+      version: "1.15",
+      endpoint: ":9428",
+      description: "High-performance LogsQL log storage & query engine",
+      enabled: false,
+      uptime: "stopped",
+      containerName: "devtool-victorialogs",
+      image: "victoriametrics/victoria-logs:latest",
+      network: "devtool-net",
+      webUiUrl: "http://127.0.0.1:9428/select/vmui/",
+      webUiLabel: "VictoriaLogs VMUI",
+      ports: [
+        { id: "vl-http", label: "HTTP / LogsQL", hostIp: "127.0.0.1", hostPort: 9428, containerPort: 9428, protocol: "tcp" },
+      ],
+      envVars: [],
+      volumeHostPath: "~/.devtool/volumes/victorialogs",
+      volumeContainerPath: "/victoria-logs-data",
+      memoryLimitMb: 512,
+      restartPolicy: "unless-stopped",
+      autoStart: false,
+      logs: [
+        { timestamp: "19:18:20", level: "INFO", message: "VictoriaLogs (:9428/select/vmui/) configured" },
+      ],
+      shellHistory: [
+        "$ curl -s http://127.0.0.1:9428/health",
+        "OK",
+      ],
+    },
+    {
+      id: "global-vector",
+      name: "Vector",
+      category: "observability",
+      version: "0.45",
+      endpoint: ":8686",
+      description: "High-speed observability data pipeline & log router",
+      cliCommand: "curl -s http://127.0.0.1:8686/health",
+      enabled: false,
+      uptime: "stopped",
+      containerName: "devtool-vector",
+      image: "timberio/vector:latest-alpine",
+      network: "devtool-net",
+      ports: [
+        { id: "vec-api", label: "Vector API", hostIp: "127.0.0.1", hostPort: 8686, containerPort: 8686, protocol: "tcp" },
+      ],
+      envVars: [],
+      volumeHostPath: "~/.devtool/volumes/vector",
+      volumeContainerPath: "/etc/vector",
+      memoryLimitMb: 256,
+      restartPolicy: "unless-stopped",
+      autoStart: false,
+      logs: [
+        { timestamp: "19:18:30", level: "INFO", message: "Vector API (:8686) & /etc/vector/vector.yaml configured" },
+      ],
+      shellHistory: [
+        "$ curl -s http://127.0.0.1:8686/health",
+        "{\"ok\":true}",
+      ],
+    },
+    {
+      id: "global-vmagent",
+      name: "vmagent",
+      category: "observability",
+      version: "1.113",
+      endpoint: ":8429",
+      description: "Lightweight Prometheus-compatible metrics scraper & forwarder",
+      enabled: false,
+      uptime: "stopped",
+      containerName: "devtool-vmagent",
+      image: "victoriametrics/vmagent:latest",
+      network: "devtool-net",
+      webUiUrl: "http://127.0.0.1:8429/targets",
+      webUiLabel: "vmagent Targets",
+      ports: [
+        { id: "vma-http", label: "HTTP / Targets", hostIp: "127.0.0.1", hostPort: 8429, containerPort: 8429, protocol: "tcp" },
+      ],
+      envVars: [
+        { id: "vma-e1", key: "VMAGENT_REMOTE_WRITE_URL", value: "http://devtool-victoriametrics:8428/api/v1/write" },
+      ],
+      volumeHostPath: "~/.devtool/volumes/vmagent",
+      volumeContainerPath: "/etc/vmagent",
+      memoryLimitMb: 256,
+      restartPolicy: "unless-stopped",
+      autoStart: false,
+      logs: [
+        { timestamp: "19:18:40", level: "INFO", message: "vmagent (:8429/targets) & /etc/vmagent/prometheus.yml configured" },
+      ],
+      shellHistory: [
+        "$ curl -s http://127.0.0.1:8429/targets",
+        "OK",
+      ],
+    },
   ];
 }
 
@@ -625,272 +728,38 @@ function nowStamp(): string {
   return new Date().toTimeString().slice(0, 8);
 }
 
-function createInitialProjects(): ProjectWorkspace[] {
-  const now = Date.now();
-  return [
-    {
-      id: "devtool",
-      code: "DT",
-      name: "devtool",
-      path: "~/Workspace/labs/devtool",
-      branch: "main",
-      domain: "https://devtool.test",
-      runtime: "Go 1.27 + Wails v3",
-      status: "running",
-      pinned: false,
-      updatedAt: now - 60_000,
-      activeAgentId: "dt-claude",
-      agents: [
-        {
-          id: "dt-claude",
-          name: "Claude Code",
-          cli: "claude",
-          status: "running",
-          branch: "main",
-          uptime: "14m",
-          lines: [
-            { kind: "info", text: "Refactoring internal/proxy/router.go..." },
-            { kind: "diff-del", text: "-  tlsTimeout := 5 * time.Second" },
-            { kind: "diff-add", text: "+  tlsTimeout := 30 * time.Second" },
-            { kind: "success", text: "✓ go test -timeout 60s ./internal/... (8 passed)" },
-          ],
-        },
-        {
-          id: "dt-codex",
-          name: "Codex CLI",
-          cli: "codex",
-          status: "idle",
-          branch: "main",
-          uptime: "idle",
-          lines: [
-            { kind: "info", text: "Ready on ~/Workspace/labs/devtool (main)" },
-            { kind: "cmd", text: "$ devtool-cli status --json" },
-            { kind: "success", text: "✓ Workspace schema v3 synced" },
-          ],
-        },
-      ],
-      cliHistory: [
-        "$ devtool-cli status",
-        "SERVICE         PORT    STATUS    UPTIME",
-        "api-server      :8080   healthy   4h 12m",
-        "postgres-17     :5432   healthy   4h 12m",
-        "tls-proxy       :443    active    4h 12m",
-      ],
-      services: [
-        { id: "dt-go", name: "Go 1.27", version: "1.27.3", endpoint: ":8080", kind: "runtime", enabled: true },
-        { id: "dt-pg", name: "Postgres 17", version: "17.2", endpoint: ":5432", kind: "database", enabled: true },
-        { id: "dt-redis", name: "Redis", version: "7.4", endpoint: ":6379", kind: "cache", enabled: false },
-        { id: "dt-tls", name: "TLS", version: "local-ca", endpoint: "*.test", kind: "proxy", enabled: true },
-      ],
-      dsns: [
-        {
-          id: "dt-dsn-pg",
-          name: "DevTool Postgres Local",
-          serviceType: "postgresql",
-          rawDsn: "postgres://devtool:localpass123@127.0.0.1:5432/devtool?sslmode=disable",
-          environment: "local",
-          notes: "Primary isolated SQL/Postgres container",
-        },
-        {
-          id: "dt-dsn-redis",
-          name: "DevTool Redis Cache",
-          serviceType: "redis",
-          rawDsn: "redis://:localcache@127.0.0.1:6379/0",
-          environment: "local",
-          notes: "Queue & ephemeral session store",
-        },
-      ],
-      vpsNodes: [
-        {
-          id: "dt-vps-sg",
-          name: "prod-sg-01",
-          host: "103.82.14.21",
-          port: 22,
-          user: "deploy",
-          os: "Ubuntu 24.04",
-          latencyMs: 14,
-          status: "online",
-          tunnelActive: false,
-          tunnelSpec: "15432:127.0.0.1:5432",
-        },
-        {
-          id: "dt-vps-eu",
-          name: "staging-eu-02",
-          host: "46.101.88.9",
-          port: 22,
-          user: "ubuntu",
-          os: "Debian 12",
-          latencyMs: 38,
-          status: "warning",
-          tunnelActive: false,
-          tunnelSpec: "18080:127.0.0.1:8080",
-        },
-      ],
-      logs: [
-        { id: "dt-l1", timestamp: "18:40:12", level: "INFO", source: "tls-proxy", message: "TLS route https://devtool.test -> 127.0.0.1:8080 ready" },
-        { id: "dt-l2", timestamp: "18:41:03", level: "INFO", source: "postgres-17", message: "Checkpoint complete, 0 active locks" },
-        { id: "dt-l3", timestamp: "18:41:45", level: "WARN", source: "staging-eu-02", message: "SSH probe latency elevated (38ms -> 62ms)" },
-        { id: "dt-l4", timestamp: "18:42:10", level: "ERROR", source: "redis", message: "Redis cache stopped by user policy" },
-      ],
-    },
-    {
-      id: "shop-api",
-      code: "SH",
-      name: "shop-api",
-      path: "~/Workspace/apps/shop-api",
-      branch: "feat/checkout",
-      domain: "https://shop.devtool.test",
-      runtime: "PHP 8.4 + FrankenPHP",
-      status: "running",
-      pinned: false,
-      updatedAt: now - 120_000,
-      activeAgentId: "sh-antigravity",
-      agents: [
-        {
-          id: "sh-antigravity",
-          name: "Antigravity",
-          cli: "antigravity",
-          status: "running",
-          branch: "feat/checkout",
-          uptime: "28m",
-          lines: [
-            { kind: "info", text: "Inspecting CheckoutController & Stripe webhook idempotency..." },
-            { kind: "diff-add", text: "+  $lock = Cache::lock('order:' . $orderId, 15);" },
-            { kind: "success", text: "✓ php artisan test --filter=CheckoutTest (14 passed)" },
-          ],
-        },
-      ],
-      cliHistory: [
-        "$ devtool-cli status --project shop-api",
-        "SERVICE         PORT    STATUS    UPTIME",
-        "frankenphp      :8081   healthy   2h 05m",
-        "mysql-8.4       :3306   healthy   2h 05m",
-        "mailpit         :8025   healthy   2h 05m",
-      ],
-      services: [
-        { id: "sh-php", name: "PHP 8.4", version: "8.4.4", endpoint: ":8081", kind: "runtime", enabled: true },
-        { id: "sh-mysql", name: "MySQL 8.4", version: "8.4.3", endpoint: ":3306", kind: "database", enabled: true },
-        { id: "sh-mail", name: "Mailpit", version: "1.22", endpoint: ":8025", kind: "mail", enabled: true },
-        { id: "sh-tls", name: "TLS", version: "local-ca", endpoint: "*.test", kind: "proxy", enabled: true },
-      ],
-      dsns: [
-        {
-          id: "sh-dsn-mysql",
-          name: "Shop MySQL Local",
-          serviceType: "mysql",
-          rawDsn: "mysql://shop:secret_shop@127.0.0.1:3306/shop_api",
-          environment: "local",
-          notes: "Branch-isolated checkout database",
-        },
-      ],
-      vpsNodes: [
-        {
-          id: "sh-vps-edge",
-          name: "shop-edge-tokyo",
-          host: "172.104.92.18",
-          port: 22,
-          user: "forge",
-          os: "Ubuntu 24.04",
-          latencyMs: 22,
-          status: "online",
-          tunnelActive: true,
-          tunnelSpec: "13306:127.0.0.1:3306",
-        },
-      ],
-      logs: [
-        { id: "sh-l1", timestamp: "18:38:02", level: "INFO", source: "frankenphp", message: "Worker pool warmed (4 threads)" },
-        { id: "sh-l2", timestamp: "18:39:19", level: "INFO", source: "mailpit", message: "Captured test receipt email -> order#9941" },
-      ],
-    },
-    {
-      id: "web-ui",
-      code: "WB",
-      name: "web-ui",
-      path: "~/Workspace/apps/web-ui",
-      branch: "chore/tokens",
-      domain: "https://web.devtool.test",
-      runtime: "Node 26 + Vite 8",
-      status: "idle",
-      pinned: false,
-      updatedAt: now - 180_000,
-      activeAgentId: "wb-gemini",
-      agents: [
-        {
-          id: "wb-gemini",
-          name: "Gemini CLI",
-          cli: "gemini",
-          status: "idle",
-          branch: "chore/tokens",
-          uptime: "idle",
-          lines: [
-            { kind: "info", text: "Waiting for prompt in ~/Workspace/apps/web-ui" },
-            { kind: "cmd", text: "$ pnpm run typecheck" },
-            { kind: "success", text: "✓ Zero TypeScript errors" },
-          ],
-        },
-      ],
-      cliHistory: [
-        "$ devtool-cli status --project web-ui",
-        "SERVICE         PORT    STATUS    UPTIME",
-        "vite-dev        :5173   stopped   --",
-        "tls-proxy       :443    ready     --",
-      ],
-      services: [
-        { id: "wb-node", name: "Vite Dev", version: "8.3.5", endpoint: ":5173", kind: "runtime", enabled: false },
-        { id: "wb-tls", name: "TLS", version: "local-ca", endpoint: "*.test", kind: "proxy", enabled: true },
-      ],
-      dsns: [
-        {
-          id: "wb-dsn-api",
-          name: "Upstream API Endpoint",
-          serviceType: "http",
-          rawDsn: "https://api.devtool.test/v1?token=dev_preview_token",
-          environment: "local",
-          notes: "Local gateway endpoint",
-        },
-      ],
-      vpsNodes: [
-        {
-          id: "wb-vps-cdn",
-          name: "cdn-origin-01",
-          host: "139.59.41.77",
-          port: 22,
-          user: "deploy",
-          os: "Alpine 3.21",
-          latencyMs: 19,
-          status: "online",
-          tunnelActive: false,
-          tunnelSpec: "15173:127.0.0.1:5173",
-        },
-      ],
-      logs: [
-        { id: "wb-l1", timestamp: "18:20:00", level: "INFO", source: "vite-dev", message: "Vite server stopped cleanly" },
-      ],
-    },
-  ];
-}
-
 function loadStoredProjects(): ProjectWorkspace[] {
-  if (typeof window === "undefined") return createInitialProjects();
+  if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialProjects();
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    if (Array.isArray(parsed)) {
       const baseNow = Date.now();
-      return parsed.map((p, idx) => ({
-        ...(p as ProjectWorkspace),
-        pinned: Boolean((p as Partial<ProjectWorkspace>).pinned),
-        updatedAt:
-          typeof (p as Partial<ProjectWorkspace>).updatedAt === "number"
-            ? (p as ProjectWorkspace).updatedAt
-            : baseNow - (idx + 1) * 60_000,
-      }));
+      return parsed.map((p, idx) => {
+        const rec = p as Partial<ProjectWorkspace>;
+        const domain = typeof rec.domain === "string" ? rec.domain : "";
+        return {
+          id: typeof rec.id === "string" ? rec.id : `proj-${idx}`,
+          code: typeof rec.code === "string" ? rec.code : "PR",
+          name: typeof rec.name === "string" ? rec.name : "project",
+          path: typeof rec.path === "string" ? rec.path : "",
+          branch: typeof rec.branch === "string" ? rec.branch : "main",
+          domain,
+          useHttps: typeof rec.useHttps === "boolean" ? rec.useHttps : /^https:\/\//i.test(domain),
+          runtime: typeof rec.runtime === "string" ? rec.runtime : "Go 1.27",
+          pinned: Boolean(rec.pinned),
+          updatedAt: typeof rec.updatedAt === "number" ? rec.updatedAt : baseNow - (idx + 1) * 60_000,
+          linkedDatabaseIds: Array.isArray(rec.linkedDatabaseIds) ? rec.linkedDatabaseIds.filter((id): id is string => typeof id === "string") : [],
+          linkedServiceIds: Array.isArray(rec.linkedServiceIds) ? rec.linkedServiceIds.filter((id): id is string => typeof id === "string") : [],
+          configSource: typeof rec.configSource === "string" ? rec.configSource : undefined,
+        };
+      });
     }
   } catch {
-    // Fallback to clean defaults on corrupt storage
+    // Fallback to clean empty list on corrupt storage
   }
-  return createInitialProjects();
+  return [];
 }
 
 function loadStoredDatabaseConnections(): DatabaseConnection[] {
@@ -907,7 +776,7 @@ function loadStoredDatabaseConnections(): DatabaseConnection[] {
 }
 
 const projects = ref<ProjectWorkspace[]>(loadStoredProjects());
-const activeProjectId = ref<string>(projects.value[0]?.id ?? "devtool");
+const activeProjectId = ref<string>(projects.value[0]?.id ?? "");
 const activeToolTab = ref<WorkspaceToolTab>("workspace");
 const databaseConnections = ref<DatabaseConnection[]>(loadStoredDatabaseConnections());
 const activeDatabaseId = ref<string>(databaseConnections.value[0]?.id ?? "");
@@ -917,8 +786,6 @@ const sidebarWidth = ref<number>(loadStoredSidebarWidth());
 const globalServices = ref<GlobalServiceItem[]>(loadStoredGlobalServices());
 const activeGlobalServiceId = ref<string>(globalServices.value[0]?.id ?? "global-postgres");
 const activeServiceDetailTab = ref<ServiceDetailTab>("ui");
-const composerDraft = ref<string>("");
-const composerTags = ref<string[]>(["@file"]);
 const systemStats = ref<SystemStats | null>(null);
 const backendManagedServicesReady = ref<boolean>(false);
 const serviceActionLoading = ref<Record<string, boolean>>({});
@@ -1092,14 +959,8 @@ function persistProjects() {
 }
 
 export function useWorkspaceStore() {
-  const activeProject = computed<ProjectWorkspace>(() => {
-    return projects.value.find((p) => p.id === activeProjectId.value) ?? projects.value[0];
-  });
-
-  const activeAgent = computed<WorkspaceAgentSession | undefined>(() => {
-    const proj = activeProject.value;
-    if (!proj) return undefined;
-    return proj.agents.find((a) => a.id === proj.activeAgentId) ?? proj.agents[0];
+  const activeProject = computed<ProjectWorkspace | null>(() => {
+    return projects.value.find((p) => p.id === activeProjectId.value) ?? projects.value[0] ?? null;
   });
 
   const activeGlobalService = computed<GlobalServiceItem>(() => {
@@ -1238,6 +1099,40 @@ export function useWorkspaceStore() {
     return svc;
   }
 
+  async function resetGlobalService(serviceId: string): Promise<GlobalServiceItem | undefined> {
+    const svc = globalServices.value.find((s) => s.id === serviceId);
+    if (!svc) return undefined;
+
+    if (backendManagedServicesReady.value) {
+      setServiceLoading(serviceId, true);
+      try {
+        const state = await ResetManagedService(serviceId);
+        if (state) {
+          const updated = applyManagedServiceState(state);
+          await refreshGlobalServiceLogs(serviceId);
+          return updated;
+        }
+        return svc;
+      } catch (err) {
+        throw new Error(extractErrorMessage(err));
+      } finally {
+        setServiceLoading(serviceId, false);
+      }
+    }
+
+    svc.enabled = true;
+    svc.uptime = "just now";
+    svc.logs = [
+      {
+        timestamp: nowStamp(),
+        level: "INFO",
+        message: "Container & volume reset cleanly (fresh start)",
+      },
+    ];
+    persistGlobalServices();
+    return svc;
+  }
+
   async function updateGlobalServiceConfig(
     serviceId: string,
     patch: ServiceConfigPatch,
@@ -1360,16 +1255,6 @@ export function useWorkspaceStore() {
     persistGlobalServices();
   }
 
-  function selectAgent(agentId: string) {
-    const proj = activeProject.value;
-    if (!proj) return;
-    if (proj.agents.some((a) => a.id === agentId)) {
-      proj.activeAgentId = agentId;
-      proj.updatedAt = Date.now();
-      persistProjects();
-    }
-  }
-
   function togglePinProject(projectId: string) {
     const proj = projects.value.find((p) => p.id === projectId);
     if (!proj) return;
@@ -1389,54 +1274,14 @@ export function useWorkspaceStore() {
     const useHttps = Boolean(input.useHttps);
     const scheme = useHttps ? "https://" : "http://";
     const strippedDomain = input.domain.trim().replace(/^https?:\/\//i, "");
-    const domain = `${scheme}${strippedDomain || `${uniqueId}.devtool.test`}`;
+    const domain = `${scheme}${strippedDomain || `${uniqueId}.test`}`;
 
     const branch = input.branch.trim() || "main";
     const runtime = input.runtime.trim() || "Go 1.27";
-    const path = input.path.trim() || `~/Workspace/${uniqueId}`;
+    const path = input.path.trim() || `~/workspace/${uniqueId}`;
 
     const linkedDatabaseIds = Array.from(new Set((input.linkedDatabaseIds ?? []).filter(Boolean)));
     const linkedServiceIds = Array.from(new Set((input.linkedServiceIds ?? []).filter(Boolean)));
-
-    const services: WorkspaceServiceItem[] = [
-      { id: `${uniqueId}-rt`, name: runtime, version: "latest", endpoint: ":8080", kind: "runtime", enabled: true },
-    ];
-    if (useHttps) {
-      services.push({ id: `${uniqueId}-tls`, name: "TLS", version: "local-ca", endpoint: "*.test", kind: "proxy", enabled: true });
-    }
-    for (const svcId of linkedServiceIds) {
-      const gSvc = globalServices.value.find((s) => s.id === svcId);
-      if (gSvc) {
-        services.push({
-          id: `${uniqueId}-${gSvc.id}`,
-          name: gSvc.name,
-          version: gSvc.version,
-          endpoint: gSvc.endpoint,
-          kind: gSvc.category === "database" ? "database" : gSvc.category === "search" ? "cache" : "proxy",
-          enabled: gSvc.enabled,
-        });
-      }
-    }
-
-    const dsns: WorkspaceDsnItem[] = [];
-    for (const dbId of linkedDatabaseIds) {
-      const dbConn = databaseConnections.value.find((d) => d.id === dbId);
-      if (dbConn) {
-        const rawDsn = dbConn.driver === "sqlite"
-          ? `sqlite://${dbConn.file_path || ""}`
-          : `${dbConn.driver}://${dbConn.username}@${dbConn.host}:${dbConn.port}/${dbConn.database}`;
-        dsns.push({
-          id: `${uniqueId}-db-${dbConn.id}`,
-          name: dbConn.name,
-          serviceType: dbConn.driver,
-          rawDsn,
-          environment: dbConn.ssh_enabled ? "ssh-tunnel" : "linked",
-          notes: `Linked from Databases (${dbConn.driver})`,
-        });
-      }
-    }
-
-    const configNote = input.configSource ? ` (${input.configSource})` : "";
 
     const newProject: ProjectWorkspace = {
       id: uniqueId,
@@ -1447,43 +1292,11 @@ export function useWorkspaceStore() {
       domain,
       useHttps,
       runtime,
-      status: "running",
       pinned: false,
       updatedAt: Date.now(),
-      activeAgentId: `${uniqueId}-agent`,
       linkedDatabaseIds,
       linkedServiceIds,
       configSource: input.configSource,
-      agents: [
-        {
-          id: `${uniqueId}-agent`,
-          name: "Claude Code",
-          cli: "claude",
-          status: "idle",
-          branch,
-          uptime: "ready",
-          lines: [
-            { kind: "info", text: `Initialized isolated workspace for ${input.name.trim()} (${branch})${configNote}` },
-            { kind: "success", text: `✓ Domain mapped to ${domain}` },
-          ],
-        },
-      ],
-      cliHistory: [
-        `$ devtool-cli status --project ${uniqueId}`,
-        `Workspace ${input.name.trim()} ready (${runtime})${configNote}`,
-      ],
-      services,
-      dsns,
-      vpsNodes: [],
-      logs: [
-        {
-          id: `${uniqueId}-l1`,
-          timestamp: nowStamp(),
-          level: "INFO",
-          source: "workspace",
-          message: `Created isolated workspace ${input.name.trim()} -> ${domain}${configNote}`,
-        },
-      ],
     };
 
     projects.value.push(newProject);
@@ -1493,124 +1306,46 @@ export function useWorkspaceStore() {
     return newProject;
   }
 
-  function toggleService(projectId: string, serviceId: string): WorkspaceServiceItem | undefined {
+  function updateProject(
+    projectId: string,
+    patch: Partial<Omit<ProjectWorkspace, "id">>,
+  ): ProjectWorkspace | undefined {
     const proj = projects.value.find((p) => p.id === projectId);
-    const svc = proj?.services.find((s) => s.id === serviceId);
-    if (!proj || !svc) return undefined;
-
-    svc.enabled = !svc.enabled;
-    proj.updatedAt = Date.now();
-    proj.logs.unshift({
-      id: `log-${Date.now()}`,
-      timestamp: nowStamp(),
-      level: svc.enabled ? "INFO" : "WARN",
-      source: svc.name.toLowerCase().replace(/\s+/g, "-"),
-      message: `${svc.name} (${svc.endpoint}) switched ${svc.enabled ? "ON" : "OFF"}`,
-    });
+    if (!proj) return undefined;
+    Object.assign(proj, patch, { updatedAt: Date.now() });
     persistProjects();
-    return svc;
+    return proj;
   }
 
-  function toggleVpsTunnel(projectId: string, vpsId: string): WorkspaceVpsNode | undefined {
-    const proj = projects.value.find((p) => p.id === projectId);
-    const node = proj?.vpsNodes.find((v) => v.id === vpsId);
-    if (!proj || !node) return undefined;
-
-    node.tunnelActive = !node.tunnelActive;
-    proj.updatedAt = Date.now();
-    proj.logs.unshift({
-      id: `log-${Date.now()}`,
-      timestamp: nowStamp(),
-      level: "INFO",
-      source: node.name,
-      message: `SSH tunnel ${node.tunnelSpec} ${node.tunnelActive ? "established" : "closed"}`,
-    });
-    persistProjects();
-    return node;
-  }
-
-  function toggleComposerTag(tag: string) {
-    if (composerTags.value.includes(tag)) {
-      composerTags.value = composerTags.value.filter((t) => t !== tag);
-    } else {
-      composerTags.value = [...composerTags.value, tag];
+  function deleteProject(projectId: string) {
+    const idx = projects.value.findIndex((p) => p.id === projectId);
+    if (idx === -1) return;
+    projects.value = projects.value.filter((p) => p.id !== projectId);
+    if (activeProjectId.value === projectId) {
+      activeProjectId.value = projects.value[0]?.id ?? "";
     }
-  }
-
-  function injectLogsToComposer(projectId: string, customSnippet?: string) {
-    const proj = projects.value.find((p) => p.id === projectId);
-    if (!proj) return;
-    if (!composerTags.value.includes("@logs")) {
-      composerTags.value = [...composerTags.value, "@logs"];
-    }
-    const latestLogs =
-      customSnippet ||
-      proj.logs
-        .slice(0, 2)
-        .map((l) => `[${l.level}] ${l.source}: ${l.message}`)
-        .join(" | ");
-    composerDraft.value = `Inspect recent logs for ${proj.name}: ${latestLogs}`;
-    proj.updatedAt = Date.now();
-    activeToolTab.value = "workspace";
-  }
-
-  function sendPromptToAgent(projectId: string, agentId: string, promptText: string) {
-    const trimmed = promptText.trim();
-    if (!trimmed) return;
-    const proj = projects.value.find((p) => p.id === projectId);
-    const agent = proj?.agents.find((a) => a.id === agentId);
-    if (!proj || !agent) return;
-
-    const tagPrefix = composerTags.value.length ? `[${composerTags.value.join(" ")}] ` : "";
-    agent.status = "running";
-    proj.updatedAt = Date.now();
-    agent.lines.push({ kind: "prompt", text: `> ${tagPrefix}${trimmed}` });
-    agent.lines.push({ kind: "info", text: `Dispatched to ${agent.name} on ${proj.branch}...` });
-    proj.logs.unshift({
-      id: `log-${Date.now()}`,
-      timestamp: nowStamp(),
-      level: "INFO",
-      source: agent.cli,
-      message: `Prompt dispatched: "${trimmed.slice(0, 64)}"`,
-    });
-    composerDraft.value = "";
     persistProjects();
   }
 
-  function toggleAgentRunState(projectId: string, agentId: string) {
+  function toggleProjectLinkedDatabase(projectId: string, dbId: string) {
     const proj = projects.value.find((p) => p.id === projectId);
-    const agent = proj?.agents.find((a) => a.id === agentId);
-    if (!proj || !agent) return;
-    agent.status = agent.status === "running" ? "idle" : "running";
+    if (!proj || !dbId) return;
+    const exists = proj.linkedDatabaseIds.includes(dbId);
+    proj.linkedDatabaseIds = exists
+      ? proj.linkedDatabaseIds.filter((id) => id !== dbId)
+      : [...proj.linkedDatabaseIds, dbId];
     proj.updatedAt = Date.now();
     persistProjects();
   }
 
-  function runProjectCliCommand(projectId: string, command: string) {
-    const trimmed = command.trim();
-    if (!trimmed) return;
+  function toggleProjectLinkedService(projectId: string, svcId: string) {
     const proj = projects.value.find((p) => p.id === projectId);
-    if (!proj) return;
-
-    if (trimmed === "clear") {
-      proj.cliHistory = [];
-      proj.updatedAt = Date.now();
-      persistProjects();
-      return;
-    }
-
+    if (!proj || !svcId) return;
+    const exists = proj.linkedServiceIds.includes(svcId);
+    proj.linkedServiceIds = exists
+      ? proj.linkedServiceIds.filter((id) => id !== svcId)
+      : [...proj.linkedServiceIds, svcId];
     proj.updatedAt = Date.now();
-    proj.cliHistory.push(`$ ${trimmed}`);
-    if (trimmed === "devtool status" || trimmed === "devtool-cli status") {
-      const enabledCount = proj.services.filter((s) => s.enabled).length;
-      proj.cliHistory.push(
-        `project=${proj.name} branch=${proj.branch} services=${enabledCount}/${proj.services.length} vps=${proj.vpsNodes.length} agents=${proj.agents.length}`,
-      );
-    } else if (trimmed === "help") {
-      proj.cliHistory.push("Commands: devtool status | clear | help");
-    } else {
-      proj.cliHistory.push(`queued in ${proj.name} (${proj.path}): ${trimmed}`);
-    }
     persistProjects();
   }
 
@@ -1712,7 +1447,6 @@ export function useWorkspaceStore() {
     projects,
     activeProjectId,
     activeProject,
-    activeAgent,
     activeToolTab,
     sidebarOpen,
     sidebarWidth,
@@ -1723,8 +1457,6 @@ export function useWorkspaceStore() {
     databaseConnections,
     activeDatabaseId,
     backendDatabasesReady,
-    composerDraft,
-    composerTags,
     systemStats,
     backendManagedServicesReady,
     serviceActionLoading,
@@ -1738,20 +1470,17 @@ export function useWorkspaceStore() {
     setServiceDetailTab,
     toggleGlobalService,
     restartGlobalService,
+    resetGlobalService,
     updateGlobalServiceConfig,
     refreshGlobalServiceLogs,
     clearGlobalServiceLogs,
     runGlobalServiceShellCommand,
-    selectAgent,
     togglePinProject,
     addProject,
-    toggleService,
-    toggleVpsTunnel,
-    toggleComposerTag,
-    injectLogsToComposer,
-    sendPromptToAgent,
-    toggleAgentRunState,
-    runProjectCliCommand,
+    updateProject,
+    deleteProject,
+    toggleProjectLinkedDatabase,
+    toggleProjectLinkedService,
     hydrateSystemStats,
     hydrateManagedServices,
     hydrateDatabaseConnections,

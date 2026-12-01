@@ -31,6 +31,10 @@ export function CreateDomain(item: domain$0.DomainItem): $CancellablePromise<dom
     return $Call.ByID(341630226, item);
 }
 
+export function CreateProjectDirectory(dirPath: string): $CancellablePromise<string> {
+    return $Call.ByID(37667558, dirPath);
+}
+
 export function CreateServer(srv: domain$0.ServerItem): $CancellablePromise<domain$0.ServerItem | null> {
     return $Call.ByID(521071081, srv);
 }
@@ -213,6 +217,10 @@ export function PickProjectDirectory(): $CancellablePromise<string> {
 
 export function PingServer(id: string): $CancellablePromise<string> {
     return $Call.ByID(39678949, id);
+}
+
+export function ResetManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
+    return $Call.ByID(3228329653, id);
 }
 
 export function RestartManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {

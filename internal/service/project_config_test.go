@@ -34,7 +34,7 @@ func TestSystemService_InspectProjectDirectory(t *testing.T) {
 	if infoPlain.FolderName != "billing-core" || infoPlain.Name != "billing-core" || infoPlain.Code != "BI" {
 		t.Fatalf("unexpected identity: %+v", infoPlain)
 	}
-	if infoPlain.UseHTTPS || infoPlain.Domain != "billing-core.devtool.test" || infoPlain.Branch != "feat/v2" || infoPlain.Runtime != "Go + Vite" || infoPlain.HasConfigFile {
+	if infoPlain.UseHTTPS || infoPlain.Domain != "billing-core.test" || infoPlain.Branch != "feat/v2" || infoPlain.Runtime != "Go + Vite" || infoPlain.HasConfigFile {
 		t.Fatalf("unexpected auto-detected metadata: %+v", infoPlain)
 	}
 
@@ -83,5 +83,56 @@ services:
 	}
 	if _, err := sysSvc.InspectProjectDirectory(ctx, filepath.Join(t.TempDir(), "does-not-exist")); !errors.Is(err, domain.ErrInvalidState) {
 		t.Fatalf("expected ErrInvalidState for missing dir, got %v", err)
+	}
+}
+
+func TestSystemService_CreateProjectDirectory(t *testing.T) {
+	ctx := context.Background()
+	sysSvc := service.NewSystemService()
+
+	target := filepath.Join(t.TempDir(), "workspace", "demo")
+	created, err := sysSvc.CreateProjectDirectory(ctx, target)
+	if err != nil {
+		t.Fatalf("CreateProjectDirectory failed: %v", err)
+	}
+	if created != target {
+		t.Fatalf("created path = %q, want %q", created, target)
+	}
+	info, statErr := os.Stat(target)
+	if statErr != nil || !info.IsDir() {
+		t.Fatalf("expected directory %q to exist on disk, err=%v", target, statErr)
+	}
+
+	// Idempotent when directory already exists
+	again, err := sysSvc.CreateProjectDirectory(ctx, target)
+	if err != nil || again != target {
+		t.Fatalf("expected idempotent CreateProjectDirectory, got %q, err=%v", again, err)
+	}
+
+	// Reject invalid inputs (empty, traversal, relative path, filesystem root, $HOME, existing regular file)
+	if _, err := sysSvc.CreateProjectDirectory(ctx, "   "); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for empty path, got %v", err)
+	}
+	if _, err := sysSvc.CreateProjectDirectory(ctx, "../evil"); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for traversal, got %v", err)
+	}
+	if _, err := sysSvc.CreateProjectDirectory(ctx, "workspace/demo"); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for relative path, got %v", err)
+	}
+	if _, err := sysSvc.CreateProjectDirectory(ctx, string(filepath.Separator)); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for filesystem root, got %v", err)
+	}
+	if home, hErr := os.UserHomeDir(); hErr == nil {
+		if _, err := sysSvc.CreateProjectDirectory(ctx, home); !errors.Is(err, domain.ErrInvalidState) {
+			t.Fatalf("expected ErrInvalidState for home directory, got %v", err)
+		}
+	}
+
+	filePath := filepath.Join(t.TempDir(), "regular-file")
+	if err := os.WriteFile(filePath, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sysSvc.CreateProjectDirectory(ctx, filePath); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for regular file path, got %v", err)
 	}
 }

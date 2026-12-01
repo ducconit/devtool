@@ -190,6 +190,12 @@ func (s *DevToolService) InspectProjectDirectory(dirPath string) (domain.Project
 	return s.systemSvc.InspectProjectDirectory(ctx, dirPath)
 }
 
+func (s *DevToolService) CreateProjectDirectory(dirPath string) (string, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CreateProjectDirectory")
+	defer span.End()
+	return s.systemSvc.CreateProjectDirectory(ctx, dirPath)
+}
+
 func (s *DevToolService) PickProjectDirectory() (string, error) {
 	_, span := telemetry.StartSpan(context.Background(), "bridge", "PickProjectDirectory")
 	defer span.End()
@@ -352,6 +358,12 @@ func (s *DevToolService) RestartManagedService(id string) (*domain.ManagedServic
 	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "RestartManagedService")
 	defer span.End()
 	return s.managedSvc.RestartManagedService(ctx, id)
+}
+
+func (s *DevToolService) ResetManagedService(id string) (*domain.ManagedServiceState, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ResetManagedService")
+	defer span.End()
+	return s.managedSvc.ResetManagedService(ctx, id)
 }
 
 func (s *DevToolService) UpdateManagedServiceConfig(cfg domain.ManagedServiceConfig) (*domain.ManagedServiceState, error) {

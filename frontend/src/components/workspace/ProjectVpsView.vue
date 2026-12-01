@@ -1,12 +1,56 @@
 <script setup lang="ts">
-import { Copy, Lock, Server, Terminal } from "lucide-vue-next";
+import { ref, onMounted } from "vue";
+import { Copy, Server, Terminal, Plus, Trash2, Activity, Loader2 } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useWorkspaceStore } from "@/composables/useWorkspaceStore";
+import {
+  ListServers,
+  CreateServer,
+  PingServer,
+  DeleteServer,
+} from "../../../bindings/devtool/internal/bridge/devtoolservice";
+import type { ServerItem } from "../../../bindings/devtool/internal/domain/models";
 
-const { activeProject, toggleVpsTunnel } = useWorkspaceStore();
+const { activeProject } = useWorkspaceStore();
+
+const servers = ref<ServerItem[]>([]);
+const loading = ref(false);
+const showAddForm = ref(false);
+const saving = ref(false);
+const pingingId = ref<string | null>(null);
+const pingMessages = ref<Record<string, string>>({});
+
+const form = ref({
+  name: "",
+  host: "",
+  port: 22,
+  user: "ubuntu",
+  authType: "ssh_key",
+  keyPath: "~/.ssh/id_ed25519",
+  tags: "",
+});
+
+async function loadServers() {
+  loading.value = true;
+  try {
+    const res = await ListServers();
+    servers.value = Array.isArray(res) ? res : [];
+  } catch {
+    servers.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
 
 async function copySshCommand(user: string, host: string, port: number) {
   const cmd = port === 22 ? `ssh ${user}@${host}` : `ssh -p ${port} ${user}@${host}`;
@@ -17,52 +61,219 @@ async function copySshCommand(user: string, host: string, port: number) {
     toast.info(cmd);
   }
 }
+
+async function handleCreateServer() {
+  if (!form.value.name.trim() || !form.value.host.trim()) {
+    toast.error("Server name and host are required");
+    return;
+  }
+  saving.value = true;
+  try {
+    const created = await CreateServer({
+      id: "",
+      name: form.value.name.trim(),
+      host: form.value.host.trim(),
+      port: Number(form.value.port) || 22,
+      user: form.value.user.trim() || "root",
+      auth_type: form.value.authType,
+      key_path: form.value.keyPath.trim(),
+      status: "unknown",
+      tags: form.value.tags.trim(),
+      created_at: "",
+      updated_at: "",
+    });
+    if (created) {
+      servers.value = [created, ...servers.value];
+    } else {
+      await loadServers();
+    }
+    form.value = { name: "", host: "", port: 22, user: "ubuntu", authType: "ssh_key", keyPath: "~/.ssh/id_ed25519", tags: "" };
+    showAddForm.value = false;
+    toast.success("Saved SSH host");
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Failed to save SSH host");
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function handlePing(srv: ServerItem) {
+  pingingId.value = srv.id;
+  try {
+    const result = await PingServer(srv.id);
+    pingMessages.value = { ...pingMessages.value, [srv.id]: result };
+    toast.info(`${srv.name}: ${result}`);
+    await loadServers();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Ping failed";
+    pingMessages.value = { ...pingMessages.value, [srv.id]: msg };
+    toast.error(msg);
+  } finally {
+    pingingId.value = null;
+  }
+}
+
+async function handleDelete(srv: ServerItem) {
+  try {
+    await DeleteServer(srv.id);
+    servers.value = servers.value.filter((s) => s.id !== srv.id);
+    toast.success(`Removed SSH host "${srv.name}"`);
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Failed to remove SSH host");
+  }
+}
+
+onMounted(() => {
+  void loadServers();
+});
 </script>
 
 <template>
   <div data-testid="project-vps-view" class="max-w-6xl mx-auto w-full space-y-4">
     <Card class="bg-card border-border overflow-hidden py-0 gap-0">
-      <CardHeader class="px-5 py-4 border-b border-border/80 bg-[#0B1120]/70">
-        <CardTitle class="text-base flex items-center gap-2">
-          <Server class="w-4 h-4 text-primary" />
-          Linked VPS &amp; SSH Hosts — {{ activeProject.name }}
-        </CardTitle>
-        <CardDescription class="text-xs">
-          Manage SSH targets, latency telemetry, and local port-forwarding tunnels
-        </CardDescription>
+      <CardHeader class="px-5 py-4 border-b border-border/80 bg-[#0B1120]/70 flex flex-row items-center justify-between gap-4">
+        <div>
+          <CardTitle class="text-base flex items-center gap-2">
+            <Server class="w-4 h-4 text-primary" />
+            SSH Hosts &amp; VPS — {{ activeProject?.name || "Workstation" }}
+          </CardTitle>
+          <CardDescription class="text-xs font-mono">
+            Real SSH targets stored in ~/.devtool/devtool.db with live TCP probe
+          </CardDescription>
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          class="h-8 px-3 text-xs font-mono border-primary/40 text-primary hover:bg-primary/15 cursor-pointer"
+          @click="showAddForm = !showAddForm"
+        >
+          <Plus class="w-3.5 h-3.5 mr-1" />
+          {{ showAddForm ? "Cancel" : "Add SSH Host" }}
+        </Button>
       </CardHeader>
 
       <CardContent class="p-5 space-y-3">
-        <div
-          v-if="activeProject.vpsNodes.length === 0"
-          class="p-6 rounded-xl bg-[#060A14]/60 border border-dashed border-border text-xs text-muted-foreground text-center font-mono"
+        <!-- Add Server Form -->
+        <form
+          v-if="showAddForm"
+          class="p-4 rounded-xl bg-[#060A14] border border-primary/30 space-y-3"
+          @submit.prevent="handleCreateServer"
         >
-          No remote VPS nodes attached to {{ activeProject.name }}.
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div class="sm:col-span-4 space-y-1">
+              <label class="text-[11px] font-mono text-muted-foreground block">Name</label>
+              <input
+                v-model="form.name"
+                type="text"
+                placeholder="prod-bastion"
+                class="w-full h-8 px-2.5 rounded-md bg-card border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
+              />
+            </div>
+            <div class="sm:col-span-4 space-y-1">
+              <label class="text-[11px] font-mono text-muted-foreground block">Host / IP</label>
+              <input
+                v-model="form.host"
+                type="text"
+                placeholder="203.0.113.10"
+                class="w-full h-8 px-2.5 rounded-md bg-card border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
+              />
+            </div>
+            <div class="sm:col-span-2 space-y-1">
+              <label class="text-[11px] font-mono text-muted-foreground block">Port</label>
+              <input
+                v-model.number="form.port"
+                type="number"
+                min="1"
+                max="65535"
+                class="w-full h-8 px-2.5 rounded-md bg-card border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
+              />
+            </div>
+            <div class="sm:col-span-2 space-y-1">
+              <label class="text-[11px] font-mono text-muted-foreground block">User</label>
+              <input
+                v-model="form.user"
+                type="text"
+                class="w-full h-8 px-2.5 rounded-md bg-card border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+            <div class="space-y-1">
+              <label class="text-[11px] font-mono text-muted-foreground block">Auth</label>
+              <Select v-model="form.authType">
+                <SelectTrigger class="w-full h-8 font-mono text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ssh_key">ssh_key</SelectItem>
+                  <SelectItem value="password">password</SelectItem>
+                  <SelectItem value="agent">agent</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div class="space-y-1">
+              <label class="text-[11px] font-mono text-muted-foreground block">Key Path</label>
+              <input
+                v-model="form.keyPath"
+                type="text"
+                placeholder="~/.ssh/id_ed25519"
+                class="w-full h-8 px-2.5 rounded-md bg-card border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
+              />
+            </div>
+            <div class="flex justify-end">
+              <Button
+                type="submit"
+                size="sm"
+                :disabled="saving"
+                class="h-8 px-4 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold text-xs cursor-pointer"
+              >
+                {{ saving ? "Saving..." : "Save Host" }}
+              </Button>
+            </div>
+          </div>
+        </form>
+
+        <div
+          v-if="loading"
+          class="p-6 rounded-xl bg-[#060A14]/60 border border-border text-xs text-muted-foreground text-center font-mono"
+        >
+          Loading SSH hosts...
         </div>
 
         <div
-          v-for="node in activeProject.vpsNodes"
-          :key="node.id"
+          v-else-if="servers.length === 0"
+          class="p-6 rounded-xl bg-[#060A14]/60 border border-dashed border-border text-xs text-muted-foreground text-center font-mono"
+        >
+          No SSH hosts saved yet. Click "Add SSH Host" to register a server.
+        </div>
+
+        <div
+          v-for="srv in servers"
+          :key="srv.id"
           class="p-4 rounded-xl bg-[#060A14]/75 border border-border hover:border-primary/30 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
-          <div class="space-y-1">
+          <div class="space-y-1 min-w-0">
             <div class="flex items-center gap-2">
               <span
                 :class="[
-                  'w-2.5 h-2.5 rounded-full',
-                  node.status === 'online' ? 'bg-emerald-400' : 'bg-amber-400'
+                  'w-2.5 h-2.5 rounded-full shrink-0',
+                  srv.status === 'online' ? 'bg-emerald-400' : srv.status === 'offline' ? 'bg-rose-400' : 'bg-slate-500'
                 ]"
               ></span>
-              <span class="text-sm font-semibold text-foreground">{{ node.name }}</span>
-              <Badge variant="outline" class="font-mono text-[10px] border-border text-primary">
-                {{ node.latencyMs }}ms
+              <span class="text-sm font-semibold text-foreground">{{ srv.name }}</span>
+              <Badge variant="outline" class="font-mono text-[10px] border-border text-muted-foreground uppercase">
+                {{ srv.status || "unknown" }}
               </Badge>
-              <Badge variant="outline" class="font-mono text-[10px] border-border text-muted-foreground">
-                {{ node.os }}
+              <Badge variant="outline" class="font-mono text-[10px] border-border text-primary">
+                {{ srv.auth_type }}
               </Badge>
             </div>
             <div class="font-mono text-xs text-muted-foreground pl-4">
-              ssh {{ node.user }}@{{ node.host }}:{{ node.port }} • forward {{ node.tunnelSpec }}
+              ssh {{ srv.user }}@{{ srv.host }}:{{ srv.port }}
+              <span v-if="pingMessages[srv.id]" class="ml-2 text-slate-300">• {{ pingMessages[srv.id] }}</span>
             </div>
           </div>
 
@@ -71,27 +282,34 @@ async function copySshCommand(user: string, host: string, port: number) {
               type="button"
               size="sm"
               variant="outline"
+              :disabled="pingingId === srv.id"
               class="h-8 px-3 text-xs font-mono border-border cursor-pointer"
-              @click="copySshCommand(node.user, node.host, node.port)"
+              @click="handlePing(srv)"
+            >
+              <Loader2 v-if="pingingId === srv.id" class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+              <Activity v-else class="w-3.5 h-3.5 mr-1.5 text-primary" />
+              {{ pingingId === srv.id ? "Pinging..." : "Ping TCP" }}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              class="h-8 px-3 text-xs font-mono border-border cursor-pointer"
+              @click="copySshCommand(srv.user, srv.host, srv.port)"
             >
               <Terminal class="w-3.5 h-3.5 mr-1.5 text-primary" />
               Copy SSH
               <Copy class="w-3 h-3 ml-1.5 text-muted-foreground" />
             </Button>
-
             <Button
               type="button"
               size="sm"
-              :class="[
-                'h-8 px-3 text-xs font-mono cursor-pointer',
-                node.tunnelActive
-                  ? 'bg-primary text-primary-foreground hover:bg-primary/90 font-semibold'
-                  : 'bg-card border border-border text-foreground hover:border-primary/50'
-              ]"
-              @click="toggleVpsTunnel(activeProject.id, node.id)"
+              variant="ghost"
+              class="h-8 w-8 p-0 text-muted-foreground hover:text-rose-300 cursor-pointer"
+              title="Delete SSH Host"
+              @click="handleDelete(srv)"
             >
-              <Lock class="w-3.5 h-3.5 mr-1.5" />
-              {{ node.tunnelActive ? "Tunnel Active" : "Open Tunnel" }}
+              <Trash2 class="w-3.5 h-3.5" />
             </Button>
           </div>
         </div>

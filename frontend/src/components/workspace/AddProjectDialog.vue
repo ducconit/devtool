@@ -27,6 +27,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   PickProjectDirectory,
   InspectProjectDirectory,
+  CreateProjectDirectory,
 } from "../../../bindings/devtool/internal/bridge/devtoolservice";
 import type { DatabaseConnection } from "../../../bindings/devtool/internal/domain/models";
 import type { AddProjectInput, GlobalServiceItem } from "@/composables/useWorkspaceStore";
@@ -61,7 +62,9 @@ const linkedServiceIds = ref<string[]>([]);
 const configDetected = ref(false);
 const configSource = ref("");
 const inspectingDir = ref(false);
+const creatingDir = ref(false);
 const nameManuallyEdited = ref(false);
+const codeManuallyEdited = ref(false);
 const domainManuallyEdited = ref(false);
 const errorMsg = ref("");
 
@@ -73,8 +76,24 @@ function slugifyName(raw: string): string {
     .replace(/^-|-$/g, "");
 }
 
+function deriveRailCode(raw: string): string {
+  const tokens = raw
+    .trim()
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean);
+  if (tokens.length === 0) return "";
+  if (tokens.length === 1) {
+    return tokens[0].slice(0, 2).toUpperCase();
+  }
+  return tokens
+    .slice(0, 3)
+    .map((t) => t[0])
+    .join("")
+    .toUpperCase();
+}
+
 const resolvedVirtualDomain = computed(() => {
-  const host = domainHost.value.trim().replace(/^https?:\/\//i, "") || `${slugifyName(name.value) || "my-app"}.devtool.test`;
+  const host = domainHost.value.trim().replace(/^https?:\/\//i, "") || `${slugifyName(name.value) || "my-app"}.test`;
   return `${useHttps.value ? "https://" : "http://"}${host}`;
 });
 
@@ -94,7 +113,9 @@ watch(
       linkedServiceIds.value = [];
       configDetected.value = false;
       configSource.value = "";
+      creatingDir.value = false;
       nameManuallyEdited.value = false;
+      codeManuallyEdited.value = false;
       domainManuallyEdited.value = false;
       errorMsg.value = "";
     }
@@ -102,14 +123,17 @@ watch(
 );
 
 watch(name, (val) => {
+  if (!codeManuallyEdited.value) {
+    code.value = deriveRailCode(val);
+  }
   if (!domainManuallyEdited.value) {
     const slug = slugifyName(val);
-    domainHost.value = slug ? `${slug}.devtool.test` : "";
+    domainHost.value = slug ? `${slug}.test` : "";
   }
   if (mode.value === "quick" && val.trim()) {
     const slug = slugifyName(val);
     if (slug) {
-      path.value = `~/Workspace/${slug}`;
+      path.value = `~/workspace/${slug}`;
     }
   }
 });
@@ -172,8 +196,11 @@ async function inspectDirectory(targetDir: string) {
       name.value = info.name;
       nameManuallyEdited.value = false;
     }
-    if (info.code && !code.value.trim()) {
-      code.value = info.code;
+    if (info.code) {
+      code.value = info.code.trim().toUpperCase().slice(0, 3);
+      codeManuallyEdited.value = true;
+    } else if (!codeManuallyEdited.value && info.name) {
+      code.value = deriveRailCode(info.name);
     }
     if (info.domain) {
       domainHost.value = info.domain.replace(/^https?:\/\//i, "");
@@ -235,7 +262,25 @@ function toggleLinkedService(svcId: string) {
   }
 }
 
-function handleSubmit() {
+function isStandalonePreviewRuntimeError(err: unknown): boolean {
+  if (typeof window === "undefined") return false;
+  const port = window.location.port;
+  if (port !== "4173" && port !== "5173") return false;
+  const msg = String(err instanceof Error ? err.message : err || "").trim().toLowerCase();
+  return (
+    msg === "" ||
+    msg.includes("404") ||
+    msg.includes("405") ||
+    msg.includes("not found") ||
+    msg.includes("method not allowed") ||
+    msg.includes("failed to fetch") ||
+    msg.includes("unexpected token") ||
+    msg.includes("json") ||
+    msg.includes("runtime")
+  );
+}
+
+async function handleSubmit() {
   if (mode.value === "existing" && !path.value.trim()) {
     errorMsg.value = "Please select or enter an existing project folder.";
     return;
@@ -244,13 +289,34 @@ function handleSubmit() {
     errorMsg.value = "Project name is required.";
     return;
   }
+
+  let resolvedPath = path.value.trim();
+  if (mode.value === "quick") {
+    const targetPath = resolvedPath || `~/workspace/${slugifyName(name.value) || "project"}`;
+    creatingDir.value = true;
+    errorMsg.value = "";
+    try {
+      const created = await CreateProjectDirectory(targetPath);
+      resolvedPath = created?.trim() || targetPath;
+    } catch (err) {
+      if (isStandalonePreviewRuntimeError(err)) {
+        resolvedPath = targetPath;
+      } else {
+        errorMsg.value = (err instanceof Error && err.message) ? err.message : "Failed to create project directory";
+        return;
+      }
+    } finally {
+      creatingDir.value = false;
+    }
+  }
+
   emit("create", {
     mode: mode.value,
     name: name.value.trim(),
     code: code.value.trim(),
     domain: resolvedVirtualDomain.value,
     useHttps: useHttps.value,
-    path: path.value.trim(),
+    path: resolvedPath,
     branch: branch.value.trim(),
     runtime: runtime.value.trim(),
     linkedDatabaseIds: linkedDatabaseIds.value,
@@ -308,6 +374,14 @@ function handleSubmit() {
       </div>
 
       <form class="space-y-3.5 py-1" @submit.prevent="handleSubmit">
+        <p
+          v-if="mode === 'quick' && path"
+          data-testid="quick-project-path-preview"
+          class="text-[11px] font-mono text-muted-foreground px-2.5 py-1.5 rounded-md border border-border/70 bg-[#060A14]/70 truncate"
+        >
+          Thư mục sẽ tạo: <span class="text-foreground">{{ path }}</span>
+        </p>
+
         <!-- Existing Folder Picker & devtool.yml Inspector -->
         <div v-if="mode === 'existing'" class="rounded-lg border border-border bg-[#060A14]/70 p-3 space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -374,7 +448,13 @@ function handleSubmit() {
             />
           </div>
           <div class="space-y-1.5">
-            <Label for="proj-code" class="text-xs">Rail Code</Label>
+            <Label
+              for="proj-code"
+              class="text-xs"
+              title="Mã viết tắt 2–3 ký tự hiển thị trên badge ở thanh Sidebar và tìm kiếm nhanh (tự tạo từ tên dự án, có thể chỉnh sửa)"
+            >
+              Rail Code
+            </Label>
             <Input
               id="proj-code"
               v-model="code"
@@ -382,6 +462,7 @@ function handleSubmit() {
               placeholder="BC"
               maxlength="3"
               class="h-8 text-xs font-mono uppercase bg-[#060A14] border-border"
+              @input="codeManuallyEdited = true"
             />
           </div>
         </div>
@@ -402,7 +483,7 @@ function handleSubmit() {
                 v-model="domainHost"
                 data-testid="new-project-domain-input"
                 type="text"
-                placeholder="billing.devtool.test"
+                placeholder="billing.test"
                 class="flex-1 h-8 px-2.5 bg-transparent text-xs font-mono text-foreground outline-none"
                 @input="domainManuallyEdited = true"
               />
@@ -414,27 +495,6 @@ function handleSubmit() {
               <span :class="useHttps ? 'text-emerald-400' : 'text-muted-foreground'">HTTPS</span>
               <Switch v-model="useHttps" data-testid="new-project-https-switch" />
             </label>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-1.5">
-            <Label for="proj-branch" class="text-xs">Git Branch</Label>
-            <Input
-              id="proj-branch"
-              v-model="branch"
-              placeholder="main"
-              class="h-8 text-xs font-mono bg-[#060A14] border-border"
-            />
-          </div>
-          <div class="space-y-1.5">
-            <Label for="proj-runtime" class="text-xs">Primary Runtime</Label>
-            <Input
-              id="proj-runtime"
-              v-model="runtime"
-              placeholder="Go 1.27"
-              class="h-8 text-xs font-mono bg-[#060A14] border-border"
-            />
           </div>
         </div>
 
@@ -506,9 +566,11 @@ function handleSubmit() {
             type="submit"
             size="sm"
             data-testid="create-project-submit-btn"
+            :disabled="creatingDir"
             class="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold cursor-pointer"
           >
-            Create Workspace
+            <Loader2 v-if="creatingDir" class="w-3.5 h-3.5 mr-1 animate-spin" />
+            <span>{{ creatingDir ? "Creating..." : "Create Workspace" }}</span>
           </Button>
         </DialogFooter>
       </form>

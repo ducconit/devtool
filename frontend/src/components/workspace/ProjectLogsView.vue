@@ -1,27 +1,95 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
-import { ScrollText, Send } from "lucide-vue-next";
+import { ref, computed, watch } from "vue";
+import { ScrollText, RefreshCw, Copy, Layers } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useWorkspaceStore } from "@/composables/useWorkspaceStore";
 
-const { activeProject, injectLogsToComposer } = useWorkspaceStore();
-const levelFilter = ref<"ALL" | "INFO" | "WARN" | "ERROR">("ALL");
+const { activeProject, globalServices, refreshGlobalServiceLogs } = useWorkspaceStore();
 
-const filteredLogs = computed(() => {
-  if (levelFilter.value === "ALL") return activeProject.value.logs;
-  return activeProject.value.logs.filter((l) => l.level === levelFilter.value);
+const levelFilter = ref<"ALL" | "INFO" | "WARN" | "ERROR">("ALL");
+const serviceFilter = ref<string>("__all__");
+const refreshing = ref(false);
+
+const linkedServices = computed(() => {
+  const proj = activeProject.value;
+  if (!proj) return [];
+  const linked = new Set(proj.linkedServiceIds ?? []);
+  return globalServices.value.filter((s) => linked.has(s.id));
 });
 
-function handleSendFiltered() {
-  const snippet = filteredLogs.value
-    .slice(0, 3)
-    .map((l) => `[${l.timestamp} ${l.level}] ${l.source}: ${l.message}`)
-    .join(" | ");
-  injectLogsToComposer(activeProject.value.id, snippet || undefined);
-  toast.success("Attached filtered logs to Workspace agent composer");
+interface CombinedLogRow {
+  id: string;
+  serviceId: string;
+  serviceName: string;
+  timestamp: string;
+  level: "INFO" | "WARN" | "ERROR";
+  message: string;
 }
+
+const filteredLogs = computed<CombinedLogRow[]>(() => {
+  const out: CombinedLogRow[] = [];
+  for (const svc of linkedServices.value) {
+    if (serviceFilter.value !== "__all__" && svc.id !== serviceFilter.value) {
+      continue;
+    }
+    for (let i = 0; i < svc.logs.length; i++) {
+      const entry = svc.logs[i];
+      if (levelFilter.value !== "ALL" && entry.level !== levelFilter.value) {
+        continue;
+      }
+      out.push({
+        id: `${svc.id}-${i}-${entry.timestamp}`,
+        serviceId: svc.id,
+        serviceName: svc.name,
+        timestamp: entry.timestamp,
+        level: entry.level,
+        message: entry.message,
+      });
+    }
+  }
+  return out;
+});
+
+async function refreshLinkedLogs() {
+  if (linkedServices.value.length === 0) return;
+  refreshing.value = true;
+  try {
+    await Promise.all(linkedServices.value.map((s) => refreshGlobalServiceLogs(s.id, 100)));
+  } finally {
+    refreshing.value = false;
+  }
+}
+
+async function copyLogs() {
+  if (filteredLogs.value.length === 0) return;
+  const text = filteredLogs.value
+    .map((l) => `${l.timestamp} [${l.level}] ${l.serviceName}: ${l.message}`)
+    .join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success("Copied container logs");
+  } catch {
+    toast.error("Failed to copy logs");
+  }
+}
+
+watch(
+  () => [activeProject.value?.id, linkedServices.value.map((s) => s.id).join(",")] as const,
+  () => {
+    serviceFilter.value = "__all__";
+    void refreshLinkedLogs();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -31,14 +99,26 @@ function handleSendFiltered() {
         <div>
           <CardTitle class="text-base flex items-center gap-2">
             <ScrollText class="w-4 h-4 text-primary" />
-            Runtime &amp; Agent Logs — {{ activeProject.name }}
+            Container Logs — {{ activeProject?.name || "No Project" }}
           </CardTitle>
-          <CardDescription class="text-xs">
-            Real-time isolated log stream for containers, proxy routes, SSH probes, and agents
+          <CardDescription class="text-xs font-mono">
+            Live container log output from services linked to this project
           </CardDescription>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <Select v-if="linkedServices.length > 0" v-model="serviceFilter">
+            <SelectTrigger size="sm" class="h-8 min-w-36 px-2.5 font-mono text-xs">
+              <SelectValue placeholder="All services" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">All linked services</SelectItem>
+              <SelectItem v-for="svc in linkedServices" :key="svc.id" :value="svc.id">
+                {{ svc.name }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+
           <div class="flex items-center rounded-lg bg-[#060A14] border border-border p-0.5">
             <button
               v-for="lvl in (['ALL', 'INFO', 'WARN', 'ERROR'] as const)"
@@ -60,19 +140,38 @@ function handleSendFiltered() {
             type="button"
             size="sm"
             variant="outline"
-            class="h-8 text-xs font-mono border-primary/40 text-primary hover:bg-primary/15 cursor-pointer"
-            @click="handleSendFiltered"
+            :disabled="refreshing || linkedServices.length === 0"
+            class="h-8 text-xs font-mono border-border cursor-pointer"
+            @click="refreshLinkedLogs"
           >
-            <Send class="w-3.5 h-3.5 mr-1.5" />
-            Send to Agent
+            <RefreshCw :class="['w-3.5 h-3.5 mr-1.5', refreshing && 'animate-spin']" />
+            Refresh
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            :disabled="filteredLogs.length === 0"
+            class="h-8 text-xs font-mono border-primary/40 text-primary hover:bg-primary/15 cursor-pointer"
+            @click="copyLogs"
+          >
+            <Copy class="w-3.5 h-3.5 mr-1.5" />
+            Copy
           </Button>
         </div>
       </CardHeader>
 
       <CardContent class="p-5">
         <div class="rounded-xl bg-[#060A14] border border-border p-4 font-mono text-xs space-y-1.5 max-h-[460px] overflow-y-auto select-text">
-          <div v-if="filteredLogs.length === 0" class="text-muted-foreground py-4 text-center">
-            No log entries matching {{ levelFilter }}.
+          <div v-if="linkedServices.length === 0" class="text-muted-foreground py-8 text-center space-y-1.5">
+            <Layers class="w-5 h-5 mx-auto text-muted-foreground/70" />
+            <div>No services linked to {{ activeProject?.name || "this project" }}.</div>
+            <div class="text-[11px]">Link services in the Services or Workspace tab to inspect live container logs.</div>
+          </div>
+
+          <div v-else-if="filteredLogs.length === 0" class="text-muted-foreground py-6 text-center">
+            No container log lines matching {{ levelFilter }}.
           </div>
 
           <div
@@ -93,8 +192,8 @@ function handleSendFiltered() {
             >
               [{{ entry.level }}]
             </span>
-            <span class="text-emerald-400 shrink-0">{{ entry.source }}</span>
-            <span class="text-slate-200">{{ entry.message }}</span>
+            <span class="text-emerald-400 shrink-0">{{ entry.serviceName }}</span>
+            <span class="text-slate-200 break-all">{{ entry.message }}</span>
           </div>
         </div>
       </CardContent>

@@ -25,6 +25,13 @@ type serviceUIProxyOptions struct {
 	DefaultPath     string
 	RustFSAccessKey string
 	RustFSSecretKey string
+	GrafanaUsername string
+	GrafanaPassword string
+}
+
+func (o serviceUIProxyOptions) hasHTMLInjection() bool {
+	return (o.RustFSAccessKey != "" && o.RustFSSecretKey != "") ||
+		(o.GrafanaUsername != "" && o.GrafanaPassword != "")
 }
 
 type serviceUIProxyEntry struct {
@@ -106,8 +113,11 @@ func (m *serviceUIProxyManager) EnsureProxy(serviceID string, targetPort int, op
 			}
 			pr.SetURL(targetURL)
 			pr.SetXForwarded()
+			if pr.Out.Header.Get("Origin") == entry.proxyURL {
+				pr.Out.Header.Set("Origin", targetURL.String())
+			}
 			// Request uncompressed HTML only when injecting auto-login helper script.
-			if curOpts.RustFSAccessKey != "" && curOpts.RustFSSecretKey != "" {
+			if curOpts.hasHTMLInjection() {
 				pr.Out.Header.Del("Accept-Encoding")
 			}
 		},
@@ -116,10 +126,15 @@ func (m *serviceUIProxyManager) EnsureProxy(serviceID string, targetPort int, op
 			stripCSPFrameAncestors(resp.Header)
 
 			_, curOpts := entry.snapshot()
-			if curOpts.RustFSAccessKey != "" && curOpts.RustFSSecretKey != "" &&
-				resp.StatusCode == http.StatusOK &&
+			if resp.StatusCode == http.StatusOK &&
+				resp.Header.Get("Content-Encoding") == "" &&
 				strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
-				return injectHTMLScript(resp, buildRustFSAutoLoginScript(curOpts.RustFSAccessKey, curOpts.RustFSSecretKey))
+				if curOpts.RustFSAccessKey != "" && curOpts.RustFSSecretKey != "" {
+					return injectHTMLScript(resp, buildRustFSAutoLoginScript(curOpts.RustFSAccessKey, curOpts.RustFSSecretKey))
+				}
+				if curOpts.GrafanaUsername != "" && curOpts.GrafanaPassword != "" {
+					return injectHTMLScript(resp, buildGrafanaAutoLoginScript(curOpts.GrafanaUsername, curOpts.GrafanaPassword))
+				}
 			}
 			return nil
 		},
@@ -130,7 +145,7 @@ func (m *serviceUIProxyManager) EnsureProxy(serviceID string, targetPort int, op
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, curOpts := entry.snapshot()
-		if curOpts.DefaultPath != "" && r.URL.Path == "/" {
+		if curOpts.DefaultPath != "" && curOpts.DefaultPath != "/" && r.URL.Path == "/" {
 			http.Redirect(w, r, curOpts.DefaultPath, http.StatusFound)
 			return
 		}
@@ -204,6 +219,7 @@ func injectHTMLScript(resp *http.Response, scriptTag string) error {
 	outBytes := []byte(rewritten)
 	resp.Body = io.NopCloser(bytes.NewReader(outBytes))
 	resp.ContentLength = int64(len(outBytes))
+	resp.Header.Del("Transfer-Encoding")
 	resp.Header.Set("Content-Length", strconv.Itoa(len(outBytes)))
 	return nil
 }
@@ -224,6 +240,26 @@ func buildRustFSAutoLoginScript(accessKey, secretKey string) string {
 	safeJSON := strings.ReplaceAll(string(payload), "<", `\u003c`)
 
 	return `<script data-devtool-autologin="rustfs">(function(){try{var cfg=` + safeJSON + `;var filled=new WeakSet();var submitted=false;function setVal(el,val){if(!el||filled.has(el))return false;filled.add(el);var d=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value");if(d&&d.set){d.set.call(el,val)}else{el.value=val}el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));return true}function tryFill(){if(location.pathname.indexOf("/auth/login")===-1)return;var ak=document.getElementById("accessKey");var sk=document.getElementById("secretKey");if(!ak||!sk)return;var didFill=false;if(!ak.value)didFill=setVal(ak,cfg.accessKey)||didFill;if(!sk.value)didFill=setVal(sk,cfg.secretKey)||didFill;if(submitted)return;var prev="";try{prev=sessionStorage.getItem(cfg.attemptKey)||""}catch(e){}var unauthorized=location.search.indexOf("unauthorized=true")!==-1;if(!prev&&!unauthorized&&(didFill||(ak.value===cfg.accessKey&&sk.value===cfg.secretKey))){var form=ak.closest("form");var btn=form?form.querySelector('button[type="submit"]'):null;if(btn&&!btn.disabled){submitted=true;try{sessionStorage.setItem(cfg.attemptKey,"1")}catch(e){}setTimeout(function(){if(location.pathname.indexOf("/auth/login")!==-1&&!btn.disabled)btn.click()},180)}}}var obs=new MutationObserver(tryFill);if(document.documentElement){obs.observe(document.documentElement,{childList:true,subtree:true})}window.addEventListener("DOMContentLoaded",tryFill);setInterval(tryFill,400);tryFill()}catch(e){}})()</script>`
+}
+
+func buildGrafanaAutoLoginScript(username, password string) string {
+	sum := sha256.Sum256([]byte(username + ":" + password))
+	hexDigest := hex.EncodeToString(sum[:6])
+
+	payload, _ := json.Marshal(struct {
+		Username   string `json:"username"`
+		Password   string `json:"password"`
+		AttemptKey string `json:"attemptKey"`
+		SkipKey    string `json:"skipKey"`
+	}{
+		Username:   username,
+		Password:   password,
+		AttemptKey: "devtool:grafana:autologin:" + hexDigest,
+		SkipKey:    "devtool:grafana:skip:" + hexDigest,
+	})
+	safeJSON := strings.ReplaceAll(string(payload), "<", `\u003c`)
+
+	return `<script data-devtool-autologin="grafana">(function(){try{var cfg=` + safeJSON + `;var filled=new WeakSet();var submitted=false;var skipped=false;var obs=null;var timer=null;function onLoginPath(){var p=location.pathname||"";return p==="/login"||p.slice(-6)==="/login"}function stop(){if(obs){try{obs.disconnect()}catch(e){}obs=null}if(timer){clearInterval(timer);timer=null}}function setVal(el,val){if(!el||filled.has(el))return false;filled.add(el);var d=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value");if(d&&d.set){d.set.call(el,val)}else{el.value=val}el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));return true}function findSkipBtn(){var byAttr=document.querySelector('button[data-testid*="Skip"],button[aria-label*="Skip"]');if(byAttr)return byAttr;var btns=document.querySelectorAll("button");for(var i=0;i<btns.length;i++){if(((btns[i].textContent||"").trim())==="Skip")return btns[i]}return null}function step(){if(!onLoginPath()){stop();return}var attempted="";try{attempted=sessionStorage.getItem(cfg.attemptKey)||""}catch(e){}var skipBtn=findSkipBtn();if(skipBtn&&!skipBtn.disabled&&!skipped&&attempted){var prevSkip="";try{prevSkip=sessionStorage.getItem(cfg.skipKey)||""}catch(e){}if(!prevSkip){skipped=true;try{sessionStorage.setItem(cfg.skipKey,"1")}catch(e){}setTimeout(function(){if(onLoginPath()&&!skipBtn.disabled)skipBtn.click()},120);return}}var u=document.querySelector('input[name="user"]');var pw=document.querySelector('input[name="password"]');if(!u||!pw)return;var didFill=false;if(!u.value)didFill=setVal(u,cfg.username)||didFill;if(!pw.value)didFill=setVal(pw,cfg.password)||didFill;if(submitted||attempted)return;if(didFill||(u.value===cfg.username&&pw.value===cfg.password)){var form=u.closest("form");var btn=form?form.querySelector('button[type="submit"]'):null;if(btn&&!btn.disabled){submitted=true;try{sessionStorage.setItem(cfg.attemptKey,"1")}catch(e){}setTimeout(function(){if(onLoginPath()&&!btn.disabled)btn.click()},200)}}}obs=new MutationObserver(step);if(document.documentElement){obs.observe(document.documentElement,{childList:true,subtree:true})}window.addEventListener("DOMContentLoaded",step);timer=setInterval(step,400);step()}catch(e){}})()</script>`
 }
 
 func stripCSPFrameAncestors(headers http.Header) {

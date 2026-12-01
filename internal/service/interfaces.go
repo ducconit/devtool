@@ -117,6 +117,7 @@ type ServerService interface {
 type SystemService interface {
 	GetStats(ctx context.Context) (domain.SystemStats, error)
 	InspectProjectDirectory(ctx context.Context, dirPath string) (domain.ProjectDirectoryInspection, error)
+	CreateProjectDirectory(ctx context.Context, dirPath string) (string, error)
 }
 
 // SettingsService defines operations for settings, container engine detection, and telemetry status.
@@ -175,6 +176,7 @@ type ContainerRunner interface {
 	Stop(ctx context.Context, engine, containerName string) error
 	Restart(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error
 	Recreate(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error
+	Reset(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error
 	Logs(ctx context.Context, engine, containerName string, tail int) ([]domain.ManagedServiceLogLine, error)
 	Exec(ctx context.Context, engine, containerName, command string) (domain.ManagedServiceExecResult, error)
 }
@@ -185,6 +187,7 @@ type ManagedServiceService interface {
 	StartManagedService(ctx context.Context, id string) (*domain.ManagedServiceState, error)
 	StopManagedService(ctx context.Context, id string) (*domain.ManagedServiceState, error)
 	RestartManagedService(ctx context.Context, id string) (*domain.ManagedServiceState, error)
+	ResetManagedService(ctx context.Context, id string) (*domain.ManagedServiceState, error)
 	UpdateManagedServiceConfig(ctx context.Context, cfg domain.ManagedServiceConfig) (*domain.ManagedServiceState, error)
 	GetManagedServiceLogs(ctx context.Context, id string, tail int) ([]domain.ManagedServiceLogLine, error)
 	ExecManagedServiceCommand(ctx context.Context, id string, command string) (domain.ManagedServiceExecResult, error)

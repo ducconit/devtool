@@ -250,6 +250,122 @@ func defaultManagedServiceConfigs() []domain.ManagedServiceConfig {
 			RestartPolicy:       "unless-stopped",
 			AutoStart:           false,
 		},
+		{
+			ID:            "global-grafana",
+			Name:          "Grafana",
+			Category:      "observability",
+			Version:       "11.6",
+			Description:   "Metrics, logs & traces dashboards",
+			ContainerName: "devtool-grafana",
+			Image:         "grafana/grafana:latest",
+			Network:       "devtool-net",
+			HasWebUI:      true,
+			WebUIPath:     "/",
+			WebUILabel:    "Grafana UI",
+			Ports: []domain.ManagedServicePort{
+				{ID: "grf-ui", Label: "Grafana HTTP", HostIP: "127.0.0.1", HostPort: 3000, ContainerPort: 3000, Protocol: "tcp"},
+			},
+			EnvVars: []domain.ManagedServiceEnv{
+				{ID: "grf-e1", Key: "GF_SECURITY_ADMIN_USER", Value: "admin"},
+				{ID: "grf-e2", Key: "GF_SECURITY_ADMIN_PASSWORD", Value: "admin", Secret: true},
+				{ID: "grf-e3", Key: "GF_USERS_ALLOW_SIGN_UP", Value: "false"},
+				{ID: "grf-e4", Key: "GF_SECURITY_ALLOW_EMBEDDING", Value: "true"},
+				{ID: "grf-e5", Key: "GF_SECURITY_COOKIE_SAMESITE", Value: "disabled"},
+				{ID: "grf-e6", Key: "GF_PATHS_PROVISIONING", Value: "/var/lib/grafana/provisioning"},
+				{ID: "grf-e7", Key: "GF_INSTALL_PLUGINS", Value: "victoriametrics-logs-datasource"},
+			},
+			VolumeHostPath:      "~/.devtool/volumes/grafana",
+			VolumeContainerPath: "/var/lib/grafana",
+			MemoryLimitMB:       512,
+			RestartPolicy:       "unless-stopped",
+			AutoStart:           false,
+		},
+		{
+			ID:            "global-victoriametrics",
+			Name:          "VictoriaMetrics",
+			Category:      "observability",
+			Version:       "1.113",
+			Description:   "Fast time-series database & PromQL engine",
+			ContainerName: "devtool-victoriametrics",
+			Image:         "victoriametrics/victoria-metrics:latest",
+			Network:       "devtool-net",
+			HasWebUI:      true,
+			WebUIPath:     "/vmui",
+			WebUILabel:    "VictoriaMetrics VMUI",
+			Ports: []domain.ManagedServicePort{
+				{ID: "vm-http", Label: "HTTP / VMUI", HostIP: "127.0.0.1", HostPort: 8428, ContainerPort: 8428, Protocol: "tcp"},
+			},
+			VolumeHostPath:      "~/.devtool/volumes/victoriametrics",
+			VolumeContainerPath: "/victoria-metrics-data",
+			MemoryLimitMB:       512,
+			RestartPolicy:       "unless-stopped",
+			AutoStart:           false,
+		},
+		{
+			ID:            "global-victorialogs",
+			Name:          "VictoriaLogs",
+			Category:      "observability",
+			Version:       "1.15",
+			Description:   "High-performance LogsQL log storage & query engine",
+			ContainerName: "devtool-victorialogs",
+			Image:         "victoriametrics/victoria-logs:latest",
+			Network:       "devtool-net",
+			HasWebUI:      true,
+			WebUIPath:     "/select/vmui/",
+			WebUILabel:    "VictoriaLogs VMUI",
+			Ports: []domain.ManagedServicePort{
+				{ID: "vl-http", Label: "HTTP / LogsQL", HostIP: "127.0.0.1", HostPort: 9428, ContainerPort: 9428, Protocol: "tcp"},
+			},
+			VolumeHostPath:      "~/.devtool/volumes/victorialogs",
+			VolumeContainerPath: "/victoria-logs-data",
+			MemoryLimitMB:       512,
+			RestartPolicy:       "unless-stopped",
+			AutoStart:           false,
+		},
+		{
+			ID:            "global-vector",
+			Name:          "Vector",
+			Category:      "observability",
+			Version:       "0.45",
+			Description:   "High-speed observability data pipeline & log router",
+			ContainerName: "devtool-vector",
+			Image:         "timberio/vector:latest-alpine",
+			Network:       "devtool-net",
+			HasWebUI:      false,
+			CLICommand:    "curl -s http://127.0.0.1:8686/health",
+			Ports: []domain.ManagedServicePort{
+				{ID: "vec-api", Label: "Vector API", HostIP: "127.0.0.1", HostPort: 8686, ContainerPort: 8686, Protocol: "tcp"},
+			},
+			VolumeHostPath:      "~/.devtool/volumes/vector",
+			VolumeContainerPath: "/etc/vector",
+			MemoryLimitMB:       256,
+			RestartPolicy:       "unless-stopped",
+			AutoStart:           false,
+		},
+		{
+			ID:            "global-vmagent",
+			Name:          "vmagent",
+			Category:      "observability",
+			Version:       "1.113",
+			Description:   "Lightweight Prometheus-compatible metrics scraper & forwarder",
+			ContainerName: "devtool-vmagent",
+			Image:         "victoriametrics/vmagent:latest",
+			Network:       "devtool-net",
+			HasWebUI:      true,
+			WebUIPath:     "/targets",
+			WebUILabel:    "vmagent Targets",
+			Ports: []domain.ManagedServicePort{
+				{ID: "vma-http", Label: "HTTP / Targets", HostIP: "127.0.0.1", HostPort: 8429, ContainerPort: 8429, Protocol: "tcp"},
+			},
+			EnvVars: []domain.ManagedServiceEnv{
+				{ID: "vma-e1", Key: "VMAGENT_REMOTE_WRITE_URL", Value: "http://devtool-victoriametrics:8428/api/v1/write"},
+			},
+			VolumeHostPath:      "~/.devtool/volumes/vmagent",
+			VolumeContainerPath: "/etc/vmagent",
+			MemoryLimitMB:       256,
+			RestartPolicy:       "unless-stopped",
+			AutoStart:           false,
+		},
 	}
 }
 
@@ -293,6 +409,15 @@ func isPostgres18Image(image string) bool {
 	return strings.Contains(image, ":18")
 }
 
+func hasEnvKey(envs []domain.ManagedServiceEnv, key string) bool {
+	for _, env := range envs {
+		if strings.EqualFold(strings.TrimSpace(env.Key), key) {
+			return true
+		}
+	}
+	return false
+}
+
 func mergeServiceConfig(def, override domain.ManagedServiceConfig) domain.ManagedServiceConfig {
 	out := def
 	if trimmedImg := strings.TrimSpace(override.Image); trimmedImg != "" {
@@ -311,6 +436,14 @@ func mergeServiceConfig(def, override domain.ManagedServiceConfig) domain.Manage
 	if override.EnvVars != nil {
 		out.EnvVars = make([]domain.ManagedServiceEnv, len(override.EnvVars))
 		copy(out.EnvVars, override.EnvVars)
+	}
+	// Backfill Grafana provisioning/embedding defaults for configs saved before datasource auto-provisioning.
+	if def.ID == "global-grafana" && !hasEnvKey(out.EnvVars, "GF_PATHS_PROVISIONING") {
+		for _, defEnv := range def.EnvVars {
+			if !hasEnvKey(out.EnvVars, defEnv.Key) {
+				out.EnvVars = append(out.EnvVars, defEnv)
+			}
+		}
 	}
 	out.VolumeHostPath = strings.TrimSpace(override.VolumeHostPath)
 	out.VolumeContainerPath = strings.TrimSpace(override.VolumeContainerPath)
@@ -393,13 +526,23 @@ func (m *managedServiceManager) buildState(ctx context.Context, engine string, c
 			opts := serviceUIProxyOptions{
 				DefaultPath: strings.TrimSpace(cfg.WebUIPath),
 			}
-			if cfg.ID == "global-rustfs" {
+			switch cfg.ID {
+			case "global-rustfs":
 				for _, env := range cfg.EnvVars {
 					switch env.Key {
 					case "RUSTFS_ACCESS_KEY":
 						opts.RustFSAccessKey = env.Value
 					case "RUSTFS_SECRET_KEY":
 						opts.RustFSSecretKey = env.Value
+					}
+				}
+			case "global-grafana":
+				for _, env := range cfg.EnvVars {
+					switch env.Key {
+					case "GF_SECURITY_ADMIN_USER":
+						opts.GrafanaUsername = env.Value
+					case "GF_SECURITY_ADMIN_PASSWORD":
+						opts.GrafanaPassword = env.Value
 					}
 				}
 			}
@@ -522,6 +665,38 @@ func (m *managedServiceManager) RestartManagedService(ctx context.Context, id st
 		}
 	} else if err := m.runner.Restart(ctx, engine, cfg); err != nil {
 		return nil, err
+	}
+	state := m.buildState(ctx, engine, cfg)
+	return &state, nil
+}
+
+// ResetManagedService performs a factory-fresh reset (removes container, wipes managed volume, re-seeds defaults, starts fresh).
+func (m *managedServiceManager) ResetManagedService(ctx context.Context, id string) (*domain.ManagedServiceState, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	_, _, cfg, err := m.findConfigByIDLocked(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	engine, err := m.resolveActiveEngine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := requireActiveEngine(engine); err != nil {
+		return nil, err
+	}
+
+	if err := m.runner.Reset(ctx, engine, cfg); err != nil {
+		return nil, err
+	}
+	if cfg.ID == "global-sockudo" {
+		if err := m.syncSockudoConfigFileLocked(ctx, cfg); err != nil {
+			return nil, err
+		}
+		if err := m.runner.Recreate(ctx, engine, cfg); err != nil {
+			return nil, err
+		}
 	}
 	state := m.buildState(ctx, engine, cfg)
 	return &state, nil

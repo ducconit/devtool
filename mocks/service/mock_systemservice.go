@@ -47,6 +47,72 @@ func (_m *MockSystemService) EXPECT() *MockSystemService_Expecter {
 	return &MockSystemService_Expecter{mock: &_m.Mock}
 }
 
+// CreateProjectDirectory provides a mock function for the type MockSystemService
+func (_mock *MockSystemService) CreateProjectDirectory(ctx context.Context, dirPath string) (string, error) {
+	ret := _mock.Called(ctx, dirPath)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateProjectDirectory")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (string, error)); ok {
+		return returnFunc(ctx, dirPath)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) string); ok {
+		r0 = returnFunc(ctx, dirPath)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, dirPath)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSystemService_CreateProjectDirectory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateProjectDirectory'
+type MockSystemService_CreateProjectDirectory_Call struct {
+	*mock.Call
+}
+
+// CreateProjectDirectory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - dirPath string
+func (_e *MockSystemService_Expecter) CreateProjectDirectory(ctx any, dirPath any) *MockSystemService_CreateProjectDirectory_Call {
+	return &MockSystemService_CreateProjectDirectory_Call{Call: _e.mock.On("CreateProjectDirectory", ctx, dirPath)}
+}
+
+func (_c *MockSystemService_CreateProjectDirectory_Call) Run(run func(ctx context.Context, dirPath string)) *MockSystemService_CreateProjectDirectory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSystemService_CreateProjectDirectory_Call) Return(s string, err error) *MockSystemService_CreateProjectDirectory_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockSystemService_CreateProjectDirectory_Call) RunAndReturn(run func(ctx context.Context, dirPath string) (string, error)) *MockSystemService_CreateProjectDirectory_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetStats provides a mock function for the type MockSystemService
 func (_mock *MockSystemService) GetStats(ctx context.Context) (domain.SystemStats, error) {
 	ret := _mock.Called(ctx)

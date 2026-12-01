@@ -2,6 +2,8 @@ package service_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +19,7 @@ type fakeContainerRunner struct {
 	stopped        []string
 	restarted      []string
 	recreated      []domain.ManagedServiceConfig
+	reset          []domain.ManagedServiceConfig
 	logsByName     map[string][]domain.ManagedServiceLogLine
 	execResult     domain.ManagedServiceExecResult
 	execLastCmd    string
@@ -101,6 +104,22 @@ func (f *fakeContainerRunner) Recreate(_ context.Context, _ string, cfg domain.M
 	return nil
 }
 
+func (f *fakeContainerRunner) Reset(_ context.Context, _ string, cfg domain.ManagedServiceConfig) error {
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	f.reset = append(f.reset, cfg)
+	f.states[cfg.ContainerName] = service.ContainerInspectInfo{
+		Exists:      true,
+		Running:     true,
+		Status:      "running",
+		ContainerID: "reset111222",
+		StartedAt:   time.Now(),
+		Uptime:      "just now",
+	}
+	return nil
+}
+
 func (f *fakeContainerRunner) Logs(_ context.Context, _, containerName string, _ int) ([]domain.ManagedServiceLogLine, error) {
 	return f.logsByName[containerName], nil
 }
@@ -157,13 +176,13 @@ func TestManagedServiceService_LifecycleAndPersistence(t *testing.T) {
 	svc := service.NewManagedServiceServiceWithRunner(repo, settingsSvc, runner)
 	defer func() { _ = svc.ShutdownProxies(ctx) }()
 
-	// 1. ListManagedServices seeds all 8 services and reflects live inspect + UI proxy URLs
+	// 1. ListManagedServices seeds all 13 services and reflects live inspect + UI proxy URLs
 	list, err := svc.ListManagedServices(ctx)
 	if err != nil {
 		t.Fatalf("ListManagedServices failed: %v", err)
 	}
-	if len(list) != 8 {
-		t.Fatalf("expected 8 managed services, got %d", len(list))
+	if len(list) != 13 {
+		t.Fatalf("expected 13 managed services, got %d", len(list))
 	}
 
 	byID := make(map[string]domain.ManagedServiceState, len(list))
@@ -189,6 +208,69 @@ func TestManagedServiceService_LifecycleAndPersistence(t *testing.T) {
 		t.Fatalf("unexpected sockudo state: %+v", sockudo)
 	}
 
+	expectedObs := []struct {
+		id        string
+		image     string
+		endpoint  string
+		webUIPath string
+		webUIURL  string
+	}{
+		{
+			id:        "global-grafana",
+			image:     "grafana/grafana:latest",
+			endpoint:  ":3000",
+			webUIPath: "/",
+			webUIURL:  "http://127.0.0.1:3000/",
+		},
+		{
+			id:        "global-victoriametrics",
+			image:     "victoriametrics/victoria-metrics:latest",
+			endpoint:  ":8428",
+			webUIPath: "/vmui",
+			webUIURL:  "http://127.0.0.1:8428/vmui",
+		},
+		{
+			id:        "global-victorialogs",
+			image:     "victoriametrics/victoria-logs:latest",
+			endpoint:  ":9428",
+			webUIPath: "/select/vmui/",
+			webUIURL:  "http://127.0.0.1:9428/select/vmui/",
+		},
+		{
+			id:        "global-vector",
+			image:     "timberio/vector:latest-alpine",
+			endpoint:  ":8686",
+			webUIPath: "",
+			webUIURL:  "",
+		},
+		{
+			id:        "global-vmagent",
+			image:     "victoriametrics/vmagent:latest",
+			endpoint:  ":8429",
+			webUIPath: "/targets",
+			webUIURL:  "http://127.0.0.1:8429/targets",
+		},
+	}
+	for _, exp := range expectedObs {
+		st, ok := byID[exp.id]
+		if !ok {
+			t.Fatalf("missing observability service %s", exp.id)
+		}
+		if st.Config.Image != exp.image || st.Endpoint != exp.endpoint || st.Config.Category != "observability" || st.Config.WebUIPath != exp.webUIPath {
+			t.Fatalf("unexpected %s state: %+v", exp.id, st)
+		}
+		if err := st.Config.Validate(); err != nil {
+			t.Fatalf("%s config validation failed: %v", exp.id, err)
+		}
+		started, err := svc.StartManagedService(ctx, exp.id)
+		if err != nil {
+			t.Fatalf("StartManagedService(%s) failed: %v", exp.id, err)
+		}
+		if exp.webUIURL != "" && started.WebUIURL != exp.webUIURL {
+			t.Fatalf("%s WebUIURL = %q, want %q", exp.id, started.WebUIURL, exp.webUIURL)
+		}
+	}
+
 	// 2. Start / Restart / Stop Meilisearch
 	started, err := svc.StartManagedService(ctx, "global-meilisearch")
 	if err != nil || !started.Running {
@@ -197,6 +279,11 @@ func TestManagedServiceService_LifecycleAndPersistence(t *testing.T) {
 	restarted, err := svc.RestartManagedService(ctx, "global-meilisearch")
 	if err != nil || !restarted.Running {
 		t.Fatalf("RestartManagedService failed: state=%+v err=%v", restarted, err)
+	}
+
+	resetState, err := svc.ResetManagedService(ctx, "global-grafana")
+	if err != nil || !resetState.Running || len(runner.reset) != 1 || runner.reset[0].ID != "global-grafana" {
+		t.Fatalf("ResetManagedService failed: state=%+v reset=%+v err=%v", resetState, runner.reset, err)
 	}
 	stopped, err := svc.StopManagedService(ctx, "global-meilisearch")
 	if err != nil || stopped.Running {
@@ -262,7 +349,7 @@ func TestManagedServiceService_LifecycleAndPersistence(t *testing.T) {
 	if otel.Config.Image != "jaegertracing/jaeger:latest" {
 		t.Fatalf("expected global-otel image jaegertracing/jaeger:latest, got %q", otel.Config.Image)
 	}
-	if err := repo.SetSetting(ctx, "managed_services_config_v1", `[{"id":"global-otel","image":"jaegertracing/all-in-one:2.3"},{"id":"global-postgres","image":"postgres:17.2-alpine","volume_container_path":"/var/lib/postgresql/data"}]`); err != nil {
+	if err := repo.SetSetting(ctx, "managed_services_config_v1", `[{"id":"global-otel","image":"jaegertracing/all-in-one:2.3"},{"id":"global-postgres","image":"postgres:17.2-alpine","volume_container_path":"/var/lib/postgresql/data"},{"id":"global-grafana","env_vars":[{"id":"grf-e1","key":"GF_SECURITY_ADMIN_USER","value":"admin"},{"id":"grf-e2","key":"GF_SECURITY_ADMIN_PASSWORD","value":"custom_pw","secret":true},{"id":"grf-e3","key":"GF_USERS_ALLOW_SIGN_UP","value":"false"}]}]`); err != nil {
 		t.Fatalf("seed legacy config failed: %v", err)
 	}
 	svc3 := service.NewManagedServiceServiceWithRunner(repo, settingsSvc, runner)
@@ -278,5 +365,119 @@ func TestManagedServiceService_LifecycleAndPersistence(t *testing.T) {
 		if s.Config.ID == "global-postgres" && (s.Config.Image != "postgres:18-alpine" || s.Config.VolumeContainerPath != "/var/lib/postgresql") {
 			t.Fatalf("expected legacy postgres 17 to auto-upgrade to PG18 + /var/lib/postgresql, got %+v", s.Config)
 		}
+		if s.Config.ID == "global-grafana" {
+			envMap := make(map[string]string, len(s.Config.EnvVars))
+			for _, e := range s.Config.EnvVars {
+				envMap[e.Key] = e.Value
+			}
+			if envMap["GF_SECURITY_ADMIN_PASSWORD"] != "custom_pw" ||
+				envMap["GF_PATHS_PROVISIONING"] != "/var/lib/grafana/provisioning" ||
+				envMap["GF_INSTALL_PLUGINS"] != "victoriametrics-logs-datasource" {
+				t.Fatalf("expected grafana env backfill preserving custom password, got %+v", envMap)
+			}
+		}
 	}
+}
+
+func TestEnsureServiceBootstrapFiles(t *testing.T) {
+	t.Run("seeds vector.yaml without overwriting custom edits", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := service.EnsureServiceBootstrapFiles("global-vector", dir); err != nil {
+			t.Fatalf("first EnsureServiceBootstrapFiles failed: %v", err)
+		}
+		vectorCfgPath := filepath.Join(dir, "vector.yaml")
+		raw, err := os.ReadFile(vectorCfgPath)
+		if err != nil {
+			t.Fatalf("read vector.yaml failed: %v", err)
+		}
+		if !strings.Contains(string(raw), "0.0.0.0:8686") || !strings.Contains(string(raw), "internal_metrics") {
+			t.Fatalf("unexpected default vector.yaml contents:\n%s", string(raw))
+		}
+
+		custom := "api:\n  enabled: false\n"
+		if err := os.WriteFile(vectorCfgPath, []byte(custom), 0o644); err != nil {
+			t.Fatalf("write custom vector.yaml failed: %v", err)
+		}
+		if err := service.EnsureServiceBootstrapFiles("global-vector", dir); err != nil {
+			t.Fatalf("second EnsureServiceBootstrapFiles failed: %v", err)
+		}
+		after, err := os.ReadFile(vectorCfgPath)
+		if err != nil {
+			t.Fatalf("re-read vector.yaml failed: %v", err)
+		}
+		if string(after) != custom {
+			t.Fatalf("expected custom vector.yaml to remain intact, got %q", string(after))
+		}
+	})
+
+	t.Run("seeds vmagent prometheus.yml and tmp dir without overwriting custom edits", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := service.EnsureServiceBootstrapFiles("global-vmagent", dir); err != nil {
+			t.Fatalf("first EnsureServiceBootstrapFiles failed: %v", err)
+		}
+		promPath := filepath.Join(dir, "prometheus.yml")
+		raw, err := os.ReadFile(promPath)
+		if err != nil {
+			t.Fatalf("read prometheus.yml failed: %v", err)
+		}
+		if !strings.Contains(string(raw), "scrape_configs:") || !strings.Contains(string(raw), "127.0.0.1:8429") {
+			t.Fatalf("unexpected default prometheus.yml contents:\n%s", string(raw))
+		}
+		if info, statErr := os.Stat(filepath.Join(dir, "tmp")); statErr != nil || !info.IsDir() {
+			t.Fatalf("expected vmagent tmp directory to be created, err=%v", statErr)
+		}
+
+		custom := "global:\n  scrape_interval: 5s\n"
+		if err := os.WriteFile(promPath, []byte(custom), 0o644); err != nil {
+			t.Fatalf("write custom prometheus.yml failed: %v", err)
+		}
+		if err := service.EnsureServiceBootstrapFiles("global-vmagent", dir); err != nil {
+			t.Fatalf("second EnsureServiceBootstrapFiles failed: %v", err)
+		}
+		after, err := os.ReadFile(promPath)
+		if err != nil {
+			t.Fatalf("re-read prometheus.yml failed: %v", err)
+		}
+		if string(after) != custom {
+			t.Fatalf("expected custom prometheus.yml to remain intact, got %q", string(after))
+		}
+	})
+
+	t.Run("seeds grafana provisioning datasources without overwriting custom edits", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := service.EnsureServiceBootstrapFiles("global-grafana", dir); err != nil {
+			t.Fatalf("first EnsureServiceBootstrapFiles failed: %v", err)
+		}
+		dsPath := filepath.Join(dir, "provisioning", "datasources", "devtool-datasources.yaml")
+		raw, err := os.ReadFile(dsPath)
+		if err != nil {
+			t.Fatalf("read devtool-datasources.yaml failed: %v", err)
+		}
+		body := string(raw)
+		if !strings.Contains(body, "http://devtool-victoriametrics:8428") ||
+			!strings.Contains(body, "http://devtool-victorialogs:9428") ||
+			!strings.Contains(body, "victoriametrics-logs-datasource") {
+			t.Fatalf("unexpected grafana datasources yaml:\n%s", body)
+		}
+		for _, sub := range []string{"dashboards", "plugins", "alerting"} {
+			if info, statErr := os.Stat(filepath.Join(dir, "provisioning", sub)); statErr != nil || !info.IsDir() {
+				t.Fatalf("expected grafana provisioning %s directory to exist, err=%v", sub, statErr)
+			}
+		}
+
+		custom := "apiVersion: 1\ndatasources: []\n"
+		if err := os.WriteFile(dsPath, []byte(custom), 0o644); err != nil {
+			t.Fatalf("write custom devtool-datasources.yaml failed: %v", err)
+		}
+		if err := service.EnsureServiceBootstrapFiles("global-grafana", dir); err != nil {
+			t.Fatalf("second EnsureServiceBootstrapFiles failed: %v", err)
+		}
+		after, err := os.ReadFile(dsPath)
+		if err != nil {
+			t.Fatalf("re-read devtool-datasources.yaml failed: %v", err)
+		}
+		if string(after) != custom {
+			t.Fatalf("expected custom devtool-datasources.yaml to remain intact, got %q", string(after))
+		}
+	})
 }

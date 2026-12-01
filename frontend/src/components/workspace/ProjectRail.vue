@@ -75,6 +75,7 @@ const emit = defineEmits<{
 
 const isResizing = ref(false);
 const dbExpanded = ref(true);
+const obsExpanded = ref(true);
 const databasesGroupExpanded = ref(true);
 
 function driverBadgeLabel(driver: string): string {
@@ -158,14 +159,19 @@ function resetFilters() {
   sortMode.value = "recent";
 }
 
-function runningServiceCount(proj: ProjectWorkspace): number {
-  return proj.services.filter((s) => s.enabled).length;
+function linkedRunningServiceCount(proj: ProjectWorkspace): number {
+  const linked = proj.linkedServiceIds ?? [];
+  return props.globalServices.filter((s) => s.enabled && linked.includes(s.id)).length;
+}
+
+function isProjectRunning(proj: ProjectWorkspace): boolean {
+  return linkedRunningServiceCount(proj) > 0;
 }
 
 const visibleProjects = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   const filtered = props.projects.filter((proj) => {
-    if (filterMode.value === "running" && proj.status !== "running") return false;
+    if (filterMode.value === "running" && !isProjectRunning(proj)) return false;
     if (filterMode.value === "pinned" && !proj.pinned) return false;
     if (q) {
       const hay = `${proj.name} ${proj.code} ${proj.branch} ${proj.domain}`.toLowerCase();
@@ -184,7 +190,7 @@ const visibleProjects = computed(() => {
       case "name-desc":
         return b.name.localeCompare(a.name);
       case "services": {
-        const diff = runningServiceCount(b) - runningServiceCount(a);
+        const diff = linkedRunningServiceCount(b) - linkedRunningServiceCount(a);
         if (diff !== 0) return diff;
         return (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
       }
@@ -199,12 +205,20 @@ const databaseServices = computed(() =>
   props.globalServices.filter((s) => s.category === "database"),
 );
 
+const observabilityServices = computed(() =>
+  props.globalServices.filter((s) => s.category === "observability"),
+);
+
 const standaloneServices = computed(() =>
-  props.globalServices.filter((s) => s.category !== "database"),
+  props.globalServices.filter((s) => s.category !== "database" && s.category !== "observability"),
 );
 
 const databaseEnabledCount = computed(
   () => databaseServices.value.filter((s) => s.enabled).length,
+);
+
+const observabilityEnabledCount = computed(
+  () => observabilityServices.value.filter((s) => s.enabled).length,
 );
 
 const totalServicesEnabledCount = computed(
@@ -425,7 +439,23 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
           </div>
 
           <div
-            v-if="visibleProjects.length === 0"
+            v-if="props.projects.length === 0"
+            data-testid="empty-projects-rail"
+            class="mx-1 p-3 rounded-lg bg-card/50 border border-dashed border-border text-center space-y-2"
+          >
+            <p class="text-[11px] font-mono text-muted-foreground">No projects yet.</p>
+            <button
+              type="button"
+              data-testid="empty-add-project-btn"
+              class="px-2.5 py-1 rounded border border-primary/40 bg-primary/10 text-[10px] font-mono text-primary hover:bg-primary/20 cursor-pointer"
+              @click="emit('open-add-project')"
+            >
+              + Add Project
+            </button>
+          </div>
+
+          <div
+            v-else-if="visibleProjects.length === 0"
             class="mx-1 p-3 rounded-lg bg-card/50 border border-dashed border-border text-center space-y-2"
           >
             <p class="text-[11px] font-mono text-muted-foreground">No matching projects.</p>
@@ -474,7 +504,7 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
                   <span
                     :class="[
                       'absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#060A14]',
-                      proj.status === 'running' ? 'bg-emerald-400' : 'bg-slate-500'
+                      isProjectRunning(proj) ? 'bg-emerald-400' : 'bg-slate-500'
                     ]"
                   ></span>
                 </div>
@@ -485,7 +515,7 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
                       {{ proj.name }}
                     </span>
                     <span class="font-mono text-[10px] tabular-nums text-muted-foreground shrink-0">
-                      {{ runningServiceCount(proj) }}/{{ proj.services.length }}
+                      {{ linkedRunningServiceCount(proj) }}/{{ proj.linkedServiceIds?.length ?? 0 }}
                     </span>
                   </div>
                   <div class="flex items-center gap-1 font-mono text-[10px] text-muted-foreground truncate mt-0.5">
@@ -716,7 +746,94 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
             </div>
           </div>
 
-          <!-- Standalone Infrastructure Services (RustFS, Meilisearch, OTEL) -->
+          <!-- Observability Subgroup -->
+          <div class="space-y-1">
+            <button
+              type="button"
+              data-testid="sidebar-service-category-observability"
+              class="w-full px-2 py-1.5 rounded-md flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-card/60 transition-colors cursor-pointer"
+              @click="obsExpanded = !obsExpanded"
+            >
+              <span class="flex items-center gap-2 min-w-0">
+                <ChevronDown v-if="obsExpanded" class="w-3.5 h-3.5 shrink-0" />
+                <ChevronRight v-else class="w-3.5 h-3.5 shrink-0" />
+                <Activity class="w-3.5 h-3.5 text-primary shrink-0" />
+                <span class="truncate">Observability</span>
+              </span>
+              <span class="font-mono text-[10px] tabular-nums text-muted-foreground shrink-0">
+                {{ observabilityEnabledCount }}/{{ observabilityServices.length }}
+              </span>
+            </button>
+
+            <div v-if="obsExpanded" class="pl-3 space-y-0.5">
+              <div
+                v-for="svc in observabilityServices"
+                :key="svc.id"
+                :data-testid="`global-service-row-${svc.id}`"
+                :class="[
+                  'group relative flex items-center justify-between gap-1 px-2 py-1.5 rounded-md border transition-colors',
+                  props.activeToolTab === 'service-detail' && props.activeGlobalServiceId === svc.id
+                    ? 'bg-primary/10 border-primary/40 text-foreground'
+                    : 'border-transparent hover:bg-card/70'
+                ]"
+              >
+                <span
+                  v-if="props.activeToolTab === 'service-detail' && props.activeGlobalServiceId === svc.id"
+                  class="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-primary"
+                ></span>
+
+                <button
+                  type="button"
+                  class="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer"
+                  :title="`${svc.name} ${svc.version} (${svc.endpoint}) — ${svc.description}`"
+                  @click="emit('select-global-service', svc.id)"
+                >
+                  <span
+                    :class="[
+                      'w-1.5 h-1.5 rounded-full shrink-0',
+                      svc.enabled ? 'bg-emerald-400' : 'bg-slate-500'
+                    ]"
+                  ></span>
+                  <span class="text-xs text-foreground truncate">{{ svc.name }}</span>
+                  <span class="font-mono text-[10px] tabular-nums text-muted-foreground ml-auto shrink-0">
+                    {{ svc.endpoint }}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  :data-testid="`global-service-config-${svc.id}`"
+                  :title="`Configure ${svc.name}`"
+                  :class="[
+                    'w-5 h-5 rounded flex items-center justify-center transition-all cursor-pointer shrink-0',
+                    props.activeToolTab === 'service-detail' && props.activeGlobalServiceId === svc.id
+                      ? 'text-primary opacity-100 hover:bg-primary/20'
+                      : 'text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-primary hover:bg-secondary/60'
+                  ]"
+                  @click.stop="emit('configure-global-service', svc.id)"
+                >
+                  <Settings class="w-3 h-3" />
+                </button>
+
+                <button
+                  type="button"
+                  :data-testid="`global-service-toggle-${svc.id}`"
+                  :title="svc.enabled ? `Stop ${svc.name}` : `Start ${svc.name}`"
+                  :class="[
+                    'w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer shrink-0',
+                    svc.enabled
+                      ? 'text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
+                      : 'text-muted-foreground hover:text-primary hover:bg-secondary/60'
+                  ]"
+                  @click.stop="emit('toggle-global-service', svc.id)"
+                >
+                  <Power class="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Standalone Infrastructure Services (RustFS, Meilisearch, Sockudo) -->
           <div class="space-y-0.5">
             <div
               v-for="svc in standaloneServices"

@@ -290,6 +290,7 @@ func (r *osContainerRunner) runContainer(ctx context.Context, engine string, cfg
 
 	var redisPassword string
 	var valkeyPassword string
+	var vmagentRemoteWriteURL string
 	for _, e := range cfg.EnvVars {
 		args = append(args, "-e", fmt.Sprintf("%s=%s", e.Key, e.Value))
 		switch e.Key {
@@ -297,6 +298,8 @@ func (r *osContainerRunner) runContainer(ctx context.Context, engine string, cfg
 			redisPassword = e.Value
 		case "VALKEY_PASSWORD":
 			valkeyPassword = e.Value
+		case "VMAGENT_REMOTE_WRITE_URL":
+			vmagentRemoteWriteURL = strings.TrimSpace(e.Value)
 		}
 	}
 
@@ -313,8 +316,11 @@ func (r *osContainerRunner) runContainer(ctx context.Context, engine string, cfg
 				return fmt.Errorf("create volume directory %q: %w", hostVol, mkErr)
 			}
 			// Docker lacks :U ownership mapping; ensure non-root images without root entrypoint can write.
-			if engine == string(domain.ContainerEngineDocker) && (cfg.ID == "global-rustfs" || cfg.ID == "global-otel") {
+			if engine == string(domain.ContainerEngineDocker) && isDockerWritableVolumeService(cfg.ID) {
 				_ = os.Chmod(hostVol, 0o777)
+			}
+			if seedErr := EnsureServiceBootstrapFiles(cfg.ID, hostVol); seedErr != nil {
+				return seedErr
 			}
 		}
 		args = append(args, "-v", formatVolumeMountSpec(engine, hostVol, cfg.VolumeContainerPath, named))
@@ -322,11 +328,41 @@ func (r *osContainerRunner) runContainer(ctx context.Context, engine string, cfg
 
 	args = append(args, qualifyImageName(engine, cfg.Image))
 
-	// Official Redis and Valkey images ignore password env vars unless passed via --requirepass.
-	if cfg.ID == "global-redis" && redisPassword != "" {
-		args = append(args, "redis-server", "--appendonly", "yes", "--requirepass", redisPassword)
-	} else if cfg.ID == "global-valkey" && valkeyPassword != "" {
-		args = append(args, "valkey-server", "--appendonly", "yes", "--requirepass", valkeyPassword)
+	// Service-specific runtime flags appended after the image name.
+	switch cfg.ID {
+	case "global-redis":
+		if redisPassword != "" {
+			args = append(args, "redis-server", "--appendonly", "yes", "--requirepass", redisPassword)
+		}
+	case "global-valkey":
+		if valkeyPassword != "" {
+			args = append(args, "valkey-server", "--appendonly", "yes", "--requirepass", valkeyPassword)
+		}
+	case "global-victoriametrics":
+		dataPath := strings.TrimSpace(cfg.VolumeContainerPath)
+		if dataPath == "" {
+			dataPath = "/victoria-metrics-data"
+		}
+		args = append(args, "-storageDataPath="+dataPath)
+	case "global-victorialogs":
+		dataPath := strings.TrimSpace(cfg.VolumeContainerPath)
+		if dataPath == "" {
+			dataPath = "/victoria-logs-data"
+		}
+		args = append(args, "-storageDataPath="+dataPath)
+	case "global-vector":
+		args = append(args, "-c", "/etc/vector/vector.yaml")
+	case "global-vmagent":
+		if vmagentRemoteWriteURL == "" {
+			vmagentRemoteWriteURL = "http://devtool-victoriametrics:8428/api/v1/write"
+		}
+		args = append(
+			args,
+			"-promscrape.config=/etc/vmagent/prometheus.yml",
+			"-remoteWrite.url="+vmagentRemoteWriteURL,
+			"-remoteWrite.tmpDataPath=/etc/vmagent/tmp",
+			"-httpListenAddr=:8429",
+		)
 	}
 
 	_, err := r.runCLI(ctx, containerRunTimeout, engine, args...)
@@ -392,6 +428,114 @@ func (r *osContainerRunner) Recreate(ctx context.Context, engine string, cfg dom
 				return rmErr
 			}
 		}
+	}
+	return r.runContainer(ctx, engine, cfg)
+}
+
+// ResolveResettableHostVolumePath validates that rawHostPath resolves strictly inside ~/.devtool/volumes and is not a symlink.
+func ResolveResettableHostVolumePath(rawHostPath string) (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve home directory for volume reset: %w", err)
+	}
+	volumesRoot := filepath.Clean(filepath.Join(home, ".devtool", "volumes"))
+	return resolveResettableHostVolumePathWithRoot(rawHostPath, volumesRoot)
+}
+
+func resolveResettableHostVolumePathWithRoot(rawHostPath, volumesRoot string) (string, error) {
+	if strings.TrimSpace(rawHostPath) == "" {
+		return "", fmt.Errorf("%w: volume host path is required for reset", domain.ErrInvalidState)
+	}
+	expanded, err := expandHostVolumePath(rawHostPath)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(expanded) {
+		return "", fmt.Errorf("%w: refusing to wipe non-absolute volume path %q", domain.ErrInvalidState, rawHostPath)
+	}
+
+	cleanRoot := filepath.Clean(volumesRoot)
+	rel, relErr := filepath.Rel(cleanRoot, expanded)
+	if relErr != nil || rel == "" || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("%w: refusing to wipe volume %q outside %q", domain.ErrInvalidState, expanded, cleanRoot)
+	}
+
+	if info, lstatErr := os.Lstat(expanded); lstatErr == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("%w: refusing to wipe symlinked volume %q", domain.ErrInvalidState, expanded)
+		}
+	} else if !errors.Is(lstatErr, os.ErrNotExist) {
+		return "", fmt.Errorf("inspect volume %q: %w", expanded, lstatErr)
+	}
+	return expanded, nil
+}
+
+func isVolumeNotFoundErr(text string) bool {
+	lower := strings.ToLower(text)
+	return strings.Contains(lower, "no such volume") || strings.Contains(lower, "not found")
+}
+
+func (r *osContainerRunner) wipeServiceVolume(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error {
+	rawHost := strings.TrimSpace(cfg.VolumeHostPath)
+	if rawHost == "" {
+		return nil
+	}
+
+	if isNamedVolume(rawHost) {
+		if !strings.HasPrefix(rawHost, "devtool-") {
+			return fmt.Errorf("%w: refusing to wipe non-devtool named volume %q", domain.ErrInvalidState, rawHost)
+		}
+		if _, rmErr := r.runCLI(ctx, containerCmdTimeout, engine, "volume", "rm", "-f", rawHost); rmErr != nil {
+			if !isVolumeNotFoundErr(rmErr.Error()) {
+				return rmErr
+			}
+		}
+		return nil
+	}
+
+	expanded, err := ResolveResettableHostVolumePath(rawHost)
+	if err != nil {
+		return err
+	}
+	if _, statErr := os.Stat(expanded); errors.Is(statErr, os.ErrNotExist) {
+		return nil
+	}
+
+	rmErr := os.RemoveAll(expanded)
+	if rmErr != nil && engine == string(domain.ContainerEnginePodman) {
+		// Rootless Podman :U volumes may contain subuid-owned files that require podman unshare to remove.
+		_, unshareErr := r.runCLI(ctx, containerCmdTimeout, engine, "unshare", "rm", "-rf", "--", expanded)
+		if unshareErr == nil {
+			rmErr = nil
+		}
+	}
+	if _, afterErr := os.Stat(expanded); !errors.Is(afterErr, os.ErrNotExist) {
+		if rmErr != nil {
+			return fmt.Errorf("wipe service volume %q: %w", expanded, rmErr)
+		}
+		return fmt.Errorf("wipe service volume %q: directory still exists", expanded)
+	}
+	return nil
+}
+
+// Reset stops/removes the existing container, wipes its DevTool-managed volume cleanly, and starts a fresh container.
+func (r *osContainerRunner) Reset(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error {
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	info, err := r.Inspect(ctx, engine, cfg.ContainerName)
+	if err != nil {
+		return err
+	}
+	if info.Exists {
+		if _, rmErr := r.runCLI(ctx, containerCmdTimeout, engine, "rm", "-f", cfg.ContainerName); rmErr != nil {
+			if !isContainerNotFoundErr(rmErr.Error()) {
+				return rmErr
+			}
+		}
+	}
+	if err := r.wipeServiceVolume(ctx, engine, cfg); err != nil {
+		return err
 	}
 	return r.runContainer(ctx, engine, cfg)
 }
@@ -533,3 +677,111 @@ func (c *cappedBuffer) String() string {
 }
 
 var _ io.Writer = (*cappedBuffer)(nil)
+
+func isDockerWritableVolumeService(serviceID string) bool {
+	switch serviceID {
+	case "global-rustfs",
+		"global-otel",
+		"global-grafana",
+		"global-victoriametrics",
+		"global-victorialogs",
+		"global-vector",
+		"global-vmagent":
+		return true
+	default:
+		return false
+	}
+}
+
+const defaultVectorYAML = `api:
+  enabled: true
+  address: 0.0.0.0:8686
+
+sources:
+  internal_metrics:
+    type: internal_metrics
+
+sinks:
+  console:
+    type: console
+    inputs:
+      - internal_metrics
+    encoding:
+      codec: json
+`
+
+const defaultVmagentPrometheusYAML = `global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: "vmagent"
+    static_configs:
+      - targets: ["127.0.0.1:8429"]
+`
+
+const defaultGrafanaDatasourcesYAML = `apiVersion: 1
+
+datasources:
+  - name: VictoriaMetrics
+    uid: devtool-victoriametrics
+    type: prometheus
+    access: proxy
+    url: http://devtool-victoriametrics:8428
+    isDefault: true
+    editable: true
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s
+
+  - name: VictoriaLogs
+    uid: devtool-victorialogs
+    type: victoriametrics-logs-datasource
+    access: proxy
+    url: http://devtool-victorialogs:9428
+    isDefault: false
+    editable: true
+`
+
+// EnsureServiceBootstrapFiles seeds default service config files inside hostVol without overwriting existing edits.
+func EnsureServiceBootstrapFiles(serviceID, hostVol string) error {
+	if strings.TrimSpace(hostVol) == "" {
+		return nil
+	}
+
+	var targetPath, content string
+	switch serviceID {
+	case "global-grafana":
+		provDir := filepath.Join(hostVol, "provisioning")
+		for _, sub := range []string{"datasources", "dashboards", "plugins", "alerting"} {
+			if err := os.MkdirAll(filepath.Join(provDir, sub), 0o755); err != nil {
+				return fmt.Errorf("create grafana provisioning %s directory: %w", sub, err)
+			}
+		}
+		targetPath = filepath.Join(provDir, "datasources", "devtool-datasources.yaml")
+		content = defaultGrafanaDatasourcesYAML
+	case "global-vector":
+		targetPath = filepath.Join(hostVol, "vector.yaml")
+		content = defaultVectorYAML
+	case "global-vmagent":
+		targetPath = filepath.Join(hostVol, "prometheus.yml")
+		content = defaultVmagentPrometheusYAML
+		tmpDir := filepath.Join(hostVol, "tmp")
+		if err := os.MkdirAll(tmpDir, 0o777); err != nil {
+			return fmt.Errorf("create vmagent tmp directory %q: %w", tmpDir, err)
+		}
+		_ = os.Chmod(tmpDir, 0o777)
+	default:
+		return nil
+	}
+
+	if _, err := os.Stat(targetPath); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("stat bootstrap config %q: %w", targetPath, err)
+	}
+
+	if err := os.WriteFile(targetPath, []byte(content), 0o644); err != nil {
+		return fmt.Errorf("write bootstrap config %q: %w", targetPath, err)
+	}
+	return nil
+}
