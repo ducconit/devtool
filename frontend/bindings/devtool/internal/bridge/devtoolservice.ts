@@ -51,6 +51,10 @@ export function DeleteDSN(id: string): $CancellablePromise<void> {
     return $Call.ByID(2724264138, id);
 }
 
+export function DeleteDatabaseConnection(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2567252592, id);
+}
+
 export function DeleteDomain(id: string): $CancellablePromise<void> {
     return $Call.ByID(867893329, id);
 }
@@ -71,8 +75,24 @@ export function DeleteSockudoApp(appID: string): $CancellablePromise<void> {
     return $Call.ByID(1700972392, appID);
 }
 
+export function DeleteTableRow(req: domain$0.DatabaseRowMutationRequest): $CancellablePromise<number> {
+    return $Call.ByID(1816313421, req);
+}
+
 export function ExecManagedServiceCommand(id: string, command: string): $CancellablePromise<domain$0.ManagedServiceExecResult> {
     return $Call.ByID(2704796100, id, command);
+}
+
+export function ExecuteQuery(req: domain$0.DatabaseQueryRequest): $CancellablePromise<domain$0.DatabaseQueryResult> {
+    return $Call.ByID(4292989999, req);
+}
+
+export function ExportDatabase(req: domain$0.DatabaseExportRequest): $CancellablePromise<domain$0.DatabaseExportResult> {
+    return $Call.ByID(1990554757, req);
+}
+
+export function FetchTableRecords(req: domain$0.DatabaseRecordsRequest): $CancellablePromise<domain$0.DatabaseQueryResult> {
+    return $Call.ByID(952767212, req);
 }
 
 export function GetAllSettings(): $CancellablePromise<{ [_ in string]?: string } | null> {
@@ -111,6 +131,10 @@ export function GetSystemStats(): $CancellablePromise<domain$0.SystemStats> {
     return $Call.ByID(3867802874);
 }
 
+export function GetTableSchema(connID: string, database: string, schema: string, table: string): $CancellablePromise<domain$0.DatabaseTableSchema> {
+    return $Call.ByID(3535749525, connID, database, schema, table);
+}
+
 export function GetTelemetryInfo(): $CancellablePromise<domain$0.TelemetryInfo> {
     return $Call.ByID(1565620029);
 }
@@ -119,12 +143,28 @@ export function GetUnreadNotificationCount(): $CancellablePromise<number> {
     return $Call.ByID(1073380197);
 }
 
+export function ImportDatabase(req: domain$0.DatabaseImportRequest): $CancellablePromise<domain$0.DatabaseImportResult> {
+    return $Call.ByID(472789810, req);
+}
+
+export function InsertTableRow(req: domain$0.DatabaseRowMutationRequest): $CancellablePromise<number> {
+    return $Call.ByID(3434654539, req);
+}
+
 export function ListAgents(): $CancellablePromise<domain$0.Agent[] | null> {
     return $Call.ByID(1012265264);
 }
 
 export function ListDSN(): $CancellablePromise<domain$0.DSNRecord[] | null> {
     return $Call.ByID(260475811);
+}
+
+export function ListDatabaseConnections(): $CancellablePromise<domain$0.DatabaseConnection[] | null> {
+    return $Call.ByID(276908968);
+}
+
+export function ListDatabases(connID: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(1560286776, connID);
 }
 
 export function ListDomains(): $CancellablePromise<domain$0.DomainItem[] | null> {
@@ -151,6 +191,10 @@ export function ListSockudoApps(): $CancellablePromise<domain$0.SockudoApp[] | n
     return $Call.ByID(1031327024);
 }
 
+export function ListTables(connID: string, database: string): $CancellablePromise<domain$0.DatabaseTableSummary[] | null> {
+    return $Call.ByID(2850161179, connID, database);
+}
+
 export function MarkAllNotificationsAsRead(): $CancellablePromise<void> {
     return $Call.ByID(3926394830);
 }
@@ -165,6 +209,10 @@ export function PingServer(id: string): $CancellablePromise<string> {
 
 export function RestartManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
     return $Call.ByID(2808305317, id);
+}
+
+export function SaveDatabaseConnection(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnection | null> {
+    return $Call.ByID(2245683478, conn);
 }
 
 export function SendTestNotification(title: string, message: string, level: string, category: string): $CancellablePromise<domain$0.Notification | null> {
@@ -207,6 +255,10 @@ export function TerminateSockudoUser(appID: string, userID: string): $Cancellabl
     return $Call.ByID(3341726766, appID, userID);
 }
 
+export function TestDatabaseConnection(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnectionTestResult> {
+    return $Call.ByID(3945000447, conn);
+}
+
 export function ToggleService(id: string): $CancellablePromise<void> {
     return $Call.ByID(1817275897, id);
 }
@@ -225,4 +277,8 @@ export function UpdateNotificationSettings(settings: domain$0.NotificationSettin
 
 export function UpdateSockudoApp(app: domain$0.SockudoApp): $CancellablePromise<domain$0.SockudoApp | null> {
     return $Call.ByID(2164450466, app);
+}
+
+export function UpdateTableRow(req: domain$0.DatabaseRowMutationRequest): $CancellablePromise<number> {
+    return $Call.ByID(428660299, req);
 }

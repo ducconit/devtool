@@ -26,12 +26,17 @@ const (
 	MethodCreateSockudoApp           uint32 = 3980136811
 	MethodDeleteAgent                uint32 = 1535327110
 	MethodDeleteDSN                  uint32 = 2724264138
+	MethodDeleteDatabaseConnection   uint32 = 2567252592
 	MethodDeleteDomain               uint32 = 867893329
 	MethodDeleteNotification         uint32 = 2905792422
 	MethodDeleteServer               uint32 = 298616626
 	MethodDeleteService              uint32 = 749978948
 	MethodDeleteSockudoApp           uint32 = 1700972392
+	MethodDeleteTableRow             uint32 = 1816313421
 	MethodExecManagedServiceCommand  uint32 = 2704796100
+	MethodExecuteQuery               uint32 = 4292989999
+	MethodExportDatabase             uint32 = 1990554757
+	MethodFetchTableRecords          uint32 = 952767212
 	MethodGetAllSettings             uint32 = 1723319160
 	MethodGetContainerEngineInfo     uint32 = 3183772655
 	MethodGetGeneralSettings         uint32 = 2841700203
@@ -41,20 +46,27 @@ const (
 	MethodGetSockudoSnapshot         uint32 = 3027723244
 	MethodGetSystemFonts             uint32 = 2052497975
 	MethodGetSystemStats             uint32 = 3867802874
+	MethodGetTableSchema             uint32 = 3535749525
 	MethodGetTelemetryInfo           uint32 = 1565620029
 	MethodGetUnreadNotificationCount uint32 = 1073380197
+	MethodImportDatabase             uint32 = 472789810
+	MethodInsertTableRow             uint32 = 3434654539
 	MethodListAgents                 uint32 = 1012265264
 	MethodListDSN                    uint32 = 260475811
+	MethodListDatabaseConnections    uint32 = 276908968
+	MethodListDatabases              uint32 = 1560286776
 	MethodListDomains                uint32 = 848711499
 	MethodListManagedServices        uint32 = 3504107039
 	MethodListNotifications          uint32 = 749241674
 	MethodListServers                uint32 = 1543698918
 	MethodListServices               uint32 = 3521638938
 	MethodListSockudoApps            uint32 = 1031327024
+	MethodListTables                 uint32 = 2850161179
 	MethodMarkAllNotificationsAsRead uint32 = 3926394830
 	MethodMarkNotificationAsRead     uint32 = 3357808448
 	MethodPingServer                 uint32 = 39678949
 	MethodRestartManagedService      uint32 = 2808305317
+	MethodSaveDatabaseConnection     uint32 = 2245683478
 	MethodSendTestNotification       uint32 = 1494842467
 	MethodSetAutostart               uint32 = 4218088367
 	MethodSetRunInBackground         uint32 = 917296668
@@ -65,11 +77,13 @@ const (
 	MethodStopAgent                  uint32 = 9885207
 	MethodStopManagedService         uint32 = 70534482
 	MethodTerminateSockudoUser       uint32 = 3341726766
+	MethodTestDatabaseConnection     uint32 = 3945000447
 	MethodToggleService              uint32 = 1817275897
 	MethodTriggerSockudoEvent        uint32 = 3855286428
 	MethodUpdateManagedServiceConfig uint32 = 2229628273
 	MethodUpdateNotificationSettings uint32 = 352277105
 	MethodUpdateSockudoApp           uint32 = 2164450466
+	MethodUpdateTableRow             uint32 = 428660299
 )
 
 // DevBridgeServer exposes an HTTP bridge on localhost for web browsers to access real Go data
@@ -516,6 +530,88 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 		var appID, userID string
 		if err = parseArgs(argsRaw, &appID, &userID); err == nil {
 			err = s.bridge.TerminateSockudoUser(appID, userID)
+		}
+
+	// 10. Multi-Driver Database Client & Schema Studio
+	case MethodListDatabaseConnections:
+		resp, err = s.bridge.ListDatabaseConnections()
+
+	case MethodSaveDatabaseConnection:
+		var conn domain.DatabaseConnection
+		if err = parseArgs(argsRaw, &conn); err == nil {
+			resp, err = s.bridge.SaveDatabaseConnection(conn)
+		}
+
+	case MethodDeleteDatabaseConnection:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.DeleteDatabaseConnection(id)
+		}
+
+	case MethodTestDatabaseConnection:
+		var conn domain.DatabaseConnection
+		if err = parseArgs(argsRaw, &conn); err == nil {
+			resp, err = s.bridge.TestDatabaseConnection(conn)
+		}
+
+	case MethodListDatabases:
+		var connID string
+		if err = parseArgs(argsRaw, &connID); err == nil {
+			resp, err = s.bridge.ListDatabases(connID)
+		}
+
+	case MethodListTables:
+		var connID, database string
+		if err = parseArgs(argsRaw, &connID, &database); err == nil {
+			resp, err = s.bridge.ListTables(connID, database)
+		}
+
+	case MethodGetTableSchema:
+		var connID, database, schema, table string
+		if err = parseArgs(argsRaw, &connID, &database, &schema, &table); err == nil {
+			resp, err = s.bridge.GetTableSchema(connID, database, schema, table)
+		}
+
+	case MethodFetchTableRecords:
+		var req domain.DatabaseRecordsRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.FetchTableRecords(req)
+		}
+
+	case MethodExecuteQuery:
+		var req domain.DatabaseQueryRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.ExecuteQuery(req)
+		}
+
+	case MethodInsertTableRow:
+		var req domain.DatabaseRowMutationRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.InsertTableRow(req)
+		}
+
+	case MethodUpdateTableRow:
+		var req domain.DatabaseRowMutationRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.UpdateTableRow(req)
+		}
+
+	case MethodDeleteTableRow:
+		var req domain.DatabaseRowMutationRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.DeleteTableRow(req)
+		}
+
+	case MethodExportDatabase:
+		var req domain.DatabaseExportRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.ExportDatabase(req)
+		}
+
+	case MethodImportDatabase:
+		var req domain.DatabaseImportRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.ImportDatabase(req)
 		}
 
 	default:

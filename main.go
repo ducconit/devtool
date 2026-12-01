@@ -95,6 +95,7 @@ func main() {
 	systemSvc := service.NewSystemService()
 	settingsSvc := service.NewSettingsService(repo)
 	managedSvc := service.NewManagedServiceService(repo, settingsSvc)
+	dbClientSvc := service.NewDatabaseClientService(repo)
 
 	iconPath := service.EnsureAppIcon(appIcon)
 	broadcaster := &wailsNotificationBroadcaster{}
@@ -111,6 +112,7 @@ func main() {
 		settingsSvc,
 		notifSvc,
 		managedSvc,
+		dbClientSvc,
 	)
 
 	// Start Dev Bridge Server on 127.0.0.1:9246 so that browsers opening http://localhost:9245
@@ -152,6 +154,7 @@ func main() {
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			_ = managedSvc.ShutdownProxies(shutdownCtx)
+			_ = dbClientSvc.CloseAll(shutdownCtx)
 			if devBridge != nil {
 				_ = devBridge.Shutdown(shutdownCtx)
 			}

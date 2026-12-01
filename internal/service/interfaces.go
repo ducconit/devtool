@@ -196,3 +196,22 @@ type ManagedServiceService interface {
 	TerminateSockudoUser(ctx context.Context, appID string, userID string) error
 	ShutdownProxies(ctx context.Context) error
 }
+
+// DatabaseClientService manages multi-driver database connections, SSH tunnels, schema exploration, queries, and import/export.
+type DatabaseClientService interface {
+	ListDatabaseConnections(ctx context.Context) ([]domain.DatabaseConnection, error)
+	SaveDatabaseConnection(ctx context.Context, conn domain.DatabaseConnection) (*domain.DatabaseConnection, error)
+	DeleteDatabaseConnection(ctx context.Context, id string) error
+	TestDatabaseConnection(ctx context.Context, conn domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error)
+	ListDatabases(ctx context.Context, connID string) ([]string, error)
+	ListTables(ctx context.Context, connID string, database string) ([]domain.DatabaseTableSummary, error)
+	GetTableSchema(ctx context.Context, connID string, database string, schema string, table string) (domain.DatabaseTableSchema, error)
+	FetchTableRecords(ctx context.Context, req domain.DatabaseRecordsRequest) (domain.DatabaseQueryResult, error)
+	ExecuteQuery(ctx context.Context, req domain.DatabaseQueryRequest) (domain.DatabaseQueryResult, error)
+	InsertTableRow(ctx context.Context, req domain.DatabaseRowMutationRequest) (int64, error)
+	UpdateTableRow(ctx context.Context, req domain.DatabaseRowMutationRequest) (int64, error)
+	DeleteTableRow(ctx context.Context, req domain.DatabaseRowMutationRequest) (int64, error)
+	ExportDatabase(ctx context.Context, req domain.DatabaseExportRequest) (domain.DatabaseExportResult, error)
+	ImportDatabase(ctx context.Context, req domain.DatabaseImportRequest) (domain.DatabaseImportResult, error)
+	CloseAll(ctx context.Context) error
+}

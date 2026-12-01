@@ -34,6 +34,8 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 	}, nil)
 	managedSvc := service.NewManagedServiceServiceWithRunner(repo, settingsSvc, stubRunner)
 	defer func() { _ = managedSvc.ShutdownProxies(context.Background()) }()
+	dbClientSvc := service.NewDatabaseClientService(repo)
+	defer func() { _ = dbClientSvc.CloseAll(context.Background()) }()
 
 	mockNotifier := service.NewMockDesktopNotifier()
 	notifSvc := service.NewNotificationService(repo, repo, mockNotifier, nil)
@@ -48,6 +50,7 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 		settingsSvc,
 		notifSvc,
 		managedSvc,
+		dbClientSvc,
 	)
 
 	// 1. Agents RPC

@@ -23,6 +23,8 @@ import AddProjectDialog from "./components/workspace/AddProjectDialog.vue";
 import WorkspaceOverviewPane from "./components/workspace/WorkspaceOverviewPane.vue";
 import ProjectServicesView from "./components/workspace/ProjectServicesView.vue";
 import GlobalServiceDetailView from "./components/workspace/GlobalServiceDetailView.vue";
+import DatabaseStudioView from "./components/database/DatabaseStudioView.vue";
+import DatabaseConnectionDialog from "./components/database/DatabaseConnectionDialog.vue";
 import ProjectDsnView from "./components/workspace/ProjectDsnView.vue";
 import ProjectVpsView from "./components/workspace/ProjectVpsView.vue";
 import ProjectLogsView from "./components/workspace/ProjectLogsView.vue";
@@ -31,6 +33,7 @@ import StatusBarSystemMenu from "./components/workspace/StatusBarSystemMenu.vue"
 import GlobalSearchDialog from "./components/GlobalSearchDialog.vue";
 import SettingsView from "./components/SettingsView.vue";
 import NotificationBellPopover from "./components/NotificationBellPopover.vue";
+import type { DatabaseConnection } from "../bindings/devtool/internal/domain/models";
 
 const appVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "v0.1.0";
 const buildDate = typeof __BUILD_DATE__ !== "undefined" ? __BUILD_DATE__ : "2026.12.01";
@@ -45,6 +48,8 @@ const {
   sidebarWidth,
   globalServices,
   activeGlobalServiceId,
+  databaseConnections,
+  activeDatabaseId,
   systemStats,
   selectProject,
   togglePinProject,
@@ -57,16 +62,21 @@ const {
   addProject,
   hydrateSystemStats,
   hydrateManagedServices,
+  hydrateDatabaseConnections,
+  openDatabaseConnection,
+  deleteDatabaseConnection,
 } = useWorkspaceStore();
 
 const rightOpen = ref(false);
 const searchOpen = ref(false);
 const addProjectOpen = ref(false);
+const dbDialogOpen = ref(false);
+const editingDbConn = ref<DatabaseConnection | null>(null);
 
 const notifBellRef = ref<InstanceType<typeof NotificationBellPopover> | null>(null);
 let unwatchNotifEvent: (() => void) | null = null;
 
-const toolTabs: { id: Exclude<WorkspaceToolTab, "settings" | "service-detail">; label: string; icon: any }[] = [
+const toolTabs: { id: Exclude<WorkspaceToolTab, "settings" | "service-detail" | "database-studio">; label: string; icon: any }[] = [
   { id: "workspace", label: "Workspace", icon: Terminal },
   { id: "services", label: "Services", icon: Layers },
   { id: "dsn", label: "DB / DSN", icon: Database },
@@ -80,6 +90,8 @@ const activeViewComponent = computed(() => {
       return ProjectServicesView;
     case "service-detail":
       return GlobalServiceDetailView;
+    case "database-studio":
+      return DatabaseStudioView;
     case "dsn":
       return ProjectDsnView;
     case "vps":
@@ -145,6 +157,25 @@ function handleConfigureGlobalService(serviceId: string) {
   openGlobalService(serviceId, "config");
 }
 
+function handleOpenAddDatabase() {
+  editingDbConn.value = null;
+  dbDialogOpen.value = true;
+}
+
+function handleEditDatabase(conn: DatabaseConnection) {
+  editingDbConn.value = conn;
+  dbDialogOpen.value = true;
+}
+
+async function handleDeleteDatabase(connId: string) {
+  try {
+    await deleteDatabaseConnection(connId);
+    toast.success("Database connection deleted");
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Failed to delete database connection");
+  }
+}
+
 async function copyDomain() {
   try {
     await navigator.clipboard.writeText(activeProject.value.domain);
@@ -182,6 +213,7 @@ onMounted(() => {
   window.addEventListener("keydown", handleGlobalKeyDown);
   void hydrateSystemStats();
   void hydrateManagedServices();
+  void hydrateDatabaseConnections();
 
   try {
     if (typeof Events?.On === "function") {
@@ -254,6 +286,8 @@ function handleClose() {
         :active-tool-tab="activeToolTab"
         :global-services="globalServices"
         :active-global-service-id="activeGlobalServiceId"
+        :databases="databaseConnections"
+        :active-database-id="activeDatabaseId"
         :open="sidebarOpen"
         :width="sidebarWidth"
         @select-project="selectProject"
@@ -265,6 +299,10 @@ function handleClose() {
         @toggle-global-service="handleToggleGlobalService"
         @select-global-service="handleSelectGlobalService"
         @configure-global-service="handleConfigureGlobalService"
+        @select-database="openDatabaseConnection"
+        @open-add-database="handleOpenAddDatabase"
+        @edit-database="handleEditDatabase"
+        @delete-database="handleDeleteDatabase"
       />
 
       <!-- 2. MAIN ISOLATED WORKSPACE CONTAINER -->
@@ -426,7 +464,7 @@ function handleClose() {
           <main
             :class="[
               'flex-1 min-w-0 h-full w-full',
-              activeToolTab === 'service-detail'
+              activeToolTab === 'service-detail' || activeToolTab === 'database-studio'
                 ? 'p-0 overflow-hidden flex flex-col'
                 : activeToolTab === 'settings'
                   ? 'p-4 overflow-hidden flex flex-col'
@@ -437,7 +475,8 @@ function handleClose() {
           >
             <component
               :is="activeViewComponent"
-              :key="activeToolTab === 'service-detail' ? `svc:${activeGlobalServiceId}` : `${activeProjectId}:${activeToolTab}`"
+              :key="activeToolTab === 'service-detail' ? `svc:${activeGlobalServiceId}` : activeToolTab === 'database-studio' ? `db:${activeDatabaseId}` : `${activeProjectId}:${activeToolTab}`"
+              @edit-connection="handleEditDatabase"
             />
           </main>
 
@@ -474,6 +513,12 @@ function handleClose() {
     <AddProjectDialog
       v-model:open="addProjectOpen"
       @create="addProject"
+    />
+
+    <DatabaseConnectionDialog
+      v-model:open="dbDialogOpen"
+      :editing-connection="editingDbConn"
+      @saved="openDatabaseConnection($event.id)"
     />
 
     <GlobalSearchDialog

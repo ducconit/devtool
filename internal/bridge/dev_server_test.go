@@ -24,6 +24,7 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	mockSystemSvc := mocksvc.NewMockSystemService(t)
 	mockSettingsSvc := mocksvc.NewMockSettingsService(t)
 	mockManagedSvc := mocksvc.NewMockManagedServiceService(t)
+	mockDBClientSvc := mocksvc.NewMockDatabaseClientService(t)
 
 	// Mock expectations
 	expectedEngine := domain.ContainerEngineInfo{
@@ -120,6 +121,28 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		DurationMs:   4,
 	}, nil).Once()
 
+	mockDBClientSvc.On("ListDatabaseConnections", mock.Anything).Return([]domain.DatabaseConnection{
+		{ID: "db-1", Name: "Prod PG", Driver: domain.DBDriverPostgres, Host: "10.0.0.5", Port: 5432, SSHEnabled: true},
+	}, nil).Once()
+
+	mockDBClientSvc.On("SaveDatabaseConnection", mock.Anything, mock.MatchedBy(func(c domain.DatabaseConnection) bool {
+		return c.Name == "Local SQLite" && c.Driver == domain.DBDriverSQLite
+	})).Return(&domain.DatabaseConnection{
+		ID:       "db-2",
+		Name:     "Local SQLite",
+		Driver:   domain.DBDriverSQLite,
+		FilePath: "/tmp/local.db",
+	}, nil).Once()
+
+	mockDBClientSvc.On("ExecuteQuery", mock.Anything, mock.MatchedBy(func(r domain.DatabaseQueryRequest) bool {
+		return r.ConnectionID == "db-1" && r.SQL == "SELECT 1"
+	})).Return(domain.DatabaseQueryResult{
+		Columns:     []string{"?column?"},
+		Rows:        [][]any{{int64(1)}},
+		TotalRows:   1,
+		IsResultSet: true,
+	}, nil).Once()
+
 	b := NewDevToolService(
 		mockAgentSvc,
 		mockDevOpsSvc,
@@ -130,6 +153,7 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		mockSettingsSvc,
 		nil,
 		mockManagedSvc,
+		mockDBClientSvc,
 	)
 
 	server := NewDevBridgeServer(b)
@@ -341,6 +365,46 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	server.ServeHTTP(recDeleteApp, reqDeleteApp)
 	if recDeleteApp.Code != http.StatusOK {
 		t.Fatalf("expected status 200 for DeleteSockudoApp, got %d: %s", recDeleteApp.Code, recDeleteApp.Body.String())
+	}
+
+	// 10. Test /wails/runtime with Database Client methods
+	rpcBody.Args.CallID = "test-11"
+	rpcBody.Args.MethodID = MethodListDatabaseConnections
+	rpcBody.Args.Args = json.RawMessage("[]")
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqListDB := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqListDB.Host = "127.0.0.1:9246"
+	reqListDB.Header.Set("Content-Type", "application/json")
+	recListDB := httptest.NewRecorder()
+	server.ServeHTTP(recListDB, reqListDB)
+	if recListDB.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for ListDatabaseConnections, got %d: %s", recListDB.Code, recListDB.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-12"
+	rpcBody.Args.MethodID = MethodSaveDatabaseConnection
+	rpcBody.Args.Args = json.RawMessage(`[{"name":"Local SQLite","driver":"sqlite","file_path":"/tmp/local.db"}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqSaveDB := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqSaveDB.Host = "127.0.0.1:9246"
+	reqSaveDB.Header.Set("Content-Type", "application/json")
+	recSaveDB := httptest.NewRecorder()
+	server.ServeHTTP(recSaveDB, reqSaveDB)
+	if recSaveDB.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for SaveDatabaseConnection, got %d: %s", recSaveDB.Code, recSaveDB.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-13"
+	rpcBody.Args.MethodID = MethodExecuteQuery
+	rpcBody.Args.Args = json.RawMessage(`[{"connection_id":"db-1","database":"postgres","sql":"SELECT 1"}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqExecQ := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqExecQ.Host = "127.0.0.1:9246"
+	reqExecQ.Header.Set("Content-Type", "application/json")
+	recExecQ := httptest.NewRecorder()
+	server.ServeHTTP(recExecQ, reqExecQ)
+	if recExecQ.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for ExecuteQuery, got %d: %s", recExecQ.Code, recExecQ.Body.String())
 	}
 }
 

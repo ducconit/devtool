@@ -1,22 +1,26 @@
 import { ref, computed } from "vue";
 import {
+  DeleteDatabaseConnection,
   ExecManagedServiceCommand,
   GetManagedServiceLogs,
   GetSystemStats,
+  ListDatabaseConnections,
   ListManagedServices,
   RestartManagedService,
+  SaveDatabaseConnection,
   StartManagedService,
   StopManagedService,
   UpdateManagedServiceConfig,
 } from "../../bindings/devtool/internal/bridge/devtoolservice";
 import type {
+  DatabaseConnection,
   ManagedServiceConfig,
   ManagedServiceLogLine,
   ManagedServiceState,
   SystemStats,
 } from "../../bindings/devtool/internal/domain/models";
 
-export type WorkspaceToolTab = "workspace" | "services" | "dsn" | "vps" | "logs" | "settings" | "service-detail";
+export type WorkspaceToolTab = "workspace" | "services" | "dsn" | "vps" | "logs" | "settings" | "service-detail" | "database-studio";
 export type ServiceDetailTab = "ui" | "config" | "inspect";
 export type WorkspaceFilterMode = "all" | "running" | "pinned";
 export type WorkspaceSortMode = "recent" | "name-asc" | "name-desc" | "services";
@@ -180,6 +184,7 @@ const STORAGE_KEY = "devtool_workspaces_v1";
 const SIDEBAR_OPEN_STORAGE_KEY = "devtool_sidebar_open_v1";
 const SIDEBAR_WIDTH_STORAGE_KEY = "devtool_sidebar_width_v1";
 const GLOBAL_SERVICES_STORAGE_KEY = "devtool_global_services_v1";
+const DB_CONNECTIONS_STORAGE_KEY = "devtool_db_connections_v1";
 
 function clampSidebarWidth(width: number): number {
   if (!Number.isFinite(width)) return SIDEBAR_DEFAULT_WIDTH;
@@ -879,9 +884,25 @@ function loadStoredProjects(): ProjectWorkspace[] {
   return createInitialProjects();
 }
 
+function loadStoredDatabaseConnections(): DatabaseConnection[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(DB_CONNECTIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed as DatabaseConnection[];
+  } catch {
+    // ignore corrupt storage
+  }
+  return [];
+}
+
 const projects = ref<ProjectWorkspace[]>(loadStoredProjects());
 const activeProjectId = ref<string>(projects.value[0]?.id ?? "devtool");
 const activeToolTab = ref<WorkspaceToolTab>("workspace");
+const databaseConnections = ref<DatabaseConnection[]>(loadStoredDatabaseConnections());
+const activeDatabaseId = ref<string>(databaseConnections.value[0]?.id ?? "");
+const backendDatabasesReady = ref(false);
 const sidebarOpen = ref<boolean>(loadStoredSidebarOpen());
 const sidebarWidth = ref<number>(loadStoredSidebarWidth());
 const globalServices = ref<GlobalServiceItem[]>(loadStoredGlobalServices());
@@ -1551,6 +1572,78 @@ export function useWorkspaceStore() {
     }
   }
 
+  function persistDatabaseConnections() {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(DB_CONNECTIONS_STORAGE_KEY, JSON.stringify(databaseConnections.value));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  async function hydrateDatabaseConnections() {
+    try {
+      const list = await ListDatabaseConnections();
+      if (Array.isArray(list)) {
+        databaseConnections.value = list;
+        backendDatabasesReady.value = true;
+        persistDatabaseConnections();
+        if (!activeDatabaseId.value || !list.some((c) => c.id === activeDatabaseId.value)) {
+          activeDatabaseId.value = list[0]?.id ?? "";
+        }
+      }
+    } catch {
+      // Safe fallback to local storage in standalone browser preview
+    }
+  }
+
+  function openDatabaseConnection(connId: string) {
+    activeDatabaseId.value = connId;
+    activeToolTab.value = "database-studio";
+  }
+
+  async function saveDatabaseConnection(conn: DatabaseConnection): Promise<DatabaseConnection> {
+    if (backendDatabasesReady.value) {
+      const saved = await SaveDatabaseConnection(conn);
+      await hydrateDatabaseConnections();
+      if (saved) {
+        activeDatabaseId.value = saved.id;
+        return saved;
+      }
+      return conn;
+    }
+
+    const next: DatabaseConnection = {
+      ...conn,
+      id: conn.id || `db-${Date.now().toString(36)}`,
+    };
+    const idx = databaseConnections.value.findIndex((c) => c.id === next.id);
+    if (idx >= 0) {
+      databaseConnections.value[idx] = next;
+    } else {
+      databaseConnections.value = [...databaseConnections.value, next];
+    }
+    activeDatabaseId.value = next.id;
+    persistDatabaseConnections();
+    return next;
+  }
+
+  async function deleteDatabaseConnection(connId: string) {
+    if (backendDatabasesReady.value) {
+      await DeleteDatabaseConnection(connId);
+      await hydrateDatabaseConnections();
+    } else {
+      databaseConnections.value = databaseConnections.value.filter((c) => c.id !== connId);
+      persistDatabaseConnections();
+    }
+    if (activeDatabaseId.value === connId) {
+      activeDatabaseId.value = databaseConnections.value[0]?.id ?? "";
+      if (activeToolTab.value === "database-studio" && !activeDatabaseId.value) {
+        activeToolTab.value = "workspace";
+      }
+    }
+  }
+
   return {
     projects,
     activeProjectId,
@@ -1563,6 +1656,9 @@ export function useWorkspaceStore() {
     activeGlobalServiceId,
     activeServiceDetailTab,
     activeGlobalService,
+    databaseConnections,
+    activeDatabaseId,
+    backendDatabasesReady,
     composerDraft,
     composerTags,
     systemStats,
@@ -1594,5 +1690,9 @@ export function useWorkspaceStore() {
     runProjectCliCommand,
     hydrateSystemStats,
     hydrateManagedServices,
+    hydrateDatabaseConnections,
+    openDatabaseConnection,
+    saveDatabaseConnection,
+    deleteDatabaseConnection,
   };
 }

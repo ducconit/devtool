@@ -20,6 +20,7 @@ type DevToolService struct {
 	settingsSvc service.SettingsService
 	notifSvc    service.NotificationService
 	managedSvc  service.ManagedServiceService
+	dbClientSvc service.DatabaseClientService
 }
 
 // NewDevToolService creates a new instance of DevToolService with injected service interfaces.
@@ -33,6 +34,7 @@ func NewDevToolService(
 	settingsSvc service.SettingsService,
 	notifSvc service.NotificationService,
 	managedSvc service.ManagedServiceService,
+	dbClientSvc service.DatabaseClientService,
 ) *DevToolService {
 	return &DevToolService{
 		agentSvc:    agentSvc,
@@ -44,6 +46,7 @@ func NewDevToolService(
 		settingsSvc: settingsSvc,
 		notifSvc:    notifSvc,
 		managedSvc:  managedSvc,
+		dbClientSvc: dbClientSvc,
 	}
 }
 
@@ -388,4 +391,90 @@ func (s *DevToolService) TerminateSockudoUser(appID string, userID string) error
 	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "TerminateSockudoUser")
 	defer span.End()
 	return s.managedSvc.TerminateSockudoUser(ctx, appID, userID)
+}
+
+// --- Multi-Driver Database Client & Schema Studio ---
+
+func (s *DevToolService) ListDatabaseConnections() ([]domain.DatabaseConnection, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListDatabaseConnections")
+	defer span.End()
+	return s.dbClientSvc.ListDatabaseConnections(ctx)
+}
+
+func (s *DevToolService) SaveDatabaseConnection(conn domain.DatabaseConnection) (*domain.DatabaseConnection, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "SaveDatabaseConnection")
+	defer span.End()
+	return s.dbClientSvc.SaveDatabaseConnection(ctx, conn)
+}
+
+func (s *DevToolService) DeleteDatabaseConnection(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteDatabaseConnection")
+	defer span.End()
+	return s.dbClientSvc.DeleteDatabaseConnection(ctx, id)
+}
+
+func (s *DevToolService) TestDatabaseConnection(conn domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "TestDatabaseConnection")
+	defer span.End()
+	return s.dbClientSvc.TestDatabaseConnection(ctx, conn)
+}
+
+func (s *DevToolService) ListDatabases(connID string) ([]string, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListDatabases")
+	defer span.End()
+	return s.dbClientSvc.ListDatabases(ctx, connID)
+}
+
+func (s *DevToolService) ListTables(connID string, database string) ([]domain.DatabaseTableSummary, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListTables")
+	defer span.End()
+	return s.dbClientSvc.ListTables(ctx, connID, database)
+}
+
+func (s *DevToolService) GetTableSchema(connID string, database string, schema string, table string) (domain.DatabaseTableSchema, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetTableSchema")
+	defer span.End()
+	return s.dbClientSvc.GetTableSchema(ctx, connID, database, schema, table)
+}
+
+func (s *DevToolService) FetchTableRecords(req domain.DatabaseRecordsRequest) (domain.DatabaseQueryResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "FetchTableRecords")
+	defer span.End()
+	return s.dbClientSvc.FetchTableRecords(ctx, req)
+}
+
+func (s *DevToolService) ExecuteQuery(req domain.DatabaseQueryRequest) (domain.DatabaseQueryResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ExecuteQuery")
+	defer span.End()
+	return s.dbClientSvc.ExecuteQuery(ctx, req)
+}
+
+func (s *DevToolService) InsertTableRow(req domain.DatabaseRowMutationRequest) (int64, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "InsertTableRow")
+	defer span.End()
+	return s.dbClientSvc.InsertTableRow(ctx, req)
+}
+
+func (s *DevToolService) UpdateTableRow(req domain.DatabaseRowMutationRequest) (int64, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "UpdateTableRow")
+	defer span.End()
+	return s.dbClientSvc.UpdateTableRow(ctx, req)
+}
+
+func (s *DevToolService) DeleteTableRow(req domain.DatabaseRowMutationRequest) (int64, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteTableRow")
+	defer span.End()
+	return s.dbClientSvc.DeleteTableRow(ctx, req)
+}
+
+func (s *DevToolService) ExportDatabase(req domain.DatabaseExportRequest) (domain.DatabaseExportResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ExportDatabase")
+	defer span.End()
+	return s.dbClientSvc.ExportDatabase(ctx, req)
+}
+
+func (s *DevToolService) ImportDatabase(req domain.DatabaseImportRequest) (domain.DatabaseImportResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ImportDatabase")
+	defer span.End()
+	return s.dbClientSvc.ImportDatabase(ctx, req)
 }

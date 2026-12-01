@@ -917,4 +917,197 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("sockudo-app-row-shop-rt")).toHaveCount(0);
     await expect(page.getByTestId("sockudo-app-row-app-id")).toContainText("Active");
   });
+
+  test("16. Databases Group & Studio: multi-driver SSH connection, schema explorer, records browser, SQL console, export & import", async ({ page }) => {
+    let dbConnections: Array<Record<string, unknown>> = [];
+
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        args?: { methodID?: number; args?: unknown[] };
+      };
+      const methodID = payload?.args?.methodID;
+
+      if (methodID === 276908968) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(dbConnections),
+        });
+      }
+      if (methodID === 3945000447) {
+        const arg0 = (payload?.args?.args?.[0] ?? {}) as { ssh_enabled?: boolean };
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            connected: true,
+            server_version: "PostgreSQL 18.1 on x86_64-linux",
+            latency_ms: 11,
+            tunnel_active: Boolean(arg0.ssh_enabled),
+            message: "Connection verified",
+          }),
+        });
+      }
+      if (methodID === 2245683478) {
+        const arg0 = (payload?.args?.args?.[0] ?? {}) as Record<string, unknown>;
+        const saved = { ...arg0, id: (arg0.id as string) || "db-prod-pg" };
+        dbConnections = [saved];
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(saved),
+        });
+      }
+      if (methodID === 1560286776) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(["app_prod", "analytics"]),
+        });
+      }
+      if (methodID === 2850161179) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            { schema: "public", name: "users", type: "TABLE", row_estimate: 42 },
+            { schema: "public", name: "orders", type: "TABLE", row_estimate: 120 },
+          ]),
+        });
+      }
+      if (methodID === 3535749525) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            database: "app_prod",
+            schema: "public",
+            table: "users",
+            columns: [
+              { name: "id", data_type: "bigint", nullable: false, default_value: "", is_primary_key: true },
+              { name: "email", data_type: "text", nullable: false, default_value: "", is_primary_key: false },
+            ],
+            indexes: [{ name: "users_pkey", columns: ["id"], unique: true, primary: true }],
+            ddl: 'CREATE TABLE "public"."users" (\n  "id" bigint NOT NULL,\n  "email" text NOT NULL,\n  PRIMARY KEY ("id")\n);',
+          }),
+        });
+      }
+      if (methodID === 952767212) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            columns: ["id", "email"],
+            rows: [
+              [1, "alice@prod.io"],
+              [2, "bob@prod.io"],
+            ],
+            total_rows: 2,
+            rows_affected: 0,
+            duration_ms: 5,
+            truncated: false,
+            is_result_set: true,
+            message: "2 rows of 2",
+          }),
+        });
+      }
+      if (methodID === 4292989999) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            columns: ["id", "email"],
+            rows: [[1, "alice@prod.io"]],
+            total_rows: 1,
+            rows_affected: 0,
+            duration_ms: 3,
+            truncated: false,
+            is_result_set: true,
+            message: "1 row(s) returned in 3ms",
+          }),
+        });
+      }
+      if (methodID === 1990554757) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            format: "sql",
+            file_name: "app_prod_dump.sql",
+            content: "CREATE TABLE users (id INT);\nINSERT INTO users VALUES (1);",
+            bytes_written: 62,
+            tables_count: 1,
+            rows_count: 1,
+            duration_ms: 6,
+          }),
+        });
+      }
+      if (methodID === 472789810) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            statements_executed: 2,
+            rows_affected: 2,
+            duration_ms: 8,
+            message: "Imported 2 statements (2 rows affected) in 8ms",
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+
+    // 1. Sidebar has Databases group -> open Add Database dialog -> enable SSH -> Test -> Save
+    await expect(page.getByTestId("sidebar-databases-group")).toBeVisible();
+    await page.getByTestId("sidebar-add-database-btn").click();
+    await expect(page.getByTestId("db-connection-dialog")).toBeVisible();
+
+    await page.getByTestId("db-conn-name-input").fill("Prod SSH PG");
+    await page.getByTestId("db-conn-host-input").fill("10.0.0.15");
+    await page.getByTestId("db-conn-database-input").fill("app_prod");
+    await page.getByTestId("db-conn-ssh-switch").click();
+    await page.getByTestId("db-conn-ssh-host-input").fill("bastion.prod.io");
+    await page.getByTestId("db-conn-ssh-user-input").fill("ubuntu");
+
+    await page.getByTestId("db-test-connection-btn").click();
+    await expect(page.getByTestId("db-test-result")).toContainText("PostgreSQL 18.1");
+    await expect(page.getByTestId("db-test-result")).toContainText("SSH Tunnel");
+
+    await page.getByTestId("db-save-connection-btn").click();
+    await expect(page.getByTestId("database-conn-row-db-prod-pg")).toBeVisible();
+
+    // 2. Database Studio opens with Schema Explorer & Records Browser
+    const studio = page.getByTestId("database-studio-view");
+    await expect(studio).toBeVisible();
+    await expect(page.getByTestId("db-table-item-users")).toBeVisible();
+    await expect(page.getByTestId("db-records-grid")).toContainText("alice@prod.io");
+
+    // 3. Switch to Structure tab -> verify columns & DDL
+    await page.getByTestId("db-tab-schema").click();
+    const schemaPanel = page.getByTestId("db-schema-panel");
+    await expect(schemaPanel).toContainText("bigint");
+    await expect(schemaPanel).toContainText("CREATE TABLE");
+
+    // 4. Switch to Query Console -> execute SELECT
+    await page.getByTestId("db-tab-console").click();
+    await page.getByTestId("db-sql-editor").fill("SELECT id, email FROM users WHERE id = 1;");
+    await page.getByTestId("db-run-query-btn").click();
+    await expect(page.getByTestId("db-query-results")).toContainText("alice@prod.io");
+
+    // 5. Open Export modal -> Run Export
+    await page.getByTestId("db-open-export-btn").click();
+    await expect(page.getByTestId("db-import-export-dialog")).toBeVisible();
+    await page.getByTestId("db-run-export-btn").click();
+    await expect(page.getByTestId("db-export-result")).toContainText("app_prod_dump.sql");
+    await page.keyboard.press("Escape");
+
+    // 6. Open Import modal -> Paste SQL -> Run Import
+    await page.getByTestId("db-open-import-btn").click();
+    await expect(page.getByTestId("db-import-export-dialog")).toBeVisible();
+    await page.getByTestId("db-import-content-textarea").fill("INSERT INTO users (email) VALUES ('new@prod.io');");
+    await page.getByTestId("db-run-import-btn").click();
+    await expect(page.getByTestId("db-import-result")).toContainText("Imported 2 statements");
+  });
 });

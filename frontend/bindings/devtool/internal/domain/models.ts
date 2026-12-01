@@ -66,6 +66,219 @@ export interface DSNRecord {
 }
 
 /**
+ * DatabaseColumnInfo describes column metadata for a table.
+ */
+export interface DatabaseColumnInfo {
+    "name": string;
+    "data_type": string;
+    "nullable": boolean;
+    "default_value": string;
+    "is_primary_key": boolean;
+    "extra"?: string;
+    "comment"?: string;
+}
+
+/**
+ * DatabaseConnection defines a saved multi-driver database connection with optional SSH tunneling.
+ */
+export interface DatabaseConnection {
+    "id": string;
+    "name": string;
+
+    /**
+     * "postgres", "mysql", "mariadb", "sqlite"
+     */
+    "driver": string;
+    "host": string;
+    "port": number;
+    "username": string;
+    "password": string;
+    "database": string;
+    "file_path"?: string;
+    "ssl_mode"?: string;
+    "color"?: string;
+    "ssh_enabled": boolean;
+    "ssh_host"?: string;
+    "ssh_port"?: number;
+    "ssh_user"?: string;
+
+    /**
+     * "password", "private_key", "agent"
+     */
+    "ssh_auth_type"?: string;
+    "ssh_password"?: string;
+    "ssh_private_key_path"?: string;
+    "ssh_passphrase"?: string;
+    "ssh_strict_host_key": boolean;
+    "read_only": boolean;
+    "created_at"?: string;
+    "updated_at"?: string;
+}
+
+/**
+ * DatabaseConnectionTestResult summarizes a live connectivity test against a database target.
+ */
+export interface DatabaseConnectionTestResult {
+    "connected": boolean;
+    "server_version": string;
+    "latency_ms": number;
+    "tunnel_active": boolean;
+    "message": string;
+}
+
+/**
+ * DatabaseExportRequest specifies parameters for exporting tables or query data.
+ */
+export interface DatabaseExportRequest {
+    "connection_id": string;
+    "database": string;
+    "schema": string;
+    "tables": string[] | null;
+
+    /**
+     * "sql", "csv", "json"
+     */
+    "format": string;
+    "include_schema": boolean;
+    "include_data": boolean;
+    "output_path"?: string;
+}
+
+/**
+ * DatabaseExportResult returns metadata and optional inline content from an export job.
+ */
+export interface DatabaseExportResult {
+    "format": string;
+    "file_name": string;
+    "output_path"?: string;
+    "content"?: string;
+    "bytes_written": number;
+    "tables_count": number;
+    "rows_count": number;
+    "duration_ms": number;
+}
+
+/**
+ * DatabaseImportRequest specifies parameters for importing SQL, CSV, or JSON data.
+ */
+export interface DatabaseImportRequest {
+    "connection_id": string;
+    "database": string;
+    "schema": string;
+    "table"?: string;
+
+    /**
+     * "sql", "csv", "json"
+     */
+    "format": string;
+    "content"?: string;
+    "file_path"?: string;
+    "use_transaction": boolean;
+}
+
+/**
+ * DatabaseImportResult summarizes execution stats from importing into a database.
+ */
+export interface DatabaseImportResult {
+    "statements_executed": number;
+    "rows_affected": number;
+    "duration_ms": number;
+    "message": string;
+}
+
+/**
+ * DatabaseIndexInfo describes an index on a table.
+ */
+export interface DatabaseIndexInfo {
+    "name": string;
+    "columns": string[] | null;
+    "unique": boolean;
+    "primary": boolean;
+}
+
+/**
+ * DatabaseQueryRequest executes an ad-hoc SQL statement or script against a connection.
+ */
+export interface DatabaseQueryRequest {
+    "connection_id": string;
+    "database": string;
+    "sql": string;
+    "limit": number;
+}
+
+/**
+ * DatabaseQueryResult returns tabular rows or mutation counts from a query or table browse.
+ */
+export interface DatabaseQueryResult {
+    "columns": string[] | null;
+    "rows": (any[] | null)[] | null;
+    "total_rows": number;
+    "rows_affected": number;
+    "duration_ms": number;
+    "truncated": boolean;
+    "is_result_set": boolean;
+    "message": string;
+}
+
+/**
+ * DatabaseRecordsRequest defines paginated, sorted, and filtered row browsing parameters.
+ */
+export interface DatabaseRecordsRequest {
+    "connection_id": string;
+    "database": string;
+    "schema": string;
+    "table": string;
+    "page": number;
+    "page_size": number;
+    "order_by"?: string;
+
+    /**
+     * "ASC" or "DESC"
+     */
+    "order_dir"?: string;
+    "filter_column"?: string;
+    "filter_value"?: string;
+}
+
+/**
+ * DatabaseRowMutationRequest defines single-row insert, update, or delete inputs.
+ */
+export interface DatabaseRowMutationRequest {
+    "connection_id": string;
+    "database": string;
+    "schema": string;
+    "table": string;
+    "values": { [_ in string]?: any } | null;
+    "primary_key": { [_ in string]?: any } | null;
+}
+
+/**
+ * DatabaseTableSchema holds full structural inspection metadata for a table.
+ */
+export interface DatabaseTableSchema {
+    "database": string;
+    "schema": string;
+    "table": string;
+    "columns": DatabaseColumnInfo[] | null;
+    "indexes": DatabaseIndexInfo[] | null;
+    "ddl": string;
+}
+
+/**
+ * DatabaseTableSummary describes a table or view inside a database/schema.
+ */
+export interface DatabaseTableSummary {
+    "schema": string;
+    "name": string;
+
+    /**
+     * "TABLE", "VIEW"
+     */
+    "type": string;
+    "row_estimate": number;
+}
+
+/**
  * DomainItem represents a managed local or external domain and DNS route.
  */
 export interface DomainItem {
