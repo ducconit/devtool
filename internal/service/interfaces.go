@@ -4,6 +4,8 @@ package service
 
 import (
 	"context"
+	"time"
+
 	"devtool/internal/domain"
 )
 
@@ -152,4 +154,38 @@ type NotificationService interface {
 	ClearAll(ctx context.Context) error
 	GetSettings(ctx context.Context) (domain.NotificationSettings, error)
 	UpdateSettings(ctx context.Context, settings domain.NotificationSettings) error
+}
+
+// ContainerInspectInfo captures live state returned by inspecting a local container.
+type ContainerInspectInfo struct {
+	Exists      bool
+	Running     bool
+	Status      string
+	ContainerID string
+	StartedAt   time.Time
+	Uptime      string
+}
+
+// ContainerRunner executes lifecycle, log, and shell operations against a container runtime ("docker" or "podman").
+type ContainerRunner interface {
+	EnsureNetwork(ctx context.Context, engine, network string) error
+	Inspect(ctx context.Context, engine, containerName string) (ContainerInspectInfo, error)
+	Start(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error
+	Stop(ctx context.Context, engine, containerName string) error
+	Restart(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error
+	Recreate(ctx context.Context, engine string, cfg domain.ManagedServiceConfig) error
+	Logs(ctx context.Context, engine, containerName string, tail int) ([]domain.ManagedServiceLogLine, error)
+	Exec(ctx context.Context, engine, containerName, command string) (domain.ManagedServiceExecResult, error)
+}
+
+// ManagedServiceService manages DevTool's global containerized infrastructure services and UI proxies.
+type ManagedServiceService interface {
+	ListManagedServices(ctx context.Context) ([]domain.ManagedServiceState, error)
+	StartManagedService(ctx context.Context, id string) (*domain.ManagedServiceState, error)
+	StopManagedService(ctx context.Context, id string) (*domain.ManagedServiceState, error)
+	RestartManagedService(ctx context.Context, id string) (*domain.ManagedServiceState, error)
+	UpdateManagedServiceConfig(ctx context.Context, cfg domain.ManagedServiceConfig) (*domain.ManagedServiceState, error)
+	GetManagedServiceLogs(ctx context.Context, id string, tail int) ([]domain.ManagedServiceLogLine, error)
+	ExecManagedServiceCommand(ctx context.Context, id string, command string) (domain.ManagedServiceExecResult, error)
+	ShutdownProxies(ctx context.Context) error
 }

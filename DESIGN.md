@@ -1,61 +1,64 @@
-# DevTool — Frontend Design System Contract (DESIGN.md)
+# DevTool — Frontend Design System Contract (`DESIGN.md`)
 
 ## 1. Design Philosophy & Aesthetic
-- **Developer-First Dense Workspace**: Information-rich, high density, dark-mode native interface designed for developers and DevOps engineers.
-- **Instantaneous Feedback (Vue 3.6 Vapor)**: Direct DOM manipulation with zero VDOM overhead for fluid transitions, instant responsiveness, and minimal RAM footprint.
-- **Consistent Visual Hierarchy**: Clear delineation between background, elevated cards (`bg-card`), interactive elements, and monospaced telemetry.
+- **Project-Centric Isolated Workspace (1DevTool-inspired)**: Each project owns an isolated workspace context (local runtime/services, `.test` TLS domain, AI agent & `devtool-cli` panes, DSN vault, and linked VPS targets). Switching projects swaps every tool's context cleanly without cross-project clutter.
+- **Midnight Ice + Baby Blue Visual Identity**: High-contrast dark-first workstation palette designed for extended terminal and infrastructure sessions, with subtle Baby Blue (`#93C5FD`) focus glow and zero generic visual clutter.
+- **Strict Structural Hierarchy**: Depth comes from luminance steps (`#060A14` rail/terminal → `#090E1A` canvas → `#0F172A` elevated panels) and `1px` borders (`#1E293B`).
 
 ---
 
 ## 2. Typography & Fonts
-- **Primary Interface Font**: `Geist`, `ui-sans-serif`, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto.
-- **Monospaced Font (Data & Terminals)**: `ui-monospace`, `SFMono-Regular`, Menlo, Monaco, Consolas, "Liberation Mono", monospace.
-  - Used for: CLI commands, DSN strings, IP addresses, ports, file paths, and status chips.
+- **Primary Interface Font**: `ui-sans-serif`, `system-ui`, `-apple-system`, `BlinkMacSystemFont`, `"Segoe UI"`, `Roboto`, sans-serif.
+- **Monospaced Font (Terminals, Metrics, Routes, DSN)**: `ui-monospace`, `SFMono-Regular`, `Menlo`, `Monaco`, `Consolas`, monospace with `tabular-nums`.
 
 ---
 
-## 3. Color Tokens & Theming (Tailwind CSS v4)
+## 3. Color Tokens & Contrast Rules (`frontend/src/style.css`)
 
-Tailwind v4 tokens are declared in `frontend/src/style.css` via CSS variables:
+### Baby Blue Scale
+- `50`: `#EEF6FF`, `100`: `#DBEAFE`, `200`: `#BFDBFE`, `300` (Primary Accent): `#93C5FD`, `400`: `#60A5FA`, `500`: `#3B82F6`, `600`: `#2563EB`, `700`: `#1D4ED8`, `800`: `#1E40AF`, `900`: `#172554`.
 
-| Token | HSL / Value | Usage |
+### WCAG Contrast Guardrails
+- **Dark Mode (Default)**: `#93C5FD` on `#090E1A` / `#172554` achieves `12.9:1` (AAA). Primary CTA buttons with `#93C5FD` background MUST use dark `#090E1A` (`--primary-foreground`) text.
+- **Light Mode (Future Theme Parity)**: Never place `#93C5FD` text or `#93C5FD` + white-text buttons on `#FFFFFF` (`1.5:1` fail). Use `50–200` for backgrounds/borders, `600` (`#2563EB`) for primary white-text CTAs, and `900` (`#172554`) for text.
+
+### Midnight Ice Tokens (`.dark` / `:root`)
+| Token | Value | Usage |
 |---|---|---|
-| `--background` | `224 71% 4%` | Root workspace background (deep midnight) |
-| `--card` | `224 71% 4%` / elevated `0.7` | Surface cards & panels |
-| `--border` | `216 34% 17%` | Subtle borders separating cards & sections |
-| `--primary` | `217.2 91.2% 59.8%` | Brand blue for active states, CTA buttons |
-| `--muted-foreground` | `215.4 16.3% 56.9%` | Secondary labels, descriptions, and hints |
-| `--destructive` | `0 62.8% 30.6%` | Deletion, stopped status, connection failure |
-| Emerald / Success | `emerald-400 / 500` | Running agents, active services, online servers |
+| `--background` | `#090E1A` | Main workspace canvas |
+| `--sidebar` | `#060A14` | `56px` Project Rail & embedded terminal wells |
+| `--card` | `#0F172A` | Elevated panels & cards |
+| `--border` | `#1E293B` | `1px` structural hairline borders |
+| `--primary` | `#93C5FD` | Active tool tab, primary CTA, focus highlight |
+| `--primary-foreground` | `#090E1A` | Text/icon inside `--primary` surfaces |
+| `--muted-foreground` | `#94A3B8` | Secondary labels, timestamps, metadata |
+| `--status-emerald` | `#34D399` | Healthy containers, online VPS, active agents |
+| `--status-amber` | `#FBBF24` | Warnings, idle/elevated latency states |
+| `--destructive` | `#F87171` | Errors & stopped/failed states |
 
 ---
 
-## 4. Component Standards (shadcn-vue & Reka UI)
-- **Buttons (`Button`)**: Standard sizes `sm` (32px), `default` (36px), `lg` (40px). Primary for action completion, `outline` for secondary actions, `ghost` for icon buttons.
-- **Badges (`Badge`)**: Monospaced status indicators (`default`, `secondary`, `destructive`, `outline`).
-- **Cards (`Card`)**: Rounded corners (`rounded-xl`), subtle borders (`border-border`), containing header with icon, title, description, and action footer.
-- **Dialogs (`Dialog`)**: Modal overlays with backdrop blur for registering agents, services, domains, and servers.
-- **Tabs (`Tabs`)**: Segmented pill controls for top-level module switching.
+## 4. Brand Mark & UI Layout Blueprint (Project-Centric Isolated Workspace)
 
----
-
-## 5. UI Layout Blueprint (3-Column Frameless Architecture)
-
-- **Native Frame Removal**: Wails v3 window uses `Frameless: true` and `--wails-draggable: drag` for a modern, seamless borderless desktop surface.
-- **Left Sidebar (`h-screen`, collapsible `w-64` / `w-16`)**:
-  - **Top**: Brand icon "LD", application title, toggle collapse/expand button.
-  - **Body**: Real-time global search input (`Ctrl+K`), grouped navigation items (`Workstation`, `Networking & Infra`, `System`) with icons.
-  - **Bottom**: SQLite WAL live status chip with pulsing activity indicator.
-- **Container Page (`flex-1 h-screen flex flex-col min-w-0`)**:
-  - **Header (Browser-Style Tabs Bar)**:
-    - Multi-tab strip (defaulting to 1 "Dashboard" tab).
-    - Dynamic tab creation when clicking sidebar items or "+" button.
-    - Tab close button (`X`) with smooth active tab auto-fallback.
-    - Draggable window titlebar area with custom Minimize, Maximize, and Close controls.
-    - Inspector toggle button for Right Sidebar.
-  - **Body**: Active tab component viewport with persistent keep-alive state.
-  - **Full-Width Workspace Views (No Artificial Max-Width)**: All workspace tab views (Dashboard, Settings, Agents, Services, Domains, DSN, Servers) MUST utilize 100% full width (`w-full`) of the container viewport. Never apply `max-w-*` constraints (such as `max-w-6xl`, `max-w-5xl`) or horizontal auto-margins (`mx-auto`) to workspace tab pages, ensuring high density and responsive layouts utilize the user's entire screen surface. (Dialog modals such as `GlobalSearchDialog` retain standard dialog widths).
-- **Right Sidebar / Inspector (`h-screen`, collapsible `w-80`)**:
-  - Drawer/sheet style panel displaying live hardware telemetry (CPU, Memory, OS), quick DSN connection snippets, and zero-cloud privacy indicators.
-- **Toast Notifications (`vue-sonner`)**:
-  - Positioned at `bottom-right` with dark mode theme and rich color accents for all CRUD operations and copy-to-clipboard actions.
+- **Brand Mark (Concept 2 — Standalone Chamfered Terminal Mark)**: Chamfered Midnight Ice (`#090E1A` → `#0F172A`) terminal frame without outer ring, luminous Baby Blue (`#DBEAFE` → `#93C5FD` → `#3B82F6`) `>_` prompt glyph, and subtle `#34D399` emerald status indicator (`./build/appicon.png`, `./frontend/src/assets/brand/devtool-logo.svg`, `./frontend/public/favicon*`).
+- **Frameless Wails v3 Shell**: Window background RGB `(9, 14, 26)` matching `#090E1A`, top `44px` (`h-11`) draggable header (`--wails-draggable: drag`).
+- **Collapsible & Resizable Workstation Sidebar (`200px`–`360px`, default `240px` open ↔ `0px` closed, `#060A14`)**:
+  - Top `44px` (`h-11`) brand cell aligned flush with the main header seam, displaying the Terminal Mark logo, `DevTool` wordmark, and collapse toggle (`Ctrl+B`, width and open state persisted in `localStorage`, double-click right edge handle to reset).
+  - **Projects** group (`DT`, `SH`, `WB`, `+` add project) with Filter & Sort popover (default: `Recently updated`), pinnable project rows, git branch, and active services ratio.
+  - **Services** group anchored at the bottom with collapsible **Database** (`PostgreSQL`, `MySQL`, `Redis`) plus standalone shared services (`RustFS`, `Meilisearch`, `OTEL`), each with a `⚙` Container Config button and live power toggle.
+- **Option 2 Service Workspace (`service-detail` mode)**:
+  - Clicking a service opens its dedicated IDE-style page with top control header (`Status`, `Restart`, `Start`/`Stop`, `Open ↗`) and underline tabs (`Web UI` / `Overview` | `Config` | `Inspect`).
+  - Clicking `⚙` opens the `Config` tab directly to edit Docker/Podman image, host IP/port mappings, secret-masked env vars, volume mounts, memory limit, and live `docker`/`podman run` preview.
+  - Docked collapsible bottom drawer provides `Logs (<container>)` and interactive `Container Shell` (`status`, `ports`, `env`).
+- **Project Context Header (`h-11` / `44px`)**:
+  - Left: Persistent Left Sidebar open button + compact brand icon (only when sidebar is collapsed), active project name, Git branch pill, clickable local domain pill (`https://*.test`).
+  - Center: Recessed segmented tool mode switcher (`Workspace` | `Services` | `DB / DSN` | `VPS / SSH` | `Logs`).
+  - Right: `⌘K` search trigger, Right Inspector toggle (`Ctrl+I`), Notification Bell popover, Settings button (`Ctrl+,`), and frameless window controls (`Minimize`, `Maximize`, `Close`).
+- **Workspace Cockpit (`Workspace` mode — Default)**:
+  - **Top Telemetry Ribbon**: Compact 4-card strip summarizing Local Stack runtime/count, active AI Agent count, Linked VPS online/tunnels, and clickable Local Route.
+  - **Left Column (`lg:col-span-8`)**: Full-height **AI Agents & Persistent Tmux Terminals** console + expandable `devtool-cli` shell pane + docked Baby Blue prompt composer (`@file`, `@logs`, `@dsn`, `@vps` context chips + `Send ↵`).
+  - **Right Column (`lg:col-span-4`)**:
+    - **Project Local Stack**: Runtime, database, cache, and TLS toggles + full-width `Send Logs to Agent` action.
+    - **Linked VPS & Deploy**: Attached SSH servers with live latency, `SSH` command trigger, and `Tunnel` toggle.
+- **Full-Width Bottom Workstation Status Bar (`h-7` / `28px`, `#060A14`)**: Spans the entire window width with a clean left hardware summary trigger (`CPU Cores • RAM`, opening a detailed Device & Runtime Status dropdown with OS/Arch, Hostname, Container Engine, SQLite WAL, and Go/Wails runtime) and right build metadata (`version • buildDate • hash`).
+- **Optional Right Inspector (`RightSidebar`)**: Hidden by default; toggleable via header button, `Ctrl+I`, or `Ctrl+K` (`Toggle Right Inspector`) strictly below the `44px` header.

@@ -9,7 +9,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -20,33 +20,23 @@ export function ClearAllNotifications(): $CancellablePromise<void> {
 }
 
 export function CreateAgent(agent: domain$0.Agent): $CancellablePromise<domain$0.Agent | null> {
-    return $Call.ByID(28843867, agent).then(($result: any) => {
-        return $$createType1($result);
-    });
+    return $Call.ByID(28843867, agent);
 }
 
 export function CreateDSN(rec: domain$0.DSNRecord): $CancellablePromise<domain$0.DSNRecord | null> {
-    return $Call.ByID(4013933755, rec).then(($result: any) => {
-        return $$createType3($result);
-    });
+    return $Call.ByID(4013933755, rec);
 }
 
 export function CreateDomain(item: domain$0.DomainItem): $CancellablePromise<domain$0.DomainItem | null> {
-    return $Call.ByID(341630226, item).then(($result: any) => {
-        return $$createType5($result);
-    });
+    return $Call.ByID(341630226, item);
 }
 
 export function CreateServer(srv: domain$0.ServerItem): $CancellablePromise<domain$0.ServerItem | null> {
-    return $Call.ByID(521071081, srv).then(($result: any) => {
-        return $$createType7($result);
-    });
+    return $Call.ByID(521071081, srv);
 }
 
 export function CreateService(item: domain$0.ServiceItem): $CancellablePromise<domain$0.ServiceItem | null> {
-    return $Call.ByID(2995843045, item).then(($result: any) => {
-        return $$createType9($result);
-    });
+    return $Call.ByID(2995843045, item);
 }
 
 export function DeleteAgent(id: string): $CancellablePromise<void> {
@@ -73,90 +63,76 @@ export function DeleteService(id: string): $CancellablePromise<void> {
     return $Call.ByID(749978948, id);
 }
 
-export function GetAllSettings(): $CancellablePromise<{ [_ in string]?: string }> {
-    return $Call.ByID(1723319160).then(($result: any) => {
-        return $$createType10($result);
-    });
+export function ExecManagedServiceCommand(id: string, command: string): $CancellablePromise<domain$0.ManagedServiceExecResult> {
+    return $Call.ByID(2704796100, id, command);
+}
+
+export function GetAllSettings(): $CancellablePromise<{ [_ in string]?: string } | null> {
+    return $Call.ByID(1723319160);
 }
 
 export function GetContainerEngineInfo(): $CancellablePromise<domain$0.ContainerEngineInfo> {
-    return $Call.ByID(3183772655).then(($result: any) => {
-        return $$createType11($result);
-    });
+    return $Call.ByID(3183772655);
 }
 
 export function GetGeneralSettings(): $CancellablePromise<domain$0.GeneralSettings> {
-    return $Call.ByID(2841700203).then(($result: any) => {
-        return $$createType12($result);
-    });
+    return $Call.ByID(2841700203);
+}
+
+export function GetManagedServiceLogs(id: string, tail: number): $CancellablePromise<domain$0.ManagedServiceLogLine[] | null> {
+    return $Call.ByID(3162614205, id, tail);
 }
 
 export function GetNotificationSettings(): $CancellablePromise<domain$0.NotificationSettings> {
-    return $Call.ByID(1731335392).then(($result: any) => {
-        return $$createType13($result);
-    });
+    return $Call.ByID(1731335392);
 }
 
 export function GetSetting(key: string): $CancellablePromise<string> {
     return $Call.ByID(2558214722, key);
 }
 
-export function GetSystemFonts(): $CancellablePromise<string[]> {
-    return $Call.ByID(2052497975).then(($result: any) => {
-        return $$createType14($result);
-    });
+export function GetSystemFonts(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2052497975);
 }
 
 export function GetSystemStats(): $CancellablePromise<domain$0.SystemStats> {
-    return $Call.ByID(3867802874).then(($result: any) => {
-        return $$createType15($result);
-    });
+    return $Call.ByID(3867802874);
 }
 
 export function GetTelemetryInfo(): $CancellablePromise<domain$0.TelemetryInfo> {
-    return $Call.ByID(1565620029).then(($result: any) => {
-        return $$createType16($result);
-    });
+    return $Call.ByID(1565620029);
 }
 
 export function GetUnreadNotificationCount(): $CancellablePromise<number> {
     return $Call.ByID(1073380197);
 }
 
-export function ListAgents(): $CancellablePromise<domain$0.Agent[]> {
-    return $Call.ByID(1012265264).then(($result: any) => {
-        return $$createType17($result);
-    });
+export function ListAgents(): $CancellablePromise<domain$0.Agent[] | null> {
+    return $Call.ByID(1012265264);
 }
 
-export function ListDSN(): $CancellablePromise<domain$0.DSNRecord[]> {
-    return $Call.ByID(260475811).then(($result: any) => {
-        return $$createType18($result);
-    });
+export function ListDSN(): $CancellablePromise<domain$0.DSNRecord[] | null> {
+    return $Call.ByID(260475811);
 }
 
-export function ListDomains(): $CancellablePromise<domain$0.DomainItem[]> {
-    return $Call.ByID(848711499).then(($result: any) => {
-        return $$createType19($result);
-    });
+export function ListDomains(): $CancellablePromise<domain$0.DomainItem[] | null> {
+    return $Call.ByID(848711499);
 }
 
-export function ListNotifications(limit: number, unreadOnly: boolean): $CancellablePromise<domain$0.Notification[]> {
-    return $Call.ByID(749241674, limit, unreadOnly).then(($result: any) => {
-        return $$createType21($result);
-    });
+export function ListManagedServices(): $CancellablePromise<domain$0.ManagedServiceState[] | null> {
+    return $Call.ByID(3504107039);
 }
 
-export function ListServers(): $CancellablePromise<domain$0.ServerItem[]> {
-    return $Call.ByID(1543698918).then(($result: any) => {
-        return $$createType22($result);
-    });
+export function ListNotifications(limit: number, unreadOnly: boolean): $CancellablePromise<domain$0.Notification[] | null> {
+    return $Call.ByID(749241674, limit, unreadOnly);
 }
 
-export function ListServices(): $CancellablePromise<domain$0.ServiceItem[]> {
-    return $Call.ByID(3521638938).then(($result: any) => {
-        return $$createType23($result);
-    });
+export function ListServers(): $CancellablePromise<domain$0.ServerItem[] | null> {
+    return $Call.ByID(1543698918);
+}
+
+export function ListServices(): $CancellablePromise<domain$0.ServiceItem[] | null> {
+    return $Call.ByID(3521638938);
 }
 
 export function MarkAllNotificationsAsRead(): $CancellablePromise<void> {
@@ -171,10 +147,12 @@ export function PingServer(id: string): $CancellablePromise<string> {
     return $Call.ByID(39678949, id);
 }
 
+export function RestartManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
+    return $Call.ByID(2808305317, id);
+}
+
 export function SendTestNotification(title: string, message: string, level: string, category: string): $CancellablePromise<domain$0.Notification | null> {
-    return $Call.ByID(1494842467, title, message, level, category).then(($result: any) => {
-        return $$createType24($result);
-    });
+    return $Call.ByID(1494842467, title, message, level, category);
 }
 
 export function SetAutostart(enabled: boolean): $CancellablePromise<void> {
@@ -197,41 +175,26 @@ export function StartAgent(id: string): $CancellablePromise<void> {
     return $Call.ByID(1774243991, id);
 }
 
+export function StartManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
+    return $Call.ByID(1189940434, id);
+}
+
 export function StopAgent(id: string): $CancellablePromise<void> {
     return $Call.ByID(9885207, id);
+}
+
+export function StopManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
+    return $Call.ByID(70534482, id);
 }
 
 export function ToggleService(id: string): $CancellablePromise<void> {
     return $Call.ByID(1817275897, id);
 }
 
+export function UpdateManagedServiceConfig(cfg: domain$0.ManagedServiceConfig): $CancellablePromise<domain$0.ManagedServiceState | null> {
+    return $Call.ByID(2229628273, cfg);
+}
+
 export function UpdateNotificationSettings(settings: domain$0.NotificationSettings): $CancellablePromise<void> {
     return $Call.ByID(352277105, settings);
 }
-
-// Private type creation functions
-const $$createType0 = domain$0.Agent.createFrom;
-const $$createType1 = $Create.Nullable($$createType0);
-const $$createType2 = domain$0.DSNRecord.createFrom;
-const $$createType3 = $Create.Nullable($$createType2);
-const $$createType4 = domain$0.DomainItem.createFrom;
-const $$createType5 = $Create.Nullable($$createType4);
-const $$createType6 = domain$0.ServerItem.createFrom;
-const $$createType7 = $Create.Nullable($$createType6);
-const $$createType8 = domain$0.ServiceItem.createFrom;
-const $$createType9 = $Create.Nullable($$createType8);
-const $$createType10 = $Create.Map($Create.Any, $Create.Any);
-const $$createType11 = domain$0.ContainerEngineInfo.createFrom;
-const $$createType12 = domain$0.GeneralSettings.createFrom;
-const $$createType13 = domain$0.NotificationSettings.createFrom;
-const $$createType14 = $Create.Array($Create.Any);
-const $$createType15 = domain$0.SystemStats.createFrom;
-const $$createType16 = domain$0.TelemetryInfo.createFrom;
-const $$createType17 = $Create.Array($$createType0);
-const $$createType18 = $Create.Array($$createType2);
-const $$createType19 = $Create.Array($$createType4);
-const $$createType20 = domain$0.Notification.createFrom;
-const $$createType21 = $Create.Array($$createType20);
-const $$createType22 = $Create.Array($$createType6);
-const $$createType23 = $Create.Array($$createType8);
-const $$createType24 = $Create.Nullable($$createType20);

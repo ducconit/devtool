@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bezel-fill" x1="256" y1="8" x2="256" y2="504" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111C33" />
+      <stop offset="100%" stop-color="#060A14" />
+    </linearGradient>
+    <linearGradient id="rim-sheen" x1="256" y1="8" x2="256" y2="504" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="50%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <linearGradient id="chevron-grad" x1="112" y1="148" x2="256" y2="364" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DBEAFE" />
+      <stop offset="50%" stop-color="#93C5FD" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <linearGradient id="bar-grad" x1="252" y1="336" x2="404" y2="336" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <radialGradient id="dot-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <path
+    d="M 54 10 H 458 L 502 54 V 458 L 458 502 H 54 L 10 458 V 54 Z"
+    fill="url(#bezel-fill)"
+    stroke="url(#rim-sheen)"
+    stroke-width="6"
+  />
+  <circle cx="430" cy="82" r="38" fill="url(#dot-glow)" />
+  <circle cx="430" cy="82" r="17" fill="#34D399" />
+  <path
+    d="M 114 164 L 146 132 L 262 248 L 146 364 L 114 332 L 198 248 Z"
+    fill="url(#chevron-grad)"
+  />
+  <rect x="250" y="324" width="152" height="40" rx="6" fill="url(#bar-grad)" />
+</svg>

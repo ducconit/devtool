@@ -94,6 +94,7 @@ func main() {
 	serverSvc := service.NewServerService(repo)
 	systemSvc := service.NewSystemService()
 	settingsSvc := service.NewSettingsService(repo)
+	managedSvc := service.NewManagedServiceService(repo, settingsSvc)
 
 	iconPath := service.EnsureAppIcon(appIcon)
 	broadcaster := &wailsNotificationBroadcaster{}
@@ -109,6 +110,7 @@ func main() {
 		systemSvc,
 		settingsSvc,
 		notifSvc,
+		managedSvc,
 	)
 
 	// Start Dev Bridge Server on 127.0.0.1:9246 so that browsers opening http://localhost:9245
@@ -147,9 +149,10 @@ func main() {
 			},
 		},
 		OnShutdown: func() {
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_ = managedSvc.ShutdownProxies(shutdownCtx)
 			if devBridge != nil {
-				shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-				defer cancel()
 				_ = devBridge.Shutdown(shutdownCtx)
 			}
 		},
@@ -171,7 +174,7 @@ func main() {
 			Backdrop:                application.MacBackdropTranslucent,
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
-		BackgroundColour: application.NewRGB(40, 42, 54),
+		BackgroundColour: application.NewRGB(9, 14, 26),
 		URL:              "/",
 	})
 

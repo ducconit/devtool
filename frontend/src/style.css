@@ -6,73 +6,72 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ==========================================================================
-   Dracula Official Color Palette (https://draculatheme.com/contribute)
-   Background:    #282a36 (rgb 40, 42, 54)
-   Current Line:  #44475a (rgb 68, 71, 90)
-   Foreground:    #f8f8f2 (rgb 248, 248, 242)
-   Comment:       #6272a4 (rgb 98, 114, 164)
-   Cyan:          #8be9fd (rgb 139, 233, 253)
-   Green:         #50fa7b (rgb 80, 250, 123)
-   Orange:        #ffb86c (rgb 255, 184, 108)
-   Pink:          #ff79c6 (rgb 255, 121, 198)
-   Purple:        #bd93f9 (rgb 189, 147, 249)
-   Red:           #ff5555 (rgb 255, 85, 85)
-   Yellow:        #f1fa8c (rgb 241, 250, 140)
-   Surface/Card:  #21222c (rgb 33, 34, 44)
+   DevTool Midnight Ice + Baby Blue Color Palette
+   Baby Blue Scale:
+     50:  #EEF6FF    100: #DBEAFE    200: #BFDBFE    300: #93C5FD (Accent)
+     400: #60A5FA    500: #3B82F6    600: #2563EB    700: #1D4ED8
+     800: #1E40AF    900: #172554
+   Dark Contrast: #93C5FD on #090E1A / #172554 -> 12.9:1 (WCAG AAA)
    ========================================================================== */
 
 :root,
 .dark {
-  --background: #282a36;
-  --foreground: #f8f8f2;
+  --baby-blue-50: #eef6ff;
+  --baby-blue-100: #dbeafe;
+  --baby-blue-200: #bfdbfe;
+  --baby-blue-300: #93c5fd;
+  --baby-blue-400: #60a5fa;
+  --baby-blue-500: #3b82f6;
+  --baby-blue-600: #2563eb;
+  --baby-blue-700: #1d4ed8;
+  --baby-blue-800: #1e40af;
+  --baby-blue-900: #172554;
 
-  --card: #21222c;
-  --card-foreground: #f8f8f2;
+  --background: #090e1a;
+  --foreground: #f8fafc;
 
-  --popover: #21222c;
-  --popover-foreground: #f8f8f2;
+  --card: #0f172a;
+  --card-foreground: #f8fafc;
 
-  --primary: #bd93f9;
-  --primary-foreground: #282a36;
+  --popover: #0f172a;
+  --popover-foreground: #f8fafc;
 
-  --secondary: #44475a;
-  --secondary-foreground: #f8f8f2;
+  --primary: #93c5fd;
+  --primary-foreground: #090e1a;
 
-  --muted: #343746;
-  --muted-foreground: #6272a4;
+  --secondary: #1e293b;
+  --secondary-foreground: #f8fafc;
 
-  --accent: #44475a;
-  --accent-foreground: #f8f8f2;
+  --muted: #111827;
+  --muted-foreground: #94a3b8;
 
-  --destructive: #ff5555;
-  --destructive-foreground: #f8f8f2;
+  --accent: #1e293b;
+  --accent-foreground: #93c5fd;
 
-  --border: #44475a;
-  --input: #44475a;
-  --ring: #bd93f9;
+  --destructive: #f87171;
+  --destructive-foreground: #090e1a;
+
+  --border: #1e293b;
+  --input: #1e293b;
+  --ring: #60a5fa;
 
   --radius: 0.5rem;
 
-  /* Dracula Accents */
-  --dracula-cyan: #8be9fd;
-  --dracula-green: #50fa7b;
-  --dracula-orange: #ffb86c;
-  --dracula-pink: #ff79c6;
-  --dracula-purple: #bd93f9;
-  --dracula-red: #ff5555;
-  --dracula-yellow: #f1fa8c;
-  --dracula-comment: #6272a4;
-  --dracula-current: #44475a;
+  /* Semantic Status & Midnight Ice Accents */
+  --ice-glow: rgba(147, 197, 253, 0.16);
+  --status-emerald: #34d399;
+  --status-amber: #fbbf24;
+  --status-rose: #f87171;
 
-  /* Sidebar Tokens */
-  --sidebar: #21222c;
-  --sidebar-foreground: #f8f8f2;
-  --sidebar-primary: #bd93f9;
-  --sidebar-primary-foreground: #282a36;
-  --sidebar-accent: #44475a;
-  --sidebar-accent-foreground: #f8f8f2;
-  --sidebar-border: #44475a;
-  --sidebar-ring: #bd93f9;
+  /* Project Rail / Sidebar Tokens */
+  --sidebar: #060a14;
+  --sidebar-foreground: #f8fafc;
+  --sidebar-primary: #93c5fd;
+  --sidebar-primary-foreground: #090e1a;
+  --sidebar-accent: #1e293b;
+  --sidebar-accent-foreground: #93c5fd;
+  --sidebar-border: #1e293b;
+  --sidebar-ring: #60a5fa;
 }
 
 @theme {
@@ -96,15 +95,10 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Dracula Signature Palette in Tailwind classes */
-  --color-cyan: var(--dracula-cyan);
-  --color-green: var(--dracula-green);
-  --color-orange: var(--dracula-orange);
-  --color-pink: var(--dracula-pink);
-  --color-purple: var(--dracula-purple);
-  --color-red: var(--dracula-red);
-  --color-yellow: var(--dracula-yellow);
-  --color-comment: var(--dracula-comment);
+  --color-ice: var(--baby-blue-300);
+  --color-emerald: var(--status-emerald);
+  --color-amber: var(--status-amber);
+  --color-rose: var(--status-rose);
 
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
@@ -124,7 +118,6 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Custom subtle scrollbar matching Dracula theme */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -133,10 +126,10 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #44475a;
+    background: #1e293b;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #6272a4;
+    background: #334155;
   }
 }

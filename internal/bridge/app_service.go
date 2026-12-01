@@ -19,6 +19,7 @@ type DevToolService struct {
 	systemSvc   service.SystemService
 	settingsSvc service.SettingsService
 	notifSvc    service.NotificationService
+	managedSvc  service.ManagedServiceService
 }
 
 // NewDevToolService creates a new instance of DevToolService with injected service interfaces.
@@ -31,6 +32,7 @@ func NewDevToolService(
 	systemSvc service.SystemService,
 	settingsSvc service.SettingsService,
 	notifSvc service.NotificationService,
+	managedSvc service.ManagedServiceService,
 ) *DevToolService {
 	return &DevToolService{
 		agentSvc:    agentSvc,
@@ -41,6 +43,7 @@ func NewDevToolService(
 		systemSvc:   systemSvc,
 		settingsSvc: settingsSvc,
 		notifSvc:    notifSvc,
+		managedSvc:  managedSvc,
 	}
 }
 
@@ -297,4 +300,48 @@ func (s *DevToolService) UpdateNotificationSettings(settings domain.Notification
 	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "UpdateNotificationSettings")
 	defer span.End()
 	return s.notifSvc.UpdateSettings(ctx, settings)
+}
+
+// --- Managed Global Services (Docker / Podman Containers & UI Proxies) ---
+
+func (s *DevToolService) ListManagedServices() ([]domain.ManagedServiceState, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListManagedServices")
+	defer span.End()
+	return s.managedSvc.ListManagedServices(ctx)
+}
+
+func (s *DevToolService) StartManagedService(id string) (*domain.ManagedServiceState, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "StartManagedService")
+	defer span.End()
+	return s.managedSvc.StartManagedService(ctx, id)
+}
+
+func (s *DevToolService) StopManagedService(id string) (*domain.ManagedServiceState, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "StopManagedService")
+	defer span.End()
+	return s.managedSvc.StopManagedService(ctx, id)
+}
+
+func (s *DevToolService) RestartManagedService(id string) (*domain.ManagedServiceState, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "RestartManagedService")
+	defer span.End()
+	return s.managedSvc.RestartManagedService(ctx, id)
+}
+
+func (s *DevToolService) UpdateManagedServiceConfig(cfg domain.ManagedServiceConfig) (*domain.ManagedServiceState, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "UpdateManagedServiceConfig")
+	defer span.End()
+	return s.managedSvc.UpdateManagedServiceConfig(ctx, cfg)
+}
+
+func (s *DevToolService) GetManagedServiceLogs(id string, tail int) ([]domain.ManagedServiceLogLine, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetManagedServiceLogs")
+	defer span.End()
+	return s.managedSvc.GetManagedServiceLogs(ctx, id, tail)
+}
+
+func (s *DevToolService) ExecManagedServiceCommand(id string, command string) (domain.ManagedServiceExecResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ExecManagedServiceCommand")
+	defer span.End()
+	return s.managedSvc.ExecManagedServiceCommand(ctx, id, command)
 }

@@ -2,16 +2,15 @@
 import { ref, computed, watch, nextTick } from "vue";
 import {
   Search,
-  LayoutDashboard,
   Terminal,
   Layers,
-  Globe,
   Database,
-  HardDrive,
-  Laptop,
+  Server,
+  ScrollText,
+  FolderGit2,
   Plus,
-  PanelRight,
   PanelLeft,
+  PanelRight,
   Activity,
   Settings,
   Flame,
@@ -25,14 +24,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { useWorkspaceStore } from "@/composables/useWorkspaceStore";
+import { openExternalUrl } from "@/lib/externalUrl";
 
 export interface SearchItem {
   id: string;
   label: string;
-  category: "Navigation" | "Quick Actions" | "Observability";
+  category: "Projects" | "Tool Views" | "Quick Actions" | "Observability";
   description: string;
   icon: any;
   badge?: string;
+  projectId?: string;
   targetTab?: string;
   actionId?: string;
   url?: string;
@@ -46,37 +48,96 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: "update:open", value: boolean): void;
   (e: "navigate", tabId: string): void;
+  (e: "select-project", projectId: string): void;
   (e: "action", actionId: string): void;
 }>();
+
+const { projects } = useWorkspaceStore();
 
 const query = ref("");
 const selectedIndex = ref(0);
 const inputRef = ref<HTMLInputElement | null>(null);
 
-const allSearchItems: SearchItem[] = [
-  // --- Navigation Items ---
+const staticSearchItems: SearchItem[] = [
   {
-    id: "nav-dashboard",
-    label: "Dashboard",
-    category: "Navigation",
-    description: "Workstation overview, quick stats, and resource monitor",
-    icon: LayoutDashboard,
-    badge: "Tab",
-    targetTab: "dashboard",
-    keywords: ["home", "stats", "kpi", "overview", "metrics", "workstation"],
+    id: "nav-workspace",
+    label: "Workspace",
+    category: "Tool Views",
+    description: "Project AI agents, persistent tmux terminals, local stack & linked VPS",
+    icon: Terminal,
+    badge: "Ctrl+1",
+    targetTab: "workspace",
+    keywords: ["home", "workspace", "agents", "tmux", "cli", "overview"],
+  },
+  {
+    id: "nav-services",
+    label: "Services",
+    category: "Tool Views",
+    description: "Manage project runtimes, databases, caches, and local *.test TLS routes",
+    icon: Layers,
+    badge: "Ctrl+2",
+    targetTab: "services",
+    keywords: ["services", "env", "lerd", "docker", "postgres", "redis", "tls"],
+  },
+  {
+    id: "nav-dsn",
+    label: "DB / DSN",
+    category: "Tool Views",
+    description: "View masked connection strings and 1-click copy project DSNs",
+    icon: Database,
+    badge: "Ctrl+3",
+    targetTab: "dsn",
+    keywords: ["db", "dsn", "vault", "postgres", "mysql", "redis"],
+  },
+  {
+    id: "nav-vps",
+    label: "VPS / SSH",
+    category: "Tool Views",
+    description: "Connect to linked SSH hosts and toggle port-forwarding tunnels",
+    icon: Server,
+    badge: "Ctrl+4",
+    targetTab: "vps",
+    keywords: ["vps", "ssh", "tunnel", "server", "remote"],
+  },
+  {
+    id: "nav-logs",
+    label: "Logs",
+    category: "Tool Views",
+    description: "Filter project logs and inject diagnostics straight into an AI agent",
+    icon: ScrollText,
+    badge: "Ctrl+5",
+    targetTab: "logs",
+    keywords: ["logs", "stream", "errors", "warnings"],
   },
   {
     id: "nav-settings",
     label: "Cài Đặt Hệ Thống (Settings)",
-    category: "Navigation",
-    description: "Tùy biến giao diện (font, theme), engine ảo hoá và telemetry",
+    category: "Tool Views",
+    description: "Tùy biến giao diện (Midnight Ice, font), engine ảo hoá và telemetry",
     icon: Settings,
     badge: "Ctrl+,",
     targetTab: "settings",
-    keywords: ["settings", "cai dat", "font", "theme", "dracula", "podman", "docker", "telemetry", "profiling"],
+    keywords: ["settings", "cai dat", "font", "theme", "midnight ice", "podman", "docker", "telemetry"],
   },
-
-  // --- Quick Actions ---
+  {
+    id: "act-add-project",
+    label: "New Isolated Project Workspace",
+    category: "Quick Actions",
+    description: "Create a new isolated workspace with its own stack, domain, and agent panes",
+    icon: Plus,
+    actionId: "add-project",
+    keywords: ["new", "project", "workspace", "create", "add"],
+  },
+  {
+    id: "act-toggle-sidebar",
+    label: "Toggle Left Sidebar",
+    category: "Quick Actions",
+    description: "Expand or collapse the left workspaces sidebar",
+    icon: PanelLeft,
+    badge: "Ctrl+B",
+    actionId: "toggle-sidebar",
+    keywords: ["sidebar", "left", "rail", "collapse", "expand", "workspaces"],
+  },
   {
     id: "act-toggle-inspector",
     label: "Toggle Right Inspector",
@@ -86,18 +147,6 @@ const allSearchItems: SearchItem[] = [
     actionId: "toggle-inspector",
     keywords: ["inspector", "sidebar", "right", "panel", "telemetry"],
   },
-  {
-    id: "act-toggle-sidebar",
-    label: "Toggle Left Navigation",
-    category: "Quick Actions",
-    description: "Expand or collapse the left navigation bar",
-    icon: PanelLeft,
-    actionId: "toggle-sidebar",
-    badge: "Ctrl+B",
-    keywords: ["sidebar", "left", "collapse", "expand", "nav"],
-  },
-
-  // --- Observability (Dev Only) ---
   {
     id: "obs-jaeger",
     label: "Open Jaeger Tracing UI",
@@ -120,10 +169,24 @@ const allSearchItems: SearchItem[] = [
   },
 ];
 
+const allSearchItems = computed<SearchItem[]>(() => {
+  const projectItems: SearchItem[] = projects.value.map((p) => ({
+    id: `proj-${p.id}`,
+    label: p.name,
+    category: "Projects",
+    description: `${p.branch} • ${p.domain} • ${p.runtime}`,
+    icon: FolderGit2,
+    badge: p.code,
+    projectId: p.id,
+    keywords: ["project", "switch", p.name, p.code, p.branch, p.domain],
+  }));
+  return [...projectItems, ...staticSearchItems];
+});
+
 const filteredItems = computed(() => {
   const q = query.value.trim().toLowerCase();
-  if (!q) return allSearchItems;
-  return allSearchItems.filter((item) => {
+  if (!q) return allSearchItems.value;
+  return allSearchItems.value.filter((item) => {
     return (
       item.label.toLowerCase().includes(q) ||
       item.description.toLowerCase().includes(q) ||
@@ -139,7 +202,7 @@ interface IndexedSearchItem {
 }
 
 const groupedItems = computed(() => {
-  const groups: { [key: string]: IndexedSearchItem[] } = {};
+  const groups: Record<string, IndexedSearchItem[]> = {};
   filteredItems.value.forEach((item, flatIndex) => {
     if (!groups[item.category]) {
       groups[item.category] = [];
@@ -149,7 +212,6 @@ const groupedItems = computed(() => {
   return groups;
 });
 
-// Watch open state to reset query, index and focus input
 watch(
   () => props.open,
   (val) => {
@@ -160,10 +222,9 @@ watch(
         inputRef.value?.focus();
       });
     }
-  }
+  },
 );
 
-// Keep selectedIndex within bounds
 watch(filteredItems, (items) => {
   if (selectedIndex.value >= items.length) {
     selectedIndex.value = Math.max(0, items.length - 1);
@@ -202,12 +263,14 @@ function scrollSelectedIntoView() {
 
 function selectItem(item: SearchItem) {
   emit("update:open", false);
-  if (item.targetTab) {
+  if (item.projectId) {
+    emit("select-project", item.projectId);
+  } else if (item.targetTab) {
     emit("navigate", item.targetTab);
   } else if (item.actionId) {
     emit("action", item.actionId);
   } else if (item.url) {
-    window.open(item.url, "_blank");
+    void openExternalUrl(item.url);
   }
 }
 </script>
@@ -218,16 +281,15 @@ function selectItem(item: SearchItem) {
       class="sm:max-w-2xl p-0 gap-0 overflow-hidden bg-card/95 backdrop-blur-xl border border-border/80 shadow-2xl rounded-xl text-foreground"
     >
       <DialogHeader class="sr-only">
-        <DialogTitle>Global Search & Command Palette</DialogTitle>
+        <DialogTitle>Global Search &amp; Command Palette</DialogTitle>
       </DialogHeader>
 
-      <!-- Search Input Header -->
       <div class="flex items-center px-4 py-3 border-b border-border/60 bg-muted/20">
         <Search class="w-4 h-4 text-primary mr-3 shrink-0" />
         <input
           ref="inputRef"
           v-model="query"
-          placeholder="Search navigation, quick actions, services... (Esc to close)"
+          placeholder="Search projects, views, SSH, or actions... (Esc to close)"
           class="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 outline-none"
           @keydown="handleKeyDown"
         />
@@ -236,16 +298,14 @@ function selectItem(item: SearchItem) {
         </div>
       </div>
 
-      <!-- Results / Commands List -->
       <div class="max-h-[400px] overflow-y-auto p-2 space-y-3">
         <div v-if="filteredItems.length === 0" class="py-12 text-center text-muted-foreground">
           <Search class="w-8 h-8 mx-auto mb-2 opacity-30" />
           <p class="text-sm font-medium">No results found for "{{ query }}"</p>
-          <p class="text-xs text-muted-foreground/70 mt-1">Try searching for "agents", "docker", "dns", or "vps"</p>
+          <p class="text-xs text-muted-foreground/70 mt-1">Try searching for "workspace", "shop-api", "vps", or "settings"</p>
         </div>
 
         <template v-else>
-          <!-- Loop by categories -->
           <div v-for="(items, category) in groupedItems" :key="category" class="space-y-1">
             <div class="px-2 pt-1.5 text-[10px] font-mono uppercase tracking-wider text-muted-foreground/70 font-semibold">
               {{ category }}
@@ -303,7 +363,6 @@ function selectItem(item: SearchItem) {
         </template>
       </div>
 
-      <!-- Footer Keyboard Hints -->
       <div
         class="px-4 py-2.5 bg-muted/30 border-t border-border/50 flex items-center justify-between text-[11px] text-muted-foreground font-mono"
       >

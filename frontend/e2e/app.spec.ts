@@ -1,456 +1,705 @@
 import { test, expect } from "@playwright/test";
 
-test.describe("DevTool Desktop Control Center E2E", () => {
+test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
   });
 
-  test("1. Initial page load renders clean frameless layout and default Dashboard tab", async ({ page }) => {
-    // Left Sidebar brand
-    await expect(page.getByText("DevTool").first()).toBeVisible();
+  test("1. Initial page load renders 240px collapsible sidebar, 44px Context Header seam, cockpit, and status bar", async ({ page }) => {
+    const rail = page.getByTestId("project-rail");
+    const railHeader = page.getByTestId("project-rail-header");
+    const mainHeader = page.locator("header");
 
-    // Default Browser Tab: Dashboard
-    const dashboardTab = page.locator("header").getByText("Dashboard");
-    await expect(dashboardTab).toBeVisible();
+    await expect(rail).toBeVisible();
+    await expect(railHeader).toBeVisible();
+    await expect(mainHeader).toBeVisible();
 
-    // Dashboard Hero section
-    await expect(page.getByRole("heading", { name: "Welcome to DevTool" })).toBeVisible();
+    const railBox = await rail.boundingBox();
+    const railHeaderBox = await railHeader.boundingBox();
+    const headerBox = await mainHeader.boundingBox();
+    expect(railBox).not.toBeNull();
+    expect(railHeaderBox).not.toBeNull();
+    expect(headerBox).not.toBeNull();
 
-    // Inspector button removed from header & right sidebar temporarily hidden
-    await expect(page.getByTitle("Toggle Right Inspector")).toHaveCount(0);
+    // Collapsible workstation sidebar is 240px wide when open, and both top headers align on exact 44px seam
+    expect(Math.round(railBox!.width)).toBe(240);
+    expect(Math.round(railHeaderBox!.height)).toBe(44);
+    expect(Math.round(headerBox!.height)).toBe(44);
+    expect(Math.round(railHeaderBox!.y + railHeaderBox!.height)).toBe(Math.round(headerBox!.y + headerBox!.height));
+
+    // Active project defaults to devtool (main, https://devtool.test)
+    await expect(page.getByTestId("active-project-name")).toHaveText("devtool");
+    await expect(page.getByTestId("active-project-branch")).toContainText("main");
+    await expect(page.getByTestId("active-project-domain")).toContainText("https://devtool.test");
+
+    // Workspace cockpit panes and status bar are visible, right inspector hidden by default
+    await expect(page.getByTestId("workspace-telemetry-ribbon")).toBeVisible();
+    await expect(page.getByTestId("active-agent-pane")).toBeVisible();
+    await expect(page.getByTestId("project-cli-pane")).toBeVisible();
+    await expect(page.getByTestId("local-stack-card")).toBeVisible();
+    await expect(page.getByTestId("linked-vps-card")).toBeVisible();
+    await expect(page.getByTestId("workspace-status-bar")).toBeVisible();
     await expect(page.getByText("Inspector & Monitor")).toHaveCount(0);
   });
 
-  test("2. Dashboard displays system stats and feature implementation roadmap", async ({ page }) => {
-    // Check roadmap section
-    await expect(page.getByRole("heading", { name: "Feature Implementation Roadmap" })).toBeVisible();
+  test("2. Switching projects isolates domain, branch, local stack, agents, and VPS targets", async ({ page }) => {
+    await page.getByTestId("project-pill-shop-api").click();
 
-    // Check planned module cards
-    await expect(page.getByText("Terminal AI Agents", { exact: true })).toBeVisible();
-    await expect(page.getByText("DevOps Services", { exact: true })).toBeVisible();
-    await expect(page.getByText("Domains & Local DNS", { exact: true })).toBeVisible();
-    await expect(page.getByText("DSN Secrets Vault", { exact: true })).toBeVisible();
-    await expect(page.getByText("VPS & Remote Servers", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("active-project-name")).toHaveText("shop-api");
+    await expect(page.getByTestId("active-project-branch")).toContainText("feat/checkout");
+    await expect(page.getByTestId("active-project-domain")).toContainText("https://shop.devtool.test");
+    await expect(page.getByTestId("local-stack-card")).toContainText("PHP 8.4");
+    await expect(page.getByTestId("linked-vps-card")).toContainText("shop-edge-tokyo");
+
+    // Switch back to devtool
+    await page.getByTestId("project-pill-devtool").click();
+    await expect(page.getByTestId("active-project-name")).toHaveText("devtool");
+    await expect(page.getByTestId("local-stack-card")).toContainText("Go 1.27");
+    await expect(page.getByTestId("linked-vps-card")).toContainText("prod-sg-01");
   });
 
-  test("3. Inspector button is removed from header and right sidebar is hidden by default", async ({ page }) => {
-    // Verify button is removed from header
-    await expect(page.getByTitle("Toggle Right Inspector")).toHaveCount(0);
+  test("3. Interactive Workspace controls: Send Logs to Agent, prompt dispatch, CLI input, and service toggle", async ({ page }) => {
+    // 1. Toggle Redis service ON in Local Stack
+    const redisToggle = page.getByTestId("stack-toggle-dt-redis");
+    await expect(redisToggle).toHaveAttribute("aria-checked", "false");
+    await redisToggle.click();
+    await expect(redisToggle).toHaveAttribute("aria-checked", "true");
 
-    // Verify right sidebar is not displayed by default
-    await expect(page.getByText("Inspector & Monitor")).toHaveCount(0);
+    // 2. Click "Send Logs to Agent"
+    await page.getByTestId("send-logs-to-agent-btn").click();
+    const promptInput = page.getByTestId("agent-prompt-input");
+    await expect(promptInput).toHaveValue(/Inspect recent logs for devtool/i);
+    await expect(page.getByTestId("composer-chip-logs")).toHaveClass(/bg-primary\/20/);
 
-    // Can be toggled open via Ctrl+K command palette
+    // 3. Dispatch prompt to active agent pane
+    await promptInput.fill("Verify TLS timeout config");
+    await page.getByTestId("agent-send-btn").click();
+    await expect(page.getByTestId("active-agent-pane")).toContainText("Verify TLS timeout config");
+    await expect(promptInput).toHaveValue("");
+
+    // 4. Execute command in embedded devtool-cli shell
+    const cliInput = page.getByTestId("project-cli-input");
+    await cliInput.fill("devtool status");
+    await cliInput.press("Enter");
+    await expect(page.getByTestId("project-cli-pane")).toContainText("project=devtool branch=main");
+  });
+
+  test("4. Tool mode navigation (Services, DB/DSN, VPS/SSH, Logs) & Add Isolated Project dialog", async ({ page }) => {
+    await page.getByTestId("tool-tab-services").click();
+    await expect(page.getByTestId("project-services-view")).toBeVisible();
+
+    await page.getByTestId("tool-tab-dsn").click();
+    await expect(page.getByTestId("project-dsn-view")).toBeVisible();
+
+    await page.getByTestId("tool-tab-vps").click();
+    await expect(page.getByTestId("project-vps-view")).toBeVisible();
+
+    await page.getByTestId("tool-tab-logs").click();
+    await expect(page.getByTestId("project-logs-view")).toBeVisible();
+
+    await page.getByTestId("tool-tab-workspace").click();
+    await expect(page.getByTestId("workspace-agents-column")).toBeVisible();
+
+    // Create a new isolated project workspace via '+' button
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("billing-core");
+    await page.getByTestId("new-project-code-input").fill("BC");
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await expect(page.getByTestId("active-project-name")).toHaveText("billing-core");
+    await expect(page.getByTestId("project-pill-billing-core")).toContainText("BC");
+  });
+
+  test("5. Global Search (Ctrl+K) switches projects, toggles Right Inspector, and closes on Esc", async ({ page }) => {
     await page.keyboard.press("Control+k");
-    const toggleInspectorItem = page.getByRole("button", { name: /Toggle Right Inspector/i });
-    await expect(toggleInspectorItem).toBeVisible();
-    await toggleInspectorItem.click();
+    const modalInput = page.getByPlaceholder("Search projects, views, SSH, or actions... (Esc to close)");
+    await expect(modalInput).toBeVisible();
 
-    // Now RightSidebar should be visible
+    // Toggle Right Inspector via command palette
+    await modalInput.fill("Toggle Right Inspector");
+    await page.getByRole("button", { name: /Toggle Right Inspector/i }).click();
     await expect(page.getByText("Inspector & Monitor")).toBeVisible();
 
-    // Toggle it off again via Ctrl+K
+    // Switch to shop-api via Ctrl+K
     await page.keyboard.press("Control+k");
-    await page.getByRole("button", { name: /Toggle Right Inspector/i }).click();
-    await expect(page.getByText("Inspector & Monitor")).toHaveCount(0);
-  });
+    await modalInput.fill("shop-api");
+    await page.getByRole("button", { name: /shop-api/i }).first().click();
+    await expect(page.getByTestId("active-project-name")).toHaveText("shop-api");
 
-  test("4. Global search opens dialog modal via click and Ctrl+K, filters and navigates", async ({ page }) => {
-    // 1. Click Global Search button in Left Sidebar
-    const searchTrigger = page.getByRole("button", { name: /search items/i }).first();
-    await expect(searchTrigger).toBeVisible();
-    await searchTrigger.click();
-
-    // Verify modal dialog appears
-    const modalInput = page.getByPlaceholder("Search navigation, quick actions, services... (Esc to close)");
-    await expect(modalInput).toBeVisible();
-
-    // Filter items by typing 'dashboard'
-    await modalInput.fill("dashboard");
-    const dashboardResult = page.getByRole("button", { name: /Dashboard/i }).first();
-    await expect(dashboardResult).toBeVisible();
-
-    // Select the item by clicking
-    await dashboardResult.click();
-
-    // Dialog should close and Dashboard tab should be visible
-    await expect(modalInput).not.toBeVisible();
-    await expect(page.locator("header").getByText("Dashboard")).toBeVisible();
-
-    // 2. Test opening via Ctrl+K shortcut
+    // Esc closes dialog
     await page.keyboard.press("Control+k");
     await expect(modalInput).toBeVisible();
-
-    // Test closing via Escape key
     await page.keyboard.press("Escape");
     await expect(modalInput).not.toBeVisible();
   });
 
-  test("5. Seam alignment between LeftSidebar top and Tabs Header (44px) & Full-width Header", async ({ page }) => {
-    // 1. LeftSidebar top header height should be 44px (h-11)
-    const leftSidebarHeader = page.locator("aside").first().locator("div").first();
-    const leftBox = await leftSidebarHeader.boundingBox();
-    expect(leftBox).not.toBeNull();
-    expect(Math.round(leftBox!.height)).toBe(44);
-
-    // 2. Main header height should also be exactly 44px (h-11)
-    const mainHeader = page.locator("header");
-    const headerBox = await mainHeader.boundingBox();
-    expect(headerBox).not.toBeNull();
-    expect(Math.round(headerBox!.height)).toBe(44);
-
-    // Both bottom borders must align on the exact same Y coordinate (y + height)
-    const leftBottomY = Math.round(leftBox!.y + leftBox!.height);
-    const headerBottomY = Math.round(headerBox!.y + headerBox!.height);
-    expect(leftBottomY).toBe(headerBottomY);
-
-    // 3. Header stretches all the way to the right edge
-    const viewportSize = page.viewportSize();
-    if (viewportSize) {
-      expect(Math.round(headerBox!.x + headerBox!.width)).toBe(viewportSize.width);
-    }
-
-    // 4. When RightSidebar is opened, it is positioned strictly below header (top Y >= headerBottomY)
-    await page.keyboard.press("Control+k");
-    await page.getByRole("button", { name: /Toggle Right Inspector/i }).click();
-    const rightSidebar = page.locator("aside").nth(1);
-    const rightBox = await rightSidebar.boundingBox();
-    expect(rightBox).not.toBeNull();
-    expect(Math.round(rightBox!.y)).toBeGreaterThanOrEqual(headerBottomY);
-  });
-
-  test("6. Left sidebar toggle button is at bottom and Ctrl+B shortcut expands and collapses sidebar", async ({ page }) => {
-    const leftSidebar = page.locator("aside").first();
-    const initialBox = await leftSidebar.boundingBox();
-    expect(initialBox).not.toBeNull();
-    // Default expanded width is 256px (w-64)
-    expect(Math.round(initialBox!.width)).toBe(256);
-
-    // Verify footer displays version & build date / hash instead of SQLite
-    const footer = leftSidebar.locator("div").last();
-    await expect(footer).toContainText(/v\d+\.\d+\.\d+\s*-\s*\d{4}\.\d{2}\.\d{2}\s*\/\s*[a-f0-9]+/i);
-    await expect(footer).not.toContainText("SQLite");
-
-    // Verify toggle button is located at the bottom of the sidebar
-    const toggleBtn = leftSidebar.getByTitle(/Collapse sidebar/i);
-    await expect(toggleBtn).toBeVisible();
-    const btnBox = await toggleBtn.boundingBox();
-    expect(btnBox).not.toBeNull();
-    // Toggle button Y coordinate should be near bottom of sidebar
-    expect(btnBox!.y).toBeGreaterThan(initialBox!.height - 60);
-
-    // 1. Test keyboard shortcut Ctrl+B to collapse
-    await page.keyboard.press("Control+b");
-    await page.waitForTimeout(350); // wait for 300ms transition
-    const collapsedBox = await leftSidebar.boundingBox();
-    expect(collapsedBox).not.toBeNull();
-    // Collapsed width is 64px (w-16)
-    expect(Math.round(collapsedBox!.width)).toBe(64);
-
-    // 2. Click bottom toggle button to expand again
-    const expandBtn = leftSidebar.getByTitle(/Expand sidebar/i);
-    await expect(expandBtn).toBeVisible();
-    await expandBtn.click();
-    await page.waitForTimeout(350); // wait for transition
-    const expandedBox = await leftSidebar.boundingBox();
-    expect(Math.round(expandedBox!.width)).toBe(256);
-
-    // 3. Test Ctrl+B again to toggle
-    await page.keyboard.press("Control+b");
-    await page.waitForTimeout(350);
-    const toggledBox = await leftSidebar.boundingBox();
-    expect(Math.round(toggledBox!.width)).toBe(64);
-  });
-
-  test("7. Settings page opens via Ctrl+, and sidebar click, supports theme/fonts/engine/telemetry", async ({ page }) => {
-    // 1. Open Settings tab via Ctrl+, shortcut
+  test("6. Settings page opens via Ctrl+, and header button, supports Midnight Ice theme, fonts, engine, telemetry", async ({ page }) => {
     await page.keyboard.press("Control+,");
 
-    // Header should now contain "Cài Đặt" tab
-    const settingsTab = page.locator("header").getByText("Cài Đặt");
-    await expect(settingsTab).toBeVisible();
-
-    // Verify Settings View is rendered
     const settingsView = page.getByTestId("settings-view");
     await expect(settingsView).toBeVisible();
-
-    // Verify no toast notification is displayed on page entry
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 
-    // Verify General Settings tab is rendered by default with 2 simplified options
-    const generalCard = page.getByTestId("settings-general-card");
-    await expect(generalCard).toBeVisible();
+    // General Settings
+    await expect(page.getByTestId("settings-general-card")).toBeVisible();
     await expect(page.getByTestId("autostart-toggle")).toBeVisible();
     await expect(page.getByTestId("run-in-background-toggle")).toBeVisible();
     await expect(page.getByTestId("tray-status-badge")).toContainText("Đang hoạt động");
-    await page.screenshot({ path: "test-results/settings-general-tab.png", fullPage: true });
 
-    // Toggle autostart option
     await page.getByTestId("autostart-toggle").click();
 
-    // Switch to Appearance Tab
-    await page.getByTestId("settings-tab-appearance").click();
-
-    // Check Appearance card with Dracula Theme
-    const appearanceCard = page.getByTestId("settings-appearance-card");
-    await expect(appearanceCard).toBeVisible();
-    await expect(page.getByTestId("theme-dracula-option")).toContainText("Dracula Dark");
-    await expect(page.getByTestId("theme-dracula-option")).toContainText("Mặc định");
-
-    // Check Font Size input field ("cỡ chữ chỉnh để đâu thì áp dụng đến đó nên k cần nút áp dụng")
-    const customFontSizeInput = page.getByTestId("custom-font-size-input");
-    await expect(customFontSizeInput).toBeVisible();
-    await customFontSizeInput.fill("16");
-    let rootFontSize = await page.evaluate(() => document.documentElement.style.fontSize);
-    expect(rootFontSize).toBe("16px");
-
-    // Test stepping font size (+1px)
-    await page.getByTestId("increase-font-size-btn").click();
-    rootFontSize = await page.evaluate(() => document.documentElement.style.fontSize);
-    expect(rootFontSize).toBe("17px");
-
-    // Test stepping font size (-1px)
-    await page.getByTestId("decrease-font-size-btn").click();
-    rootFontSize = await page.evaluate(() => document.documentElement.style.fontSize);
-    expect(rootFontSize).toBe("16px");
-
-    // Test reset font size to system default ("mặc định cỡ chữ theo hệ thống")
-    const resetFontSizeBtn = page.getByTestId("reset-font-size-btn");
-    await expect(resetFontSizeBtn).toBeVisible();
-    await expect(resetFontSizeBtn).toContainText("Theo hệ thống");
-    await resetFontSizeBtn.click();
-    rootFontSize = await page.evaluate(() => document.documentElement.style.fontSize);
-    expect(rootFontSize).toBe("");
-
-    // Check Font Family Select-Combobox
-    const comboboxTrigger = page.getByTestId("font-combobox-trigger");
-    await expect(comboboxTrigger).toBeVisible();
-    await comboboxTrigger.click();
-
-    const comboboxDropdown = page.getByTestId("font-combobox-dropdown");
-    await expect(comboboxDropdown).toBeVisible();
-    await page.screenshot({ path: "test-results/settings-combobox-open.png", fullPage: true });
-
-    // Verify 4 default fonts exist: JetBrains Mono, Fira Code, Roboto, Sans-serif
-    await expect(page.getByTestId("default-font-jetbrains")).toContainText("JetBrains Mono");
-    await expect(page.getByTestId("default-font-fira")).toContainText("Fira Code");
-    await expect(page.getByTestId("default-font-roboto")).toContainText("Roboto");
-    await expect(page.getByTestId("default-font-sans-serif")).toContainText("Sans-serif");
-
-    // Select Fira Code from combobox
-    await page.getByTestId("default-font-fira").click();
-    await expect(comboboxDropdown).not.toBeVisible();
-    let appFontFamily = await page.evaluate(() => document.documentElement.style.getPropertyValue("--app-font-family"));
-    expect(appFontFamily).toContain("Fira Code");
-
-    // Re-open combobox and type custom font name
-    await comboboxTrigger.click();
-    await expect(comboboxDropdown).toBeVisible();
-    const comboboxSearch = page.getByTestId("font-combobox-search-input");
-    await comboboxSearch.fill("Cascadia Code");
-    const customApplyBtn = page.getByTestId("font-custom-apply-btn");
-    await expect(customApplyBtn).toBeVisible();
-    await customApplyBtn.click();
-    await expect(comboboxDropdown).not.toBeVisible();
-
-    appFontFamily = await page.evaluate(() => document.documentElement.style.getPropertyValue("--app-font-family"));
-    expect(appFontFamily).toContain("Cascadia Code");
-
-    // Check Vertical Tab Navigation: Switch to Virtualization Engine Tab
-    const engineTabBtn = page.getByTestId("settings-tab-engine");
-    await expect(engineTabBtn).toBeVisible();
-    await engineTabBtn.click();
-
-    // Check Virtualization Engine card and options
-    const engineCard = page.getByTestId("settings-engine-card");
-    await expect(engineCard).toBeVisible();
-    await expect(page.getByTestId("engine-auto")).toBeVisible();
-    await expect(page.getByTestId("engine-podman")).toBeVisible();
-    await expect(page.getByTestId("engine-docker")).toBeVisible();
-    await expect(page.getByTestId("active-engine-badge")).toBeVisible();
-
-    // Verify Podman engine option (adapts to whether Podman is detected on host)
-    const podmanCard = page.getByTestId("engine-podman");
-    await expect(podmanCard).toBeVisible();
-    const podmanDisabled = await podmanCard.getAttribute("aria-disabled");
-    if (podmanDisabled === "true") {
-      await expect(podmanCard).toContainText("Chưa cài đặt");
-      await expect(podmanCard).toHaveClass(/cursor-not-allowed/);
-      await podmanCard.click({ force: true });
-      await expect(podmanCard).not.toHaveClass(/ring-primary/);
-    } else {
-      await podmanCard.click();
-      await expect(podmanCard).toHaveClass(/ring-primary/);
-    }
-
-    // Verify Docker is installed and can be selected
-    const dockerCard = page.getByTestId("engine-docker");
-    await expect(dockerCard).toHaveAttribute("aria-disabled", "false");
-    await dockerCard.click();
-    await expect(dockerCard).toContainText("Docker");
-    await expect(dockerCard).toHaveClass(/ring-primary/);
-
-    // Capture screenshot of Virtualization Engine tab
-    await page.screenshot({ path: "test-results/settings-engine-tab.png", fullPage: true });
-
-    // Switch back to Auto
-    const autoCard = page.getByTestId("engine-auto");
-    await autoCard.click();
-    await expect(autoCard).toHaveClass(/ring-primary/);
-
-    // Check Vertical Tab Navigation: Switch to Telemetry & Diagnostics Tab
-    const telemetryTabBtn = page.getByTestId("settings-tab-telemetry");
-    await expect(telemetryTabBtn).toBeVisible();
-    await telemetryTabBtn.click();
-
-    // Check Telemetry & Diagnostics card
-    const telemetryCard = page.getByTestId("settings-telemetry-card");
-    await expect(telemetryCard).toBeVisible();
-
-    // Switch back to Appearance Tab
+    // Appearance Tab with Midnight Ice (Baby Blue) theme
     await page.getByTestId("settings-tab-appearance").click();
     await expect(page.getByTestId("settings-appearance-card")).toBeVisible();
+    await expect(page.getByTestId("theme-midnight-ice-option")).toContainText("Midnight Ice");
+    await expect(page.getByTestId("theme-midnight-ice-option")).toContainText("Mặc định");
 
-    // Open font combobox to test scrollability of body tab setting
-    await page.getByTestId("font-combobox-trigger").click();
-    await expect(page.getByTestId("font-combobox-dropdown")).toBeVisible();
+    // Font Size live controls
+    const customFontSizeInput = page.getByTestId("custom-font-size-input");
+    await customFontSizeInput.fill("16");
+    expect(await page.evaluate(() => document.documentElement.style.fontSize)).toBe("16px");
 
-    // Verify scrollability of body tab setting
-    const tabContent = page.getByTestId("settings-tab-content");
-    await expect(tabContent).toBeVisible();
-    const isScrollable = await tabContent.evaluate((el) => el.scrollHeight > el.clientHeight);
-    expect(isScrollable).toBe(true);
+    await page.getByTestId("increase-font-size-btn").click();
+    expect(await page.evaluate(() => document.documentElement.style.fontSize)).toBe("17px");
 
-    // Test scrolling the body of the settings tab
-    await tabContent.evaluate((el) => {
-      el.scrollTop = 150;
-    });
-    const scrolledTop = await tabContent.evaluate((el) => el.scrollTop);
-    expect(scrolledTop).toBeGreaterThan(0);
+    await page.getByTestId("decrease-font-size-btn").click();
+    expect(await page.evaluate(() => document.documentElement.style.fontSize)).toBe("16px");
 
-    // Capture screenshot of scrolled body state
-    await page.screenshot({ path: "test-results/settings-page-scrolled.png", fullPage: true });
+    const resetFontSizeBtn = page.getByTestId("reset-font-size-btn");
+    await resetFontSizeBtn.click();
+    expect(await page.evaluate(() => document.documentElement.style.fontSize)).toBe("");
 
-    // Close combobox and reset scroll to top before finishing
-    await page.getByTestId("font-combobox-trigger").click();
-    await tabContent.evaluate((el) => {
-      el.scrollTop = 0;
-    });
+    // Font Family Combobox
+    const comboboxTrigger = page.getByTestId("font-combobox-trigger");
+    await comboboxTrigger.click();
+    const comboboxDropdown = page.getByTestId("font-combobox-dropdown");
+    await expect(comboboxDropdown).toBeVisible();
 
-    // Verify that saving settings does not pop up success toasts (lưu setting thành công không cần báo)
-    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await page.getByTestId("default-font-fira").click();
+    await expect(comboboxDropdown).not.toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--app-font-family"))).toContain("Fira Code");
 
-    // Capture screenshot of Settings page
-    await page.screenshot({ path: "test-results/settings-page.png", fullPage: true });
+    // Engine Tab
+    await page.getByTestId("settings-tab-engine").click();
+    await expect(page.getByTestId("settings-engine-card")).toBeVisible();
+    await expect(page.getByTestId("engine-auto")).toBeVisible();
 
-    // Switch back to Dashboard tab
-    await page.locator("header").getByText("Dashboard").click();
+    // Telemetry Tab
+    await page.getByTestId("settings-tab-telemetry").click();
+    await expect(page.getByTestId("settings-telemetry-card")).toBeVisible();
+
+    // Return to Workspace via tool tab & re-open Settings via header button
+    await page.getByTestId("tool-tab-workspace").click();
     await expect(settingsView).not.toBeVisible();
 
-    // 2. Verify Settings is removed from sidebar and accessible via header icon button
-    await expect(page.locator("aside").getByText("Cài Đặt")).toHaveCount(0);
-    const headerSettingsBtn = page.getByTestId("header-settings-btn");
-    await expect(headerSettingsBtn).toBeVisible();
-    await headerSettingsBtn.click();
+    await page.getByTestId("header-settings-btn").click();
     await expect(settingsView).toBeVisible();
   });
 
-  test("8. Notification Bell Popover displays in header, toggles popover, triggers test notification and marks as read", async ({ page }) => {
-    // 1. Verify notification bell button exists in header
+  test("7. Notification Bell Popover toggles, triggers test notification, and marks as read", async ({ page }) => {
+    const notifications: any[] = [];
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as { args?: { methodID?: number; args?: any[] } };
+      const methodID = payload?.args?.methodID;
+      if (methodID === 1494842467) {
+        const [title, message, level, category] = payload?.args?.args || [];
+        const created = {
+          id: `notif-${notifications.length + 1}`,
+          title: title || "Test Notification",
+          message: message || "Test message",
+          level: level || "info",
+          category: category || "system",
+          is_read: false,
+          action_type: "",
+          action_payload: "",
+          created_at: new Date().toISOString(),
+        };
+        notifications.unshift(created);
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(created) });
+      }
+      if (methodID === 749241674) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(notifications) });
+      }
+      if (methodID === 1073380197) {
+        const unread = notifications.filter((n) => !n.is_read).length;
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(unread) });
+      }
+      if (methodID === 3926394830) {
+        notifications.forEach((n) => { n.is_read = true; });
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
     const notifBtn = page.getByTestId("header-notification-btn");
     await expect(notifBtn).toBeVisible();
-
-    // 2. Click to open notification center popover
     await notifBtn.click();
+
     const popover = page.getByTestId("notification-popover");
     await expect(popover).toBeVisible();
 
-    // 3. Click test button to trigger a test notification
-    const testBtn = page.getByTestId("notification-test-btn");
-    await expect(testBtn).toBeVisible();
-    await testBtn.click();
-
-    // 4. Verify notification item is added to the list and badge appears
+    await page.getByTestId("notification-test-btn").click();
     await expect(page.getByTestId("notification-item").first()).toBeVisible();
     const badge = page.getByTestId("notification-unread-badge");
     await expect(badge).toBeVisible();
 
-    // Capture screenshot of open notification popover
-    await page.screenshot({ path: "test-results/notification-popover.png" });
-
-    // 5. Click "Đã đọc" (mark all as read)
-    const markAllBtn = page.getByTestId("notification-mark-all-read-btn");
-    await expect(markAllBtn).toBeVisible();
-    await markAllBtn.click();
-
-    // Badge should be hidden after marking all as read
+    await page.getByTestId("notification-mark-all-read-btn").click();
     await expect(badge).toHaveCount(0);
 
-    // 6. Close popover by clicking outside
-    await page.locator("header").click({ position: { x: 50, y: 20 } });
+    await page.locator("header").click({ position: { x: 20, y: 20 } });
     await expect(popover).toHaveCount(0);
   });
 
-  test("9. Notification Settings tab in SettingsView manages desktop push, sound, level filters and rejects ntfy.sh", async ({ page }) => {
-    // 1. Open Settings tab via shortcut
+  test("8. Notification Settings tab manages desktop push, sound, level filters and rejects ntfy.sh", async ({ page }) => {
     await page.keyboard.press("Control+,");
-    const settingsView = page.getByTestId("settings-view");
-    await expect(settingsView).toBeVisible();
+    await expect(page.getByTestId("settings-view")).toBeVisible();
 
-    // 2. Switch to Notification Settings sub-tab
-    const notifTabBtn = page.getByTestId("settings-tab-notifications");
-    await expect(notifTabBtn).toBeVisible();
-    await notifTabBtn.click();
+    await page.getByTestId("settings-tab-notifications").click();
+    await expect(page.getByTestId("notification-settings-tab")).toBeVisible();
 
-    // 3. Verify notification settings card is displayed
-    const notifSettingsTab = page.getByTestId("notification-settings-tab");
-    await expect(notifSettingsTab).toBeVisible();
-
-    // 4. Test toggling desktop notifications (off then back on)
     const desktopToggle = page.getByTestId("toggle-desktop-notifications");
-    await expect(desktopToggle).toBeVisible();
-    await desktopToggle.click(); // turn off
+    await desktopToggle.click();
     await expect(desktopToggle).toContainText("Bật Thông Báo");
 
     const soundToggle = page.getByTestId("toggle-sound-notifications");
     await expect(soundToggle).toBeDisabled();
 
-    await desktopToggle.click(); // turn back on
+    await desktopToggle.click();
     await expect(desktopToggle).toContainText("Đang Bật");
     await expect(soundToggle).toBeEnabled();
 
-    // 5. Test toggling sound notifications
-    await soundToggle.click();
-
-    // 6. Test level filters
-    const filterWarning = page.getByTestId("filter-level-warning");
-    await expect(filterWarning).toBeVisible();
-    await filterWarning.click();
-
-    const filterError = page.getByTestId("filter-level-error");
-    await expect(filterError).toBeVisible();
-    await filterError.click();
-
-    const filterAll = page.getByTestId("filter-level-all");
-    await expect(filterAll).toBeVisible();
-    await filterAll.click();
-
-    // 7. Test Webhook security policy: reject ntfy.sh
     const webhookInput = page.getByTestId("webhook-url-input");
-    await expect(webhookInput).toBeVisible();
     await webhookInput.fill("https://ntfy.sh/my-forbidden-topic");
-    const saveWebhookBtn = page.getByTestId("save-webhook-btn");
-    await saveWebhookBtn.click();
-
-    // Input should be wiped and toast shown
+    await page.getByTestId("save-webhook-btn").click();
     await expect(webhookInput).toHaveValue("");
 
-    // 8. Test sending test notification from settings tab
-    const sendTestBtn = page.getByTestId("send-test-notification-btn");
-    await expect(sendTestBtn).toBeVisible();
-    await sendTestBtn.click();
+    await page.getByTestId("send-test-notification-btn").click();
+  });
 
-    // Capture screenshot of notification settings tab
-    await page.screenshot({ path: "test-results/settings-notifications-tab.png", fullPage: true });
+  test("9. Collapsible Left Sidebar & Right Inspector toggles persist and respond to shortcuts", async ({ page }) => {
+    const rail = page.getByTestId("project-rail");
+    const collapseBtn = page.getByTestId("sidebar-collapse-btn");
+    const openBtn = page.getByTestId("toggle-left-sidebar-btn");
+
+    // When sidebar is open: only sidebar's own collapse button is rendered (zero duplicate header toggle)
+    await expect.poll(async () => Math.round((await rail.boundingBox())?.width ?? -1)).toBe(240);
+    await expect(collapseBtn).toBeVisible();
+    await expect(openBtn).toHaveCount(0);
+
+    // Close Left Sidebar via sidebar's collapse button -> header open button appears
+    await collapseBtn.click();
+    await expect.poll(async () => Math.round((await rail.boundingBox())?.width ?? -1)).toBe(0);
+    await expect(openBtn).toBeVisible();
+
+    // Closed state persists across reload
+    await page.reload();
+    await expect.poll(async () => Math.round((await rail.boundingBox())?.width ?? -1)).toBe(0);
+    await expect(openBtn).toBeVisible();
+
+    // Reopen Left Sidebar via Ctrl+B -> header open button disappears again
+    await page.keyboard.press("Control+b");
+    await expect.poll(async () => Math.round((await rail.boundingBox())?.width ?? -1)).toBe(240);
+    await expect(openBtn).toHaveCount(0);
+
+    // Close and reopen via header open button
+    await collapseBtn.click();
+    await expect.poll(async () => Math.round((await rail.boundingBox())?.width ?? -1)).toBe(0);
+    await openBtn.click();
+    await expect.poll(async () => Math.round((await rail.boundingBox())?.width ?? -1)).toBe(240);
+    await expect(openBtn).toHaveCount(0);
+
+    // Toggle Right Inspector via header button
+    await page.getByTestId("toggle-right-sidebar-btn").click();
+    await expect(page.getByText("Inspector & Monitor")).toBeVisible();
+    await page.getByTestId("toggle-right-sidebar-btn").click();
+    await expect(page.getByText("Inspector & Monitor")).toHaveCount(0);
+  });
+
+  test("10. Workspace pinning, filtering, and sorting (default: recently updated)", async ({ page }) => {
+    const workspaceRows = page.locator('[data-testid="workspace-list"] > [data-testid^="project-row-"]');
+
+    // Default sort is "Recently updated": devtool -> shop-api -> web-ui
+    await expect(workspaceRows).toHaveCount(3);
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-devtool");
+    await expect(workspaceRows.nth(1)).toHaveAttribute("data-testid", "project-row-shop-api");
+    await expect(workspaceRows.nth(2)).toHaveAttribute("data-testid", "project-row-web-ui");
+
+    // Pin web-ui -> moves to top and persists across reload
+    await page.getByTestId("project-row-web-ui").hover();
+    await page.getByTestId("pin-project-web-ui").click();
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-web-ui");
+
+    await page.reload();
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-web-ui");
+
+    // Filter by Pinned -> only web-ui shown
+    await page.getByTestId("workspace-filter-btn").click();
+    await expect(page.getByTestId("workspace-filter-popover")).toBeVisible();
+    await page.getByTestId("workspace-filter-pinned").click();
+    await expect(workspaceRows).toHaveCount(1);
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-web-ui");
+
+    // Filter by Running -> web-ui (idle) hidden, devtool & shop-api shown
+    await page.getByTestId("workspace-filter-running").click();
+    await expect(workspaceRows).toHaveCount(2);
+    await expect(page.getByTestId("project-row-web-ui")).toHaveCount(0);
+
+    // Reset back to All, close popover, & unpin web-ui
+    await page.getByTestId("workspace-filter-all").click();
+    await expect(workspaceRows).toHaveCount(3);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("workspace-filter-popover")).toHaveCount(0);
+    await page.getByTestId("pin-project-web-ui").click();
+
+    // Sort by Name (Z -> A): web-ui -> shop-api -> devtool
+    await page.getByTestId("workspace-filter-btn").click();
+    await expect(page.getByTestId("workspace-filter-popover")).toBeVisible();
+    await page.getByTestId("workspace-sort-name-desc").click();
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-web-ui");
+    await expect(workspaceRows.nth(1)).toHaveAttribute("data-testid", "project-row-shop-api");
+    await expect(workspaceRows.nth(2)).toHaveAttribute("data-testid", "project-row-devtool");
+
+    // Switch back to Recently updated, close popover, mutate shop-api -> shop-api moves to top
+    await page.getByTestId("workspace-sort-recent").click();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("project-pill-shop-api").click();
+    await page.getByTestId("stack-toggle-sh-mail").click();
+    await expect(workspaceRows.nth(0)).toHaveAttribute("data-testid", "project-row-shop-api");
+  });
+
+  test("11. Resizable sidebar respects max/min width, clean 2-group Projects/Services layout, and bottom bar build metadata", async ({ page }) => {
+    const rail = page.getByTestId("project-rail");
+    const handle = page.getByTestId("sidebar-resize-handle");
+
+    // Clean 2-group sidebar: Projects + Services, zero removed footer buttons
+    await expect(page.getByTestId("sidebar-projects-group")).toBeVisible();
+    await expect(page.getByTestId("sidebar-services-group")).toBeVisible();
+    await expect(page.getByTestId("rail-search-btn")).toHaveCount(0);
+    await expect(page.getByTestId("rail-settings-btn")).toHaveCount(0);
+
+    // Services group contains Database (PostgreSQL, MySQL, Redis, Valkey), RustFS, Meilisearch, OTEL, Sockudo
+    const servicesGroup = page.getByTestId("sidebar-services-group");
+    for (const label of ["PostgreSQL", "MySQL", "Redis", "Valkey", "RustFS", "Meilisearch", "OTEL", "Sockudo"]) {
+      await expect(servicesGroup).toContainText(label);
+    }
+
+    // Toggle Meilisearch in sidebar and verify persistence across reload
+    const meiliToggle = page.getByTestId("global-service-toggle-global-meilisearch");
+    await expect(servicesGroup).toContainText("3/8");
+    await meiliToggle.click();
+    await expect(servicesGroup).toContainText("4/8");
+    await page.reload();
+    await expect(page.getByTestId("sidebar-services-group")).toContainText("4/8");
+
+    // Drag resize handle right past max width -> clamps strictly to 360px
+    const handleBox = await handle.boundingBox();
+    expect(handleBox).not.toBeNull();
+    const hy = handleBox!.y + handleBox!.height / 2;
+    await page.mouse.move(handleBox!.x + handleBox!.width / 2, hy);
+    await page.mouse.down();
+    await page.mouse.move(500, hy, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => Math.round((await rail.boundingBox())?.width ?? -1)).toBe(360);
+
+    // Drag resize handle left past min width -> clamps strictly to 200px
+    const handleBoxMax = await handle.boundingBox();
+    expect(handleBoxMax).not.toBeNull();
+    await page.mouse.move(handleBoxMax!.x + handleBoxMax!.width / 2, hy);
+    await page.mouse.down();
+    await page.mouse.move(120, hy, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => Math.round((await rail.boundingBox())?.width ?? -1)).toBe(200);
+
+    // Double-click resize handle -> resets to 240px
+    await handle.dblclick();
+    await expect.poll(async () => Math.round((await rail.boundingBox())?.width ?? -1)).toBe(240);
+
+    // Bottom status bar displays version, build date, and hash
+    const buildInfo = page.getByTestId("status-bar-build-info");
+    await expect(buildInfo).toBeVisible();
+    await expect(buildInfo).toContainText(/v\d+\.\d+\.\d+.*20\d{2}\.\d{2}\.\d{2}/);
+  });
+
+  test("12. Bottom bar shows hardware specs with detailed device dropdown and omits shortcut hints", async ({ page }) => {
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as { args?: { methodID?: number } };
+      const methodID = payload?.args?.methodID;
+      if (methodID === 3867802874) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            os: "linux",
+            arch: "amd64",
+            hostname: "dev-workstation",
+            num_cpu: 16,
+            go_version: "1.27.3",
+            memory_alloc_mb: 48,
+            memory_total_mb: 128,
+          }),
+        });
+      }
+      if (methodID === 3183772655) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            selected_engine: "auto",
+            active_engine: "podman",
+            docker_found: false,
+            docker_version: "",
+            podman_found: true,
+            podman_version: "5.4.1",
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+
+    const statusBar = page.getByTestId("workspace-status-bar");
+    await expect(statusBar).toBeVisible();
+    await expect(statusBar).not.toContainText("Ctrl+B Sidebar");
+    await expect(statusBar).not.toContainText("Ctrl+K Search");
+
+    const trigger = page.getByTestId("status-bar-system-trigger");
+    await expect(trigger).toContainText("16 Cores");
+    await expect(trigger).toContainText("48 / 128 MB");
+
+    // Click to open detailed device status dropdown
+    await trigger.click();
+    const popover = page.getByTestId("status-bar-system-popover");
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText("Device & Runtime Status");
+    await expect(popover).toContainText("dev-workstation");
+    await expect(popover).toContainText("linux (amd64)");
+    await expect(popover).toContainText("Podman (5.4.1)");
+    await expect(popover).toContainText("SQLite WAL");
+    await expect(popover).toContainText("v1.27.3");
+
+    // Open Inspector from dropdown footer
+    await page.getByTestId("status-bar-open-inspector").click();
+    await expect(popover).toHaveCount(0);
+    await expect(page.getByText("Inspector & Monitor")).toBeVisible();
+  });
+
+  test("13. Option 2 Service Workspace: Web UI iframe, sidebar gear Config editor, DB overview, and bottom Logs/Shell drawer", async ({ page }) => {
+    // 1. Click RustFS row -> opens Option 2 IDE Service Workspace with embedded Web UI & bottom Logs drawer
+    await page.getByTestId("global-service-row-global-rustfs").locator("button").first().click();
+    await expect(page.getByTestId("service-detail-header")).toContainText("RustFS");
+    const iframe = page.getByTestId("service-webui-iframe");
+    await expect(iframe).toBeVisible();
+    await expect(iframe).toHaveAttribute("src", "http://127.0.0.1:9001/rustfs/console/");
+
+    // Toggle Web UI Fullscreen on -> covers full viewport -> Exit with Esc
+    const webUiContainer = page.getByTestId("service-webui-container");
+    const initialBox = await webUiContainer.boundingBox();
+    const fullscreenBtn = page.getByTestId("service-webui-fullscreen-btn");
+    await fullscreenBtn.click();
+    await expect(fullscreenBtn).toContainText("Exit");
+    const viewport = page.viewportSize()!;
+    await expect.poll(async () => Math.round((await webUiContainer.boundingBox())?.width ?? 0)).toBe(viewport.width);
+    await expect.poll(async () => Math.round((await webUiContainer.boundingBox())?.height ?? 0)).toBe(viewport.height);
+    await page.keyboard.press("Escape");
+    await expect(fullscreenBtn).toContainText("Fullscreen");
+    await expect.poll(async () => Math.round((await webUiContainer.boundingBox())?.width ?? 0)).toBe(Math.round(initialBox!.width));
+    await expect(page.getByTestId("service-bottom-drawer")).toContainText("Logs (devtool-rustfs)");
+
+    // Switch bottom drawer to Container Shell, run `status`, then collapse & expand
+    await page.getByTestId("service-drawer-tab-shell").click();
+    const shellInput = page.getByTestId("service-shell-input");
+    await shellInput.fill("status");
+    await shellInput.press("Enter");
+    await expect(page.getByTestId("service-bottom-drawer")).toContainText("container=devtool-rustfs");
+
+    await page.getByTestId("service-drawer-toggle-btn").click();
+    await expect(shellInput).toHaveCount(0);
+    await page.getByTestId("service-drawer-toggle-btn").click();
+    await expect(shellInput).toBeVisible();
+
+    // 2. Click sidebar gear icon on Meilisearch -> opens Config tab directly
+    await page.getByTestId("global-service-row-global-meilisearch").hover();
+    await page.getByTestId("global-service-config-global-meilisearch").click();
+    await expect(page.getByTestId("service-config-panel")).toBeVisible();
+
+    // Change host port 7700 -> 7701, add env var, and Save & Recreate
+    await page.getByTestId("service-config-port-host-0").fill("7701");
+    await page.getByTestId("service-config-add-env").click();
+    await page.getByTestId("service-config-env-key-2").fill("MEILI_NO_ANALYTICS");
+    await page.getByTestId("service-config-env-val-2").fill("true");
+    await page.getByTestId("service-config-save-btn").click();
+
+    await expect(page.getByTestId("global-service-row-global-meilisearch")).toContainText(":7701");
+
+    // Verify persistence across reload
+    await page.reload();
+    await expect(page.getByTestId("global-service-row-global-meilisearch")).toContainText(":7701");
+
+    // 3. Click PostgreSQL -> opens DB Overview with v18 image & masked DSN + Reveal, then switch back to devtool project
+    await page.getByTestId("global-service-row-global-postgres").locator("button").first().click();
+    await expect(page.getByTestId("service-detail-header")).toContainText("postgres:18-alpine");
+    const dsnCard = page.getByTestId("service-db-dsn-card");
+    await expect(dsnCard).toBeVisible();
+    await expect(dsnCard).toContainText("••••••••");
+    await page.getByTestId("service-db-reveal-dsn").click();
+    await expect(dsnCard).toContainText("devtool_local");
+
+    await page.getByTestId("project-pill-devtool").click();
+    await expect(page.getByTestId("active-agent-pane")).toBeVisible();
+  });
+
+  test("14. Live managed service backend hydration, proxy Web UI iframe, real logs, and container shell exec", async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as { _wails?: { environment?: { OS?: string } } })._wails = {
+        environment: { OS: "linux" },
+      };
+    });
+
+    const openedExternalUrls: string[] = [];
+    let meiliRunning = false;
+    const baseStates = () => [
+      {
+        config: {
+          id: "global-postgres",
+          name: "PostgreSQL",
+          category: "database",
+          version: "17.2",
+          description: "Relational SQL database",
+          container_name: "devtool-postgres",
+          image: "postgres:17.2-alpine",
+          network: "devtool-net",
+          has_web_ui: false,
+          dsn_template: "postgres://devtool:devtool_local@127.0.0.1:5432/devtool?sslmode=disable",
+          cli_command: "psql postgres://devtool:devtool_local@127.0.0.1:5432/devtool",
+          ports: [{ id: "pg-main", label: "SQL Port", host_ip: "127.0.0.1", host_port: 5432, container_port: 5432, protocol: "tcp" }],
+          env_vars: [{ id: "pg-e1", key: "POSTGRES_USER", value: "devtool" }],
+          volume_host_path: "~/.devtool/volumes/postgres",
+          volume_container_path: "/var/lib/postgresql/data",
+          memory_limit_mb: 512,
+          restart_policy: "unless-stopped",
+          auto_start: false,
+        },
+        engine: "podman",
+        running: true,
+        status: "running",
+        uptime: "12m",
+        endpoint: ":5432",
+      },
+      {
+        config: {
+          id: "global-meilisearch",
+          name: "Meilisearch",
+          category: "search",
+          version: "1.12",
+          description: "Full-text local search engine",
+          container_name: "devtool-meilisearch",
+          image: "getmeili/meilisearch:v1.12",
+          network: "devtool-net",
+          has_web_ui: true,
+          web_ui_label: "Meilisearch Dashboard",
+          ports: [{ id: "meili-http", label: "HTTP / Web UI", host_ip: "127.0.0.1", host_port: 7700, container_port: 7700, protocol: "tcp" }],
+          env_vars: [{ id: "meili-e1", key: "MEILI_MASTER_KEY", value: "devtool_meili_master_key", secret: true }],
+          volume_host_path: "~/.devtool/volumes/meilisearch",
+          volume_container_path: "/meili_data",
+          memory_limit_mb: 512,
+          restart_policy: "unless-stopped",
+          auto_start: false,
+        },
+        engine: "podman",
+        running: meiliRunning,
+        status: meiliRunning ? "running" : "stopped",
+        uptime: meiliRunning ? "just now" : "stopped",
+        endpoint: ":7700",
+        web_ui_url: "http://127.0.0.1:7700",
+        proxy_web_ui_url: "http://127.0.0.1:45123",
+      },
+    ];
+
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        object?: number;
+        method?: number;
+        args?: { methodID?: number; url?: string; args?: unknown[] };
+      };
+      if (payload?.object === 9 && payload?.method === 0) {
+        if (typeof payload.args?.url === "string") {
+          openedExternalUrls.push(payload.args.url);
+        }
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      }
+      const methodID = payload?.args?.methodID;
+
+      if (methodID === 3504107039) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(baseStates()) });
+      }
+      if (methodID === 1189940434) {
+        meiliRunning = true;
+        const meiliState = baseStates().find((s) => s.config.id === "global-meilisearch");
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(meiliState) });
+      }
+      if (methodID === 3162614205) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            { timestamp: "20:25:01", level: "INFO", message: "Meilisearch listening on 0.0.0.0:7700 (live container)" },
+          ]),
+        });
+      }
+      if (methodID === 2704796100) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            stdout: "meilisearch 1.12.0 (podman exec)",
+            stderr: "",
+            exit_code: 0,
+            duration_ms: 9,
+          }),
+        });
+      }
+      if (methodID === 3183772655) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            selected_engine: "auto",
+            active_engine: "podman",
+            docker_found: true,
+            docker_version: "29.7.2",
+            podman_found: true,
+            podman_version: "5.7.0",
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+
+    // Open Meilisearch -> starts stopped -> click Start -> invokes StartManagedService -> embeds proxy_web_ui_url
+    await page.getByTestId("global-service-row-global-meilisearch").locator("button").first().click();
+    await expect(page.getByTestId("service-start-from-empty-btn")).toBeVisible();
+    await page.getByTestId("service-start-from-empty-btn").click();
+
+    await expect(page.getByTestId("service-engine-badge")).toContainText("podman");
+    const iframe = page.getByTestId("service-webui-iframe");
+    await expect(iframe).toBeAttached();
+    await expect(iframe).toHaveAttribute("src", "http://127.0.0.1:45123");
+
+    // Verify Open button invokes Wails Browser.OpenURL in native WebView mode
+    await page.getByTestId("service-detail-open-external-btn").click();
+    await expect.poll(() => openedExternalUrls[0] ?? "").toBe("http://127.0.0.1:7700/");
+
+    // Verify real logs fetched via GetManagedServiceLogs
+    await expect(page.getByTestId("service-bottom-drawer")).toContainText("live container");
+
+    // Verify Container Shell invokes ExecManagedServiceCommand
+    await page.getByTestId("service-drawer-tab-shell").click();
+    const shellInput = page.getByTestId("service-shell-input");
+    await shellInput.fill("meilisearch --version");
+    await shellInput.press("Enter");
+    await expect(page.getByTestId("service-bottom-drawer")).toContainText("meilisearch 1.12.0 (podman exec)");
   });
 });

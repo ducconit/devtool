@@ -1,60 +1,188 @@
 <script setup lang="ts">
-import { ref, computed, markRaw, onMounted, onUnmounted, type Component } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import {
-  LayoutDashboard,
+  GitBranch,
+  Search,
   Settings,
-  Plus,
-  X,
   Minus,
   Square,
+  X,
+  PanelLeftOpen,
+  PanelRight,
+  Terminal,
+  Layers,
+  Database,
+  Server,
+  ScrollText,
 } from "lucide-vue-next";
 import { Toaster, toast } from "vue-sonner";
 import { Window, Events } from "@wailsio/runtime";
-import LeftSidebar, { type NavItem } from "./components/LeftSidebar.vue";
+import { useWorkspaceStore, type WorkspaceToolTab } from "@/composables/useWorkspaceStore";
+import ProjectRail from "./components/workspace/ProjectRail.vue";
+import AddProjectDialog from "./components/workspace/AddProjectDialog.vue";
+import WorkspaceOverviewPane from "./components/workspace/WorkspaceOverviewPane.vue";
+import ProjectServicesView from "./components/workspace/ProjectServicesView.vue";
+import GlobalServiceDetailView from "./components/workspace/GlobalServiceDetailView.vue";
+import ProjectDsnView from "./components/workspace/ProjectDsnView.vue";
+import ProjectVpsView from "./components/workspace/ProjectVpsView.vue";
+import ProjectLogsView from "./components/workspace/ProjectLogsView.vue";
 import RightSidebar from "./components/RightSidebar.vue";
+import StatusBarSystemMenu from "./components/workspace/StatusBarSystemMenu.vue";
 import GlobalSearchDialog from "./components/GlobalSearchDialog.vue";
-import DashboardView from "./components/DashboardView.vue";
 import SettingsView from "./components/SettingsView.vue";
 import NotificationBellPopover from "./components/NotificationBellPopover.vue";
 
-export interface OpenTab {
-  id: string;
-  label: string;
-  icon: Component;
-  component: Component;
-  closable: boolean;
-}
+const appVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "v0.1.0";
+const buildDate = typeof __BUILD_DATE__ !== "undefined" ? __BUILD_DATE__ : "2026.12.01";
+const buildHash = typeof __BUILD_HASH__ !== "undefined" ? __BUILD_HASH__ : "dev";
 
-// Sidebar & Search States
-const leftCollapsed = ref(false);
+const {
+  projects,
+  activeProjectId,
+  activeProject,
+  activeToolTab,
+  sidebarOpen,
+  sidebarWidth,
+  globalServices,
+  activeGlobalServiceId,
+  systemStats,
+  selectProject,
+  togglePinProject,
+  setToolTab,
+  toggleSidebar,
+  setSidebarWidth,
+  resetSidebarWidth,
+  openGlobalService,
+  toggleGlobalService,
+  addProject,
+  hydrateSystemStats,
+  hydrateManagedServices,
+} = useWorkspaceStore();
+
 const rightOpen = ref(false);
 const searchOpen = ref(false);
+const addProjectOpen = ref(false);
 
-// Notification Bell Ref
 const notifBellRef = ref<InstanceType<typeof NotificationBellPopover> | null>(null);
 let unwatchNotifEvent: (() => void) | null = null;
 
-// Global Keyboard Shortcuts: Ctrl+K / Cmd+K (Search), Ctrl+B / Cmd+B (Toggle Left Sidebar), Ctrl+, / Cmd+, (Settings)
+const toolTabs: { id: Exclude<WorkspaceToolTab, "settings" | "service-detail">; label: string; icon: any }[] = [
+  { id: "workspace", label: "Workspace", icon: Terminal },
+  { id: "services", label: "Services", icon: Layers },
+  { id: "dsn", label: "DB / DSN", icon: Database },
+  { id: "vps", label: "VPS / SSH", icon: Server },
+  { id: "logs", label: "Logs", icon: ScrollText },
+];
+
+const activeViewComponent = computed(() => {
+  switch (activeToolTab.value) {
+    case "services":
+      return ProjectServicesView;
+    case "service-detail":
+      return GlobalServiceDetailView;
+    case "dsn":
+      return ProjectDsnView;
+    case "vps":
+      return ProjectVpsView;
+    case "logs":
+      return ProjectLogsView;
+    case "settings":
+      return SettingsView;
+    case "workspace":
+    default:
+      return WorkspaceOverviewPane;
+  }
+});
+
+function handleNavigateTab(tabId: string) {
+  if (
+    tabId === "workspace" ||
+    tabId === "services" ||
+    tabId === "dsn" ||
+    tabId === "vps" ||
+    tabId === "logs" ||
+    tabId === "settings"
+  ) {
+    setToolTab(tabId);
+  } else {
+    setToolTab("workspace");
+  }
+}
+
+function handleSearchAction(actionId: string) {
+  switch (actionId) {
+    case "toggle-sidebar":
+      toggleSidebar();
+      break;
+    case "toggle-inspector":
+      rightOpen.value = !rightOpen.value;
+      break;
+    case "add-project":
+      addProjectOpen.value = true;
+      break;
+    case "open-settings":
+      setToolTab("settings");
+      break;
+  }
+}
+
+async function handleToggleGlobalService(serviceId: string) {
+  try {
+    const svc = await toggleGlobalService(serviceId);
+    if (svc) {
+      toast.info(`${svc.name} (${svc.endpoint}) is now ${svc.enabled ? "ON" : "OFF"}`);
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Failed to toggle service container");
+  }
+}
+
+function handleSelectGlobalService(serviceId: string) {
+  openGlobalService(serviceId, "ui");
+}
+
+function handleConfigureGlobalService(serviceId: string) {
+  openGlobalService(serviceId, "config");
+}
+
+async function copyDomain() {
+  try {
+    await navigator.clipboard.writeText(activeProject.value.domain);
+    toast.success(`Copied ${activeProject.value.domain}`);
+  } catch {
+    toast.info(activeProject.value.domain);
+  }
+}
+
 function handleGlobalKeyDown(e: KeyboardEvent) {
   const isCtrlOrCmd = e.ctrlKey || e.metaKey;
   if (!isCtrlOrCmd) return;
 
-  if (e.key.toLowerCase() === "k") {
+  const key = e.key.toLowerCase();
+  if (key === "k") {
     e.preventDefault();
     searchOpen.value = !searchOpen.value;
-  } else if (e.key.toLowerCase() === "b") {
+  } else if (key === "b") {
     e.preventDefault();
-    leftCollapsed.value = !leftCollapsed.value;
+    toggleSidebar();
+  } else if (key === "i") {
+    e.preventDefault();
+    rightOpen.value = !rightOpen.value;
   } else if (e.key === "," || e.key === "<") {
     e.preventDefault();
-    openOrSwitchTab("settings");
+    setToolTab("settings");
+  } else if (key >= "1" && key <= "5") {
+    e.preventDefault();
+    const target = toolTabs[Number(key) - 1];
+    if (target) setToolTab(target.id);
   }
 }
 
 onMounted(() => {
   window.addEventListener("keydown", handleGlobalKeyDown);
+  void hydrateSystemStats();
+  void hydrateManagedServices();
 
-  // Subscribe to backend Wails notification events
   try {
     if (typeof Events?.On === "function") {
       unwatchNotifEvent = Events.On("notification:new", (ev: any) => {
@@ -90,95 +218,6 @@ onUnmounted(() => {
   }
 });
 
-function handleSearchAction(actionId: string) {
-  switch (actionId) {
-    case "toggle-inspector":
-      rightOpen.value = !rightOpen.value;
-      break;
-    case "toggle-sidebar":
-      leftCollapsed.value = !leftCollapsed.value;
-      break;
-    case "open-settings":
-      openOrSwitchTab("settings");
-      break;
-  }
-}
-
-// Available Views Registry (incrementally expanded as features are built)
-const viewRegistry: Record<string, { label: string; icon: Component; component: Component }> = {
-  dashboard: { label: "Dashboard", icon: markRaw(LayoutDashboard), component: markRaw(DashboardView) },
-  settings: { label: "Cài Đặt", icon: markRaw(Settings), component: markRaw(SettingsView) },
-};
-
-// Browser-style Tabs State (Defaults to 1 Dashboard tab)
-const openTabs = ref<OpenTab[]>([
-  {
-    id: "dashboard",
-    label: "Dashboard",
-    icon: markRaw(LayoutDashboard),
-    component: markRaw(DashboardView),
-    closable: false,
-  },
-]);
-
-const activeTabId = ref<string>("dashboard");
-
-// Memoized active tab component to avoid searching openTabs array on each reactivity tick
-const activeTabComponent = computed(() => {
-  return openTabs.value.find((t) => t.id === activeTabId.value)?.component || DashboardView;
-});
-
-// Open or switch to a tab
-function openOrSwitchTab(tabId: string) {
-  const existing = openTabs.value.find((t) => t.id === tabId);
-  if (existing) {
-    activeTabId.value = existing.id;
-    return;
-  }
-
-  const meta = viewRegistry[tabId];
-  if (!meta) return;
-
-  openTabs.value.push({
-    id: tabId,
-    label: meta.label,
-    icon: meta.icon,
-    component: meta.component,
-    closable: tabId !== "dashboard",
-  });
-  activeTabId.value = tabId;
-}
-
-// Close a tab
-function closeTab(tabId: string, event?: MouseEvent) {
-  if (event) event.stopPropagation();
-
-  const index = openTabs.value.findIndex((t) => t.id === tabId);
-  if (index === -1) return;
-
-  const wasActive = activeTabId.value === tabId;
-  openTabs.value.splice(index, 1);
-
-  if (openTabs.value.length === 0) {
-    // If all closed, reopen dashboard
-    openTabs.value.push({
-      id: "dashboard",
-      label: "Dashboard",
-      icon: markRaw(LayoutDashboard),
-      component: markRaw(DashboardView),
-      closable: false,
-    });
-    activeTabId.value = "dashboard";
-    return;
-  }
-
-  if (wasActive) {
-    const nextIndex = Math.max(0, index - 1);
-    activeTabId.value = openTabs.value[nextIndex].id;
-  }
-}
-
-// Window Frameless Controls
 function handleMinimize() {
   try {
     Window.Minimise();
@@ -205,154 +244,250 @@ function handleClose() {
 </script>
 
 <template>
-  <div class="flex h-screen w-screen overflow-hidden bg-background text-foreground antialiased select-none">
-    <!-- 1. LEFT SIDEBAR (Height 100vh) -->
-    <LeftSidebar
-      :active-id="activeTabId"
-      :collapsed="leftCollapsed"
-      @select="(item: NavItem) => openOrSwitchTab(item.id)"
-      @toggle-collapse="leftCollapsed = !leftCollapsed"
-      @open-search="searchOpen = true"
-    />
+  <div class="flex flex-col h-screen w-screen overflow-hidden bg-background text-foreground antialiased select-none">
+    <!-- UPPER SHELL: Resizable Sidebar + Main Workspace Container -->
+    <div class="flex-1 flex min-h-0 w-full overflow-hidden">
+      <!-- 1. COLLAPSIBLE & RESIZABLE LEFT SIDEBAR (200px–360px <-> 0px) -->
+      <ProjectRail
+        :projects="projects"
+        :active-project-id="activeProjectId"
+        :active-tool-tab="activeToolTab"
+        :global-services="globalServices"
+        :active-global-service-id="activeGlobalServiceId"
+        :open="sidebarOpen"
+        :width="sidebarWidth"
+        @select-project="selectProject"
+        @toggle-pin="togglePinProject"
+        @open-add-project="addProjectOpen = true"
+        @toggle-sidebar="toggleSidebar"
+        @resize-width="setSidebarWidth"
+        @reset-width="resetSidebarWidth"
+        @toggle-global-service="handleToggleGlobalService"
+        @select-global-service="handleSelectGlobalService"
+        @configure-global-service="handleConfigureGlobalService"
+      />
 
-    <!-- 2. MAIN WORKSPACE (Header Tabs + Body with Content & Right Sidebar) -->
-    <div class="flex-1 h-screen flex flex-col min-w-0 overflow-hidden bg-background">
-      <!-- Container Header: Browser-style Tabs & Titlebar drag region (Full width across screen) -->
-      <header
-        class="h-11 border-b border-border/70 bg-card/60 flex items-center justify-between pl-2 pr-3 shrink-0"
-        style="--wails-draggable: drag;"
-      >
-        <!-- Browser Tabs Strip (Flush with bottom border) -->
-        <div class="h-full flex items-end gap-1 overflow-x-auto no-scrollbar" style="--wails-draggable: no-drag;">
-          <div
-            v-for="tab in openTabs"
-            :key="tab.id"
-            :class="[
-              'group relative flex items-center gap-2 px-3 h-8 rounded-t-md text-xs font-medium cursor-pointer transition-all select-none shrink-0 -mb-px',
-              activeTabId === tab.id
-                ? 'bg-background text-foreground border-t border-x border-border/70 border-b-2 border-b-primary shadow-sm z-10'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border-t border-x border-transparent border-b border-b-transparent'
-            ]"
-            @click="activeTabId = tab.id"
-          >
-            <component :is="tab.icon" class="w-3.5 h-3.5 shrink-0" />
-            <span class="max-w-[130px] truncate">{{ tab.label }}</span>
-
-            <!-- Close Tab Button -->
-            <button
-              v-if="tab.closable"
-              type="button"
-              class="w-4 h-4 rounded-full flex items-center justify-center opacity-60 group-hover:opacity-100 hover:bg-muted text-muted-foreground hover:text-foreground transition-all ml-1 cursor-pointer"
-              @click.stop="closeTab(tab.id, $event)"
-              title="Close tab"
-            >
-              <X class="w-3 h-3" />
-            </button>
-          </div>
-
-          <!-- Add Tab Button -->
-          <button
-            type="button"
-            class="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors ml-0.5 mb-1 cursor-pointer"
-            @click="openOrSwitchTab('dashboard')"
-            title="Dashboard"
-          >
-            <Plus class="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <!-- Right Header: Notifications, Settings & Frameless Window Controls -->
-        <div class="flex items-center gap-1.5 shrink-0" style="--wails-draggable: no-drag;">
-          <!-- Notification Bell Popover -->
-          <NotificationBellPopover ref="notifBellRef" @navigate-tab="openOrSwitchTab" />
-
-          <!-- Settings Icon Button (Ctrl+,) -->
-          <button
-            type="button"
-            data-testid="header-settings-btn"
-            :class="[
-              'h-7 w-7 rounded-md flex items-center justify-center border transition-colors cursor-pointer',
-              activeTabId === 'settings'
-                ? 'bg-primary/20 text-primary border-primary/30 shadow-2xs'
-                : 'border-border/40 text-muted-foreground hover:text-foreground hover:bg-muted/50'
-            ]"
-            @click="openOrSwitchTab('settings')"
-            title="Cài Đặt Hệ Thống (Ctrl+,)"
-          >
-            <Settings class="w-3.5 h-3.5" />
-          </button>
-
-          <!-- Frameless Window Buttons -->
-          <div class="flex items-center ml-2 border-l border-border/50 pl-2 gap-1">
-            <button
-              type="button"
-              class="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-              @click="handleMinimize"
-              title="Minimize"
-            >
-              <Minus class="w-3 h-3" />
-            </button>
-            <button
-              type="button"
-              class="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-              @click="handleToggleMaximize"
-              title="Maximize"
-            >
-              <Square class="w-2.5 h-2.5" />
-            </button>
-            <button
-              type="button"
-              class="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-              @click="handleClose"
-              title="Close Window"
-            >
-              <X class="w-3 h-3" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <!-- Container Body: Active Tab View Content + Right Sidebar below header -->
-      <div class="flex-1 flex min-h-0 overflow-hidden">
-        <!-- Main Content Area: 100% Full Screen Width -->
-        <main
-          :class="[
-            'flex-1 min-w-0 h-full w-full p-6',
-            activeTabId === 'settings' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto'
-          ]"
+      <!-- 2. MAIN ISOLATED WORKSPACE CONTAINER -->
+      <div class="flex-1 h-full flex flex-col min-w-0 overflow-hidden bg-background">
+        <!-- Project Context Header (44px flush with ProjectRail header) -->
+        <header
+          class="h-11 border-b border-border bg-[#0B1120] flex items-center justify-between gap-3 px-3 shrink-0"
+          style="--wails-draggable: drag;"
         >
-          <KeepAlive>
-            <component
-              :is="activeTabComponent"
-              :key="activeTabId"
-              @open-tab="openOrSwitchTab"
-            />
-          </KeepAlive>
-        </main>
+          <!-- Left: Sidebar Toggle (only when collapsed), Brand (when collapsed), Active Project Identity -->
+          <div class="flex items-center gap-2 min-w-0" style="--wails-draggable: no-drag;">
+            <template v-if="!sidebarOpen">
+              <button
+                type="button"
+                data-testid="toggle-left-sidebar-btn"
+                title="Open Sidebar (Ctrl+B)"
+                class="h-7 w-7 rounded-md flex items-center justify-center border border-primary/40 bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer shrink-0"
+                @click="toggleSidebar"
+              >
+                <PanelLeftOpen class="w-3.5 h-3.5" />
+              </button>
 
-        <!-- 3. RIGHT SIDEBAR (Positioned below header, temporarily hidden) -->
-        <RightSidebar
-          v-if="rightOpen"
-          :open="rightOpen"
-          @close="rightOpen = false"
-        />
+              <img
+                src="/favicon-64.png"
+                alt="DevTool Logo"
+                class="w-5 h-5 rounded object-contain shrink-0"
+              />
+
+              <div class="h-4 w-px bg-border/80 hidden sm:block shrink-0"></div>
+            </template>
+
+            <span
+              data-testid="active-project-name"
+              class="text-sm font-bold tracking-tight text-foreground truncate"
+            >
+              {{ activeProject.name }}
+            </span>
+
+            <span
+              data-testid="active-project-branch"
+              class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-secondary/70 border border-border font-mono text-[11px] text-primary shrink-0"
+            >
+              <GitBranch class="w-3 h-3" />
+              {{ activeProject.branch }}
+            </span>
+
+            <button
+              type="button"
+              data-testid="active-project-domain"
+              class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 font-mono text-[11px] text-emerald-400 hover:bg-emerald-500/15 transition-colors cursor-pointer shrink-0"
+              title="Click to copy local URL"
+              @click="copyDomain"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              {{ activeProject.domain }}
+            </button>
+          </div>
+
+          <!-- Center: Recessed Segmented Project Tool Mode Tabs -->
+          <nav
+            data-testid="tool-mode-tabs"
+            class="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#060A14] border border-border/80 overflow-x-auto no-scrollbar"
+            style="--wails-draggable: no-drag;"
+          >
+            <button
+              v-for="tab in toolTabs"
+              :key="tab.id"
+              type="button"
+              :data-testid="`tool-tab-${tab.id}`"
+              :class="[
+                'px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer shrink-0 flex items-center gap-1.5',
+                activeToolTab === tab.id
+                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'
+              ]"
+              @click="setToolTab(tab.id)"
+            >
+              <component :is="tab.icon" class="w-3.5 h-3.5 hidden xl:inline-block" />
+              <span>{{ tab.label }}</span>
+            </button>
+          </nav>
+
+          <!-- Right: Command Search, Inspector Toggle, Notifications, Settings & Window Controls -->
+          <div class="flex items-center gap-1.5 shrink-0" style="--wails-draggable: no-drag;">
+            <button
+              type="button"
+              data-testid="header-search-btn"
+              class="h-7 px-2 rounded-md border border-border bg-[#060A14] hover:border-primary/50 text-muted-foreground hover:text-primary flex items-center gap-1.5 text-[11px] font-mono transition-colors cursor-pointer"
+              title="Search projects, views & commands (Ctrl+K)"
+              @click="searchOpen = true"
+            >
+              <Search class="w-3.5 h-3.5" />
+              <span class="hidden sm:inline">⌘K</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="toggle-right-sidebar-btn"
+              title="Toggle Right Inspector (Ctrl+I)"
+              :class="[
+                'h-7 w-7 rounded-md flex items-center justify-center border transition-colors cursor-pointer',
+                rightOpen
+                  ? 'bg-primary/20 text-primary border-primary/40 shadow-2xs'
+                  : 'border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60'
+              ]"
+              @click="rightOpen = !rightOpen"
+            >
+              <PanelRight class="w-3.5 h-3.5" />
+            </button>
+
+            <NotificationBellPopover ref="notifBellRef" @navigate-tab="handleNavigateTab" />
+
+            <button
+              type="button"
+              data-testid="header-settings-btn"
+              :class="[
+                'h-7 w-7 rounded-md flex items-center justify-center border transition-colors cursor-pointer',
+                activeToolTab === 'settings'
+                  ? 'bg-primary/20 text-primary border-primary/40 shadow-2xs'
+                  : 'border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60'
+              ]"
+              @click="setToolTab('settings')"
+              title="Cài Đặt Hệ Thống (Ctrl+,)"
+            >
+              <Settings class="w-3.5 h-3.5" />
+            </button>
+
+            <div class="flex items-center ml-1 border-l border-border pl-1.5 gap-1">
+              <button
+                type="button"
+                class="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                @click="handleMinimize"
+                title="Minimize"
+              >
+                <Minus class="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                class="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                @click="handleToggleMaximize"
+                title="Maximize"
+              >
+                <Square class="w-2.5 h-2.5" />
+              </button>
+              <button
+                type="button"
+                class="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                @click="handleClose"
+                title="Close Window"
+              >
+                <X class="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Main Body: Active Project View + Optional Right Inspector -->
+        <div class="flex-1 flex min-h-0 overflow-hidden">
+          <main
+            :class="[
+              'flex-1 min-w-0 h-full w-full',
+              activeToolTab === 'service-detail'
+                ? 'p-0 overflow-hidden flex flex-col'
+                : activeToolTab === 'settings'
+                  ? 'p-4 overflow-hidden flex flex-col'
+                  : activeToolTab === 'workspace'
+                    ? 'p-4 overflow-y-auto lg:overflow-hidden flex flex-col'
+                    : 'p-4 overflow-y-auto'
+            ]"
+          >
+            <component
+              :is="activeViewComponent"
+              :key="activeToolTab === 'service-detail' ? `svc:${activeGlobalServiceId}` : `${activeProjectId}:${activeToolTab}`"
+            />
+          </main>
+
+          <RightSidebar
+            v-if="rightOpen"
+            :open="rightOpen"
+            @close="rightOpen = false"
+          />
+        </div>
       </div>
     </div>
 
-    <!-- 4. GLOBAL SEARCH & COMMAND PALETTE MODAL -->
+    <!-- Full-Width Bottom Workstation Status Bar (28px) -->
+    <footer
+      data-testid="workspace-status-bar"
+      class="h-7 w-full border-t border-border/80 bg-[#060A14] px-3.5 flex items-center justify-between gap-3 text-[11px] font-mono tabular-nums text-muted-foreground shrink-0"
+    >
+      <StatusBarSystemMenu
+        :stats="systemStats"
+        @refresh="hydrateSystemStats"
+        @open-inspector="rightOpen = true"
+      />
+
+      <span data-testid="status-bar-build-info" class="flex items-center gap-1.5 shrink-0">
+        <span class="text-primary font-semibold">{{ appVersion }}</span>
+        <span>•</span>
+        <span>{{ buildDate }}</span>
+        <span>•</span>
+        <span>{{ buildHash }}</span>
+      </span>
+    </footer>
+
+    <!-- Modals & Notifications -->
+    <AddProjectDialog
+      v-model:open="addProjectOpen"
+      @create="addProject"
+    />
+
     <GlobalSearchDialog
       v-model:open="searchOpen"
-      @navigate="openOrSwitchTab"
+      @navigate="handleNavigateTab"
+      @select-project="selectProject"
       @action="handleSearchAction"
     />
 
-    <!-- Toast Notifications: vue-sonner at bottom-right -->
     <Toaster position="bottom-right" richColors theme="dark" />
   </div>
 </template>
 
 <style scoped>
-/* Hide scrollbar for browser tabs strip */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

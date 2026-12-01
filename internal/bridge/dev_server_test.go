@@ -23,6 +23,7 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	mockServerSvc := mocksvc.NewMockServerService(t)
 	mockSystemSvc := mocksvc.NewMockSystemService(t)
 	mockSettingsSvc := mocksvc.NewMockSettingsService(t)
+	mockManagedSvc := mocksvc.NewMockManagedServiceService(t)
 
 	// Mock expectations
 	expectedEngine := domain.ContainerEngineInfo{
@@ -42,6 +43,33 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	}
 	mockSettingsSvc.On("GetGeneralSettings", mock.Anything).Return(expectedGeneral, nil).Once()
 
+	mockManagedSvc.On("ListManagedServices", mock.Anything).Return([]domain.ManagedServiceState{
+		{
+			Config: domain.ManagedServiceConfig{
+				ID:            "global-meilisearch",
+				Name:          "Meilisearch",
+				ContainerName: "devtool-meilisearch",
+			},
+			Engine:        "podman",
+			Running:       true,
+			Status:        "running",
+			Endpoint:      ":7700",
+			ProxyWebUIURL: "http://127.0.0.1:45123",
+		},
+	}, nil).Once()
+
+	mockManagedSvc.On("StartManagedService", mock.Anything, "global-meilisearch").Return(&domain.ManagedServiceState{
+		Config: domain.ManagedServiceConfig{
+			ID:            "global-meilisearch",
+			Name:          "Meilisearch",
+			ContainerName: "devtool-meilisearch",
+		},
+		Engine:   "podman",
+		Running:  true,
+		Status:   "running",
+		Endpoint: ":7700",
+	}, nil).Once()
+
 	b := NewDevToolService(
 		mockAgentSvc,
 		mockDevOpsSvc,
@@ -51,6 +79,7 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		mockSystemSvc,
 		mockSettingsSvc,
 		nil,
+		mockManagedSvc,
 	)
 
 	server := NewDevBridgeServer(b)
@@ -145,6 +174,38 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	}
 	if !resGen.RunInBackground {
 		t.Fatalf("unexpected general settings response: %+v", resGen)
+	}
+
+	// 5. Test /wails/runtime with MethodListManagedServices
+	rpcBody.Args.CallID = "test-3"
+	rpcBody.Args.MethodID = MethodListManagedServices
+	rpcBody.Args.Args = json.RawMessage("[]")
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqListManaged := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqListManaged.Host = "127.0.0.1:9246"
+	reqListManaged.Header.Set("Content-Type", "application/json")
+	recListManaged := httptest.NewRecorder()
+	server.ServeHTTP(recListManaged, reqListManaged)
+	if recListManaged.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for ListManagedServices, got %d: %s", recListManaged.Code, recListManaged.Body.String())
+	}
+	var resManaged []domain.ManagedServiceState
+	if err := json.Unmarshal(recListManaged.Body.Bytes(), &resManaged); err != nil || len(resManaged) != 1 || resManaged[0].ProxyWebUIURL != "http://127.0.0.1:45123" {
+		t.Fatalf("unexpected ListManagedServices response: %+v err=%v", resManaged, err)
+	}
+
+	// 6. Test /wails/runtime with MethodStartManagedService
+	rpcBody.Args.CallID = "test-4"
+	rpcBody.Args.MethodID = MethodStartManagedService
+	rpcBody.Args.Args = json.RawMessage(`["global-meilisearch"]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqStartManaged := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqStartManaged.Host = "127.0.0.1:9246"
+	reqStartManaged.Header.Set("Content-Type", "application/json")
+	recStartManaged := httptest.NewRecorder()
+	server.ServeHTTP(recStartManaged, reqStartManaged)
+	if recStartManaged.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for StartManagedService, got %d: %s", recStartManaged.Code, recStartManaged.Body.String())
 	}
 }
 

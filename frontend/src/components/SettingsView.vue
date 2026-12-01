@@ -45,7 +45,7 @@ const settingsTabs = computed<SettingsTabItem[]>(() => [
   {
     id: "appearance",
     label: "Giao Diện & Hiển Thị",
-    description: "Chủ đề Dracula, cỡ chữ & phông chữ",
+    description: "Chủ đề Midnight Ice, cỡ chữ & phông chữ",
     icon: Palette,
   },
   {
@@ -170,7 +170,7 @@ async function handleSendTestNotification(level: string) {
 // -----------------------------------------------------------------------------
 // 1. Appearance Settings State
 // -----------------------------------------------------------------------------
-const selectedTheme = ref("dracula");
+const selectedTheme = ref("midnight-ice");
 const selectedFontSize = ref("system");
 const customFontSizeInput = ref("16");
 const selectedFontFamily = ref("sans-serif");

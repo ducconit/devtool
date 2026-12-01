@@ -48,20 +48,20 @@ const emit = defineEmits<{
               Chủ đề màu sắc (Theme)
             </label>
             <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/20 text-primary font-semibold">
-              Dracula Dark
+              Midnight Ice
             </span>
           </div>
           <div
-            data-testid="theme-dracula-option"
+            data-testid="theme-midnight-ice-option"
             class="flex items-center justify-between gap-3 p-3 rounded-xl border border-primary/40 bg-primary/10 shadow-sm cursor-pointer select-none"
           >
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-6 h-6 rounded-lg bg-[#191a21] border border-[#6272a4] flex items-center justify-center shrink-0">
-                <div class="w-2.5 h-2.5 rounded-full bg-[#bd93f9]"></div>
+              <div class="w-6 h-6 rounded-lg bg-[#090E1A] border border-[#1E293B] flex items-center justify-center shrink-0">
+                <div class="w-2.5 h-2.5 rounded-full bg-[#93C5FD]"></div>
               </div>
               <div class="min-w-0">
-                <div class="text-xs font-semibold text-foreground truncate">Dracula Dark</div>
-                <div class="text-[10px] text-muted-foreground truncate">Chủ đề mặc định cao cấp</div>
+                <div class="text-xs font-semibold text-foreground truncate">Midnight Ice (Baby Blue)</div>
+                <div class="text-[10px] text-muted-foreground truncate">Chủ đề tối mặc định chuẩn AAA</div>
               </div>
             </div>
             <span class="text-primary text-xs font-bold flex items-center gap-1 shrink-0">

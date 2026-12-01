@@ -29,9 +29,11 @@ const (
 	MethodDeleteNotification         uint32 = 2905792422
 	MethodDeleteServer               uint32 = 298616626
 	MethodDeleteService              uint32 = 749978948
+	MethodExecManagedServiceCommand  uint32 = 2704796100
 	MethodGetAllSettings             uint32 = 1723319160
 	MethodGetContainerEngineInfo     uint32 = 3183772655
 	MethodGetGeneralSettings         uint32 = 2841700203
+	MethodGetManagedServiceLogs      uint32 = 3162614205
 	MethodGetNotificationSettings    uint32 = 1731335392
 	MethodGetSetting                 uint32 = 2558214722
 	MethodGetSystemFonts             uint32 = 2052497975
@@ -41,20 +43,25 @@ const (
 	MethodListAgents                 uint32 = 1012265264
 	MethodListDSN                    uint32 = 260475811
 	MethodListDomains                uint32 = 848711499
+	MethodListManagedServices        uint32 = 3504107039
 	MethodListNotifications          uint32 = 749241674
 	MethodListServers                uint32 = 1543698918
 	MethodListServices               uint32 = 3521638938
 	MethodMarkAllNotificationsAsRead uint32 = 3926394830
 	MethodMarkNotificationAsRead     uint32 = 3357808448
 	MethodPingServer                 uint32 = 39678949
+	MethodRestartManagedService      uint32 = 2808305317
 	MethodSendTestNotification       uint32 = 1494842467
 	MethodSetAutostart               uint32 = 4218088367
 	MethodSetRunInBackground         uint32 = 917296668
 	MethodSetSetting                 uint32 = 3363738518
 	MethodSetStartMinimized          uint32 = 519068802
 	MethodStartAgent                 uint32 = 1774243991
+	MethodStartManagedService        uint32 = 1189940434
 	MethodStopAgent                  uint32 = 9885207
+	MethodStopManagedService         uint32 = 70534482
 	MethodToggleService              uint32 = 1817275897
+	MethodUpdateManagedServiceConfig uint32 = 2229628273
 	MethodUpdateNotificationSettings uint32 = 352277105
 )
 
@@ -91,7 +98,7 @@ func (s *DevBridgeServer) Start(addr string) error {
 	s.server = &http.Server{
 		Handler:      s,
 		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
+		WriteTimeout: 150 * time.Second,
 	}
 	s.running = true
 
@@ -417,6 +424,47 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 		var settings domain.NotificationSettings
 		if err = parseArgs(argsRaw, &settings); err == nil {
 			err = s.bridge.UpdateNotificationSettings(settings)
+		}
+
+	// 8. Managed Global Services (Docker / Podman Containers)
+	case MethodListManagedServices:
+		resp, err = s.bridge.ListManagedServices()
+
+	case MethodStartManagedService:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			resp, err = s.bridge.StartManagedService(id)
+		}
+
+	case MethodStopManagedService:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			resp, err = s.bridge.StopManagedService(id)
+		}
+
+	case MethodRestartManagedService:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			resp, err = s.bridge.RestartManagedService(id)
+		}
+
+	case MethodUpdateManagedServiceConfig:
+		var cfg domain.ManagedServiceConfig
+		if err = parseArgs(argsRaw, &cfg); err == nil {
+			resp, err = s.bridge.UpdateManagedServiceConfig(cfg)
+		}
+
+	case MethodGetManagedServiceLogs:
+		var id string
+		var tail float64
+		if err = parseArgs(argsRaw, &id, &tail); err == nil {
+			resp, err = s.bridge.GetManagedServiceLogs(id, int(tail))
+		}
+
+	case MethodExecManagedServiceCommand:
+		var id, command string
+		if err = parseArgs(argsRaw, &id, &command); err == nil {
+			resp, err = s.bridge.ExecManagedServiceCommand(id, command)
 		}
 
 	default:

@@ -1,12 +1,15 @@
 package bridge_test
 
 import (
+	"context"
 	"testing"
 
 	"devtool/internal/bridge"
 	"devtool/internal/domain"
 	"devtool/internal/service"
 	"devtool/internal/testutil"
+	mocksvc "devtool/mocks/service"
+	"github.com/stretchr/testify/mock"
 )
 
 func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
@@ -18,7 +21,20 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 	dsnSvc := service.NewDSNService(repo)
 	serverSvc := service.NewServerService(repo)
 	systemSvc := service.NewSystemService()
-	settingsSvc := service.NewSettingsService(repo)
+	settingsSvc := service.NewSettingsServiceWithDetectors(
+		repo,
+		service.NewSystemFontDetector(),
+		mockDetector(t),
+	)
+	stubRunner := mocksvc.NewMockContainerRunner(t)
+	stubRunner.On("Inspect", mock.Anything, mock.Anything, mock.Anything).Maybe().Return(service.ContainerInspectInfo{
+		Exists: false,
+		Status: "not_created",
+		Uptime: "stopped",
+	}, nil)
+	managedSvc := service.NewManagedServiceServiceWithRunner(repo, settingsSvc, stubRunner)
+	defer func() { _ = managedSvc.ShutdownProxies(context.Background()) }()
+
 	mockNotifier := service.NewMockDesktopNotifier()
 	notifSvc := service.NewNotificationService(repo, repo, mockNotifier, nil)
 
@@ -31,6 +47,7 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 		systemSvc,
 		settingsSvc,
 		notifSvc,
+		managedSvc,
 	)
 
 	// 1. Agents RPC
@@ -251,4 +268,17 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to clear all notifications: %v", err)
 	}
+
+	// 10. Managed Services RPC (with stub runner)
+	managedList, err := bridgeSvc.ListManagedServices()
+	if err != nil || len(managedList) != 8 {
+		t.Fatalf("expected 8 managed services, got %d, err: %v", len(managedList), err)
+	}
+}
+
+func mockDetector(t *testing.T) service.ContainerEngineDetector {
+	t.Helper()
+	det := mocksvc.NewMockContainerEngineDetector(t)
+	det.On("Detect", mock.Anything).Maybe().Return(true, "Docker version 29.7.2", true, "podman version 5.7.0")
+	return det
 }
