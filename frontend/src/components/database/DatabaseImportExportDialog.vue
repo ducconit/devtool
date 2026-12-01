@@ -11,6 +11,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ExportDatabase, ImportDatabase } from "../../../bindings/devtool/internal/bridge/devtoolservice";
 import type {
@@ -206,15 +213,22 @@ async function handleRunImport() {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="space-y-1">
             <label class="text-[11px] font-mono text-muted-foreground block">Format</label>
-            <select
-              v-model="exportFormat"
-              data-testid="db-export-format-select"
-              class="w-full h-8 px-2.5 rounded-md bg-[#060A14] border border-border font-mono text-xs text-foreground"
+            <Select
+              :model-value="exportFormat"
+              @update:model-value="(val) => { exportFormat = String(val ?? 'sql') as 'sql' | 'csv' | 'json'; }"
             >
-              <option value="sql">SQL Dump (.sql)</option>
-              <option value="csv">CSV (.csv — first selected table)</option>
-              <option value="json">JSON (.json)</option>
-            </select>
+              <SelectTrigger
+                data-testid="db-export-format-select"
+                class="w-full h-8 font-mono text-xs"
+              >
+                <SelectValue placeholder="Select format" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sql">SQL Dump (.sql)</SelectItem>
+                <SelectItem value="csv">CSV (.csv — first selected table)</SelectItem>
+                <SelectItem value="json">JSON (.json)</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div class="space-y-1">
@@ -314,25 +328,43 @@ async function handleRunImport() {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="space-y-1">
             <label class="text-[11px] font-mono text-muted-foreground block">Format</label>
-            <select
-              v-model="importFormat"
-              data-testid="db-import-format-select"
-              class="w-full h-8 px-2.5 rounded-md bg-[#060A14] border border-border font-mono text-xs text-foreground"
+            <Select
+              :model-value="importFormat"
+              @update:model-value="(val) => { importFormat = String(val ?? 'sql') as 'sql' | 'csv' | 'json'; }"
             >
-              <option value="sql">SQL Script (.sql)</option>
-              <option value="csv">CSV Rows (.csv)</option>
-              <option value="json">JSON Array (.json)</option>
-            </select>
+              <SelectTrigger
+                data-testid="db-import-format-select"
+                class="w-full h-8 font-mono text-xs"
+              >
+                <SelectValue placeholder="Select format" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sql">SQL Script (.sql)</SelectItem>
+                <SelectItem value="csv">CSV Rows (.csv)</SelectItem>
+                <SelectItem value="json">JSON Array (.json)</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div v-if="importFormat !== 'sql'" class="space-y-1">
             <label class="text-[11px] font-mono text-muted-foreground block">Target Table</label>
-            <select
-              v-model="importTable"
-              class="w-full h-8 px-2.5 rounded-md bg-[#060A14] border border-border font-mono text-xs text-foreground"
+            <Select
+              :model-value="importTable"
+              @update:model-value="(val) => { importTable = String(val ?? ''); }"
             >
-              <option v-for="t in props.tables" :key="t.name" :value="t.name">{{ t.name }}</option>
-            </select>
+              <SelectTrigger class="w-full h-8 font-mono text-xs">
+                <SelectValue placeholder="Select table" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="t in props.tables.filter((tbl) => Boolean(tbl.name))"
+                  :key="t.name"
+                  :value="t.name"
+                >
+                  {{ t.name }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div v-else class="space-y-1">

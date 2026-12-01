@@ -14,6 +14,7 @@ import {
   Cpu,
   Maximize2,
   Minimize2,
+  Database,
 } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +26,8 @@ import { useWorkspaceStore } from "@/composables/useWorkspaceStore";
 const {
   activeProject,
   activeAgent,
+  databaseConnections,
+  globalServices,
   composerDraft,
   composerTags,
   selectAgent,
@@ -35,11 +38,25 @@ const {
   sendPromptToAgent,
   toggleAgentRunState,
   runProjectCliCommand,
+  openDatabaseConnection,
+  openGlobalService,
 } = useWorkspaceStore();
 
 const cliInput = ref("");
 const cliExpanded = ref(false);
 const contextChips = ["@file", "@logs", "@dsn", "@vps"];
+
+const linkedDatabases = computed(() =>
+  (activeProject.value.linkedDatabaseIds ?? [])
+    .map((id) => databaseConnections.value.find((db) => db.id === id))
+    .filter((db): db is NonNullable<typeof db> => Boolean(db)),
+);
+
+const linkedGlobalServices = computed(() =>
+  (activeProject.value.linkedServiceIds ?? [])
+    .map((id) => globalServices.value.find((svc) => svc.id === id))
+    .filter((svc): svc is NonNullable<typeof svc> => Boolean(svc)),
+);
 
 const enabledServicesCount = computed(
   () => activeProject.value.services.filter((s) => s.enabled).length,
@@ -397,6 +414,49 @@ function handleSendLogs() {
               <Send class="w-3.5 h-3.5 mr-1.5" />
               Send Logs to Agent
             </Button>
+          </CardContent>
+        </Card>
+
+        <!-- Linked Databases & Global Services -->
+        <Card
+          v-if="linkedDatabases.length > 0 || linkedGlobalServices.length > 0"
+          data-testid="workspace-linked-resources"
+          class="bg-card border-border overflow-hidden py-0 gap-0 shrink-0"
+        >
+          <CardHeader class="px-3.5 py-2.5 border-b border-border/80 bg-[#0B1120] flex flex-row items-center justify-between">
+            <CardTitle class="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+              <Database class="w-3.5 h-3.5 text-primary" />
+              Linked Databases &amp; Services
+            </CardTitle>
+            <span v-if="activeProject.configSource" class="font-mono text-[10px] text-emerald-400">
+              {{ activeProject.configSource }}
+            </span>
+          </CardHeader>
+
+          <CardContent class="p-3 flex flex-wrap gap-1.5">
+            <button
+              v-for="db in linkedDatabases"
+              :key="db.id"
+              type="button"
+              :data-testid="`linked-db-chip-${db.id}`"
+              class="px-2.5 py-1 rounded-md border border-primary/40 bg-primary/10 hover:bg-primary/20 text-[11px] font-mono text-primary flex items-center gap-1.5 cursor-pointer"
+              @click="openDatabaseConnection(db.id)"
+            >
+              <Database class="w-3 h-3" />
+              <span>{{ db.name }}</span>
+            </button>
+
+            <button
+              v-for="gSvc in linkedGlobalServices"
+              :key="gSvc.id"
+              type="button"
+              :data-testid="`linked-svc-chip-${gSvc.id}`"
+              class="px-2.5 py-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-[11px] font-mono text-emerald-300 flex items-center gap-1.5 cursor-pointer"
+              @click="openGlobalService(gSvc.id, 'ui')"
+            >
+              <span>{{ gSvc.name }}</span>
+              <span class="opacity-70">{{ gSvc.endpoint }}</span>
+            </button>
           </CardContent>
         </Card>
 

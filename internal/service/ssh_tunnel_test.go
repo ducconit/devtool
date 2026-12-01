@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -12,7 +13,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"devtool/internal/domain"
 	"golang.org/x/crypto/ssh"
@@ -187,5 +190,297 @@ func TestSSHTunnel_ForwardsTrafficAndClosesCleanly(t *testing.T) {
 	// Idempotent close
 	if err := tunnel.Close(); err != nil {
 		t.Fatalf("second close failed: %v", err)
+	}
+}
+
+func TestSSHTunnel_HandshakeTimeoutOnStalledServer(t *testing.T) {
+	stalledLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen stalled server failed: %v", err)
+	}
+	defer stalledLn.Close()
+
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		c, acceptErr := stalledLn.Accept()
+		if acceptErr == nil {
+			accepted <- c
+		}
+	}()
+	defer func() {
+		select {
+		case c := <-accepted:
+			_ = c.Close()
+		default:
+		}
+	}()
+
+	host, portStr, _ := net.SplitHostPort(stalledLn.Addr().String())
+	port, _ := strconv.Atoi(portStr)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 350*time.Millisecond)
+	defer cancel()
+
+	var logMu sync.Mutex
+	var logs []string
+	start := time.Now()
+	_, err = openSSHTunnelWithOptions(
+		ctx,
+		domain.DatabaseConnection{
+			Name:        "Stalled Bastion",
+			Driver:      domain.DBDriverPostgres,
+			Host:        "127.0.0.1",
+			Port:        5432,
+			Username:    "pg",
+			SSHEnabled:  true,
+			SSHHost:     host,
+			SSHPort:     port,
+			SSHUser:     "ubuntu",
+			SSHAuthType: domain.SSHAuthPassword,
+			SSHPassword: "secret",
+		},
+		ssh.InsecureIgnoreHostKey(),
+		func(msg string) {
+			logMu.Lock()
+			logs = append(logs, msg)
+			logMu.Unlock()
+		},
+	)
+	elapsed := time.Since(start)
+	if err == nil {
+		t.Fatal("expected stalled SSH handshake to return timeout error")
+	}
+	if !errors.Is(err, context.DeadlineExceeded) && !strings.Contains(strings.ToLower(err.Error()), "timed out") {
+		t.Fatalf("expected timeout error, got: %v", err)
+	}
+	if elapsed > 3*time.Second {
+		t.Fatalf("handshake timeout took too long: %s", elapsed)
+	}
+	if len(logs) == 0 {
+		t.Fatal("expected diagnostic logs from SSH handshake attempt")
+	}
+}
+
+func TestSSHTunnel_RemoteForwardErrorIsCapturedAndLogged(t *testing.T) {
+	_, hostPriv, _ := ed25519.GenerateKey(rand.Reader)
+	hostSigner, err := ssh.NewSignerFromKey(hostPriv)
+	if err != nil {
+		t.Fatalf("host signer failed: %v", err)
+	}
+
+	srvCfg := &ssh.ServerConfig{NoClientAuth: true}
+	srvCfg.AddHostKey(hostSigner)
+
+	sshLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen ssh failed: %v", err)
+	}
+	defer sshLn.Close()
+
+	go func() {
+		for {
+			raw, acceptErr := sshLn.Accept()
+			if acceptErr != nil {
+				return
+			}
+			go func(nc net.Conn) {
+				_, chans, reqs, sErr := ssh.NewServerConn(nc, srvCfg)
+				if sErr != nil {
+					return
+				}
+				go ssh.DiscardRequests(reqs)
+				for newChan := range chans {
+					_ = newChan.Reject(ssh.ConnectionFailed, "target refused")
+				}
+			}(raw)
+		}
+	}()
+
+	sshHost, sshPortStr, _ := net.SplitHostPort(sshLn.Addr().String())
+	sshPort, _ := strconv.Atoi(sshPortStr)
+
+	var logMu sync.Mutex
+	var logs []string
+	tunnel, err := openSSHTunnelWithOptions(
+		context.Background(),
+		domain.DatabaseConnection{
+			Name:        "Forward Error Tunnel",
+			Driver:      domain.DBDriverPostgres,
+			Host:        "10.10.0.50",
+			Port:        5432,
+			Username:    "pg",
+			SSHEnabled:  true,
+			SSHHost:     sshHost,
+			SSHPort:     sshPort,
+			SSHUser:     "tester",
+			SSHAuthType: domain.SSHAuthPassword,
+			SSHPassword: "pw",
+		},
+		ssh.FixedHostKey(hostSigner.PublicKey()),
+		func(msg string) {
+			logMu.Lock()
+			logs = append(logs, msg)
+			logMu.Unlock()
+		},
+	)
+	if err != nil {
+		t.Fatalf("openSSHTunnel failed: %v", err)
+	}
+	defer func() { _ = tunnel.Close() }()
+
+	localHost, localPort := tunnel.LocalHostPort()
+	clientConn, err := net.Dial("tcp", net.JoinHostPort(localHost, strconv.Itoa(localPort)))
+	if err != nil {
+		t.Fatalf("dial local tunnel port failed: %v", err)
+	}
+	_, _ = io.ReadAll(clientConn)
+	_ = clientConn.Close()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if tunnel.LastForwardError() != nil {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+
+	fwdErr := tunnel.LastForwardError()
+	if fwdErr == nil || !strings.Contains(fwdErr.Error(), "target refused") {
+		t.Fatalf("expected LastForwardError containing 'target refused', got: %v", fwdErr)
+	}
+
+	logMu.Lock()
+	joinedLogs := strings.Join(logs, "\n")
+	logMu.Unlock()
+	if !strings.Contains(joinedLogs, "target refused") {
+		t.Fatalf("expected captured logs to contain forward error, got:\n%s", joinedLogs)
+	}
+}
+
+func TestSSHTunnel_StrictHostKeyPromptAndTrustFlow(t *testing.T) {
+	_, hostPriv, _ := ed25519.GenerateKey(rand.Reader)
+	hostSigner, err := ssh.NewSignerFromKey(hostPriv)
+	if err != nil {
+		t.Fatalf("host signer failed: %v", err)
+	}
+
+	srvCfg := &ssh.ServerConfig{NoClientAuth: true}
+	srvCfg.AddHostKey(hostSigner)
+
+	sshLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen ssh failed: %v", err)
+	}
+	defer sshLn.Close()
+
+	go func() {
+		for {
+			raw, aErr := sshLn.Accept()
+			if aErr != nil {
+				return
+			}
+			go func(nc net.Conn) {
+				_, chans, reqs, sErr := ssh.NewServerConn(nc, srvCfg)
+				if sErr != nil {
+					return
+				}
+				go ssh.DiscardRequests(reqs)
+				go func() {
+					for ch := range chans {
+						_ = ch.Reject(ssh.UnknownChannelType, "unused")
+					}
+				}()
+			}(raw)
+		}
+	}()
+
+	sshHost, sshPortStr, _ := net.SplitHostPort(sshLn.Addr().String())
+	sshPort, _ := strconv.Atoi(sshPortStr)
+	khPath := filepath.Join(t.TempDir(), "known_hosts")
+
+	connCfg := domain.DatabaseConnection{
+		Name:             "Strict TOFU SSH",
+		Driver:           domain.DBDriverPostgres,
+		Host:             "127.0.0.1",
+		Port:             5432,
+		SSHEnabled:       true,
+		SSHHost:          sshHost,
+		SSHPort:          sshPort,
+		SSHUser:          "ubuntu",
+		SSHAuthType:      domain.SSHAuthPassword,
+		SSHPassword:      "pw",
+		SSHStrictHostKey: true,
+	}
+
+	// 1. Unknown host key in non-existent known_hosts triggers interactive Prompt (Mismatch=false)
+	cb1, err := resolveSSHHostKeyCallbackFromFile(true, khPath)
+	if err != nil {
+		t.Fatalf("resolveSSHHostKeyCallbackFromFile failed: %v", err)
+	}
+	_, err = openSSHTunnelWithOptions(context.Background(), connCfg, cb1, nil)
+	if err == nil {
+		t.Fatal("expected strict known_hosts error on unknown key")
+	}
+	var hkErr *sshHostKeyVerificationError
+	if !errors.As(err, &hkErr) {
+		t.Fatalf("expected *sshHostKeyVerificationError, got %T (%v)", err, err)
+	}
+	if hkErr.Prompt.Mismatch {
+		t.Fatalf("expected Mismatch=false for unknown host key, got true")
+	}
+	expectedFP := ssh.FingerprintSHA256(hostSigner.PublicKey())
+	if hkErr.Prompt.Fingerprint != expectedFP {
+		t.Fatalf("expected fingerprint %q, got %q", expectedFP, hkErr.Prompt.Fingerprint)
+	}
+
+	// 2. Trusting adds entry with 0600 mode and is idempotent on repeat
+	if err := trustSSHHostKeyToFile(khPath, hkErr.Prompt.Host, hkErr.Prompt.PublicKey); err != nil {
+		t.Fatalf("trustSSHHostKeyToFile failed: %v", err)
+	}
+	if err := trustSSHHostKeyToFile(khPath, hkErr.Prompt.Host, hkErr.Prompt.PublicKey); err != nil {
+		t.Fatalf("second trustSSHHostKeyToFile failed: %v", err)
+	}
+	rawKH, err := os.ReadFile(khPath)
+	if err != nil {
+		t.Fatalf("read known_hosts failed: %v", err)
+	}
+	if strings.Count(strings.TrimSpace(string(rawKH)), "\n") != 0 {
+		t.Fatalf("expected exactly 1 deduplicated entry in known_hosts, got:\n%s", string(rawKH))
+	}
+	st, err := os.Stat(khPath)
+	if err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf("expected known_hosts mode 0600, got %v (err=%v)", st.Mode().Perm(), err)
+	}
+
+	// 3. Reconnecting with strict known_hosts now succeeds cleanly
+	cb2, err := resolveSSHHostKeyCallbackFromFile(true, khPath)
+	if err != nil {
+		t.Fatalf("second resolveSSHHostKeyCallbackFromFile failed: %v", err)
+	}
+	tunnel, err := openSSHTunnelWithOptions(context.Background(), connCfg, cb2, nil)
+	if err != nil {
+		t.Fatalf("expected strict connection to succeed after trusting host key, got: %v", err)
+	}
+	_ = tunnel.Close()
+
+	// 4. Different server key for same host sets Mismatch=true
+	_, otherPriv, _ := ed25519.GenerateKey(rand.Reader)
+	otherSigner, _ := ssh.NewSignerFromKey(otherPriv)
+	cb3, err := resolveSSHHostKeyCallbackFromFile(true, khPath)
+	if err != nil {
+		t.Fatalf("third resolveSSHHostKeyCallbackFromFile failed: %v", err)
+	}
+	mismatchErr := cb3(net.JoinHostPort(sshHost, strconv.Itoa(sshPort)), sshLn.Addr(), otherSigner.PublicKey())
+	var hkMismatch *sshHostKeyVerificationError
+	if !errors.As(mismatchErr, &hkMismatch) || !hkMismatch.Prompt.Mismatch {
+		t.Fatalf("expected Mismatch=true for changed key, got %v", mismatchErr)
+	}
+
+	// 5. Reject malformed host or key input
+	if err := trustSSHHostKeyToFile(khPath, "bad host\n", hkErr.Prompt.PublicKey); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for invalid host, got %v", err)
+	}
+	if err := trustSSHHostKeyToFile(khPath, hkErr.Prompt.Host, "not-a-valid-key"); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for invalid public key, got %v", err)
 	}
 }

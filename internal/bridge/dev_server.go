@@ -51,6 +51,7 @@ const (
 	MethodGetUnreadNotificationCount uint32 = 1073380197
 	MethodImportDatabase             uint32 = 472789810
 	MethodInsertTableRow             uint32 = 3434654539
+	MethodInspectProjectDirectory    uint32 = 1868042070
 	MethodListAgents                 uint32 = 1012265264
 	MethodListDSN                    uint32 = 260475811
 	MethodListDatabaseConnections    uint32 = 276908968
@@ -64,6 +65,7 @@ const (
 	MethodListTables                 uint32 = 2850161179
 	MethodMarkAllNotificationsAsRead uint32 = 3926394830
 	MethodMarkNotificationAsRead     uint32 = 3357808448
+	MethodPickProjectDirectory       uint32 = 2999458843
 	MethodPingServer                 uint32 = 39678949
 	MethodRestartManagedService      uint32 = 2808305317
 	MethodSaveDatabaseConnection     uint32 = 2245683478
@@ -78,8 +80,10 @@ const (
 	MethodStopManagedService         uint32 = 70534482
 	MethodTerminateSockudoUser       uint32 = 3341726766
 	MethodTestDatabaseConnection     uint32 = 3945000447
+	MethodTestDatabaseSSHTunnel      uint32 = 2499116897
 	MethodToggleService              uint32 = 1817275897
 	MethodTriggerSockudoEvent        uint32 = 3855286428
+	MethodTrustSSHHostKey            uint32 = 2177744659
 	MethodUpdateManagedServiceConfig uint32 = 2229628273
 	MethodUpdateNotificationSettings uint32 = 352277105
 	MethodUpdateSockudoApp           uint32 = 2164450466
@@ -280,6 +284,15 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 
 	case MethodGetSystemStats:
 		resp, err = s.bridge.GetSystemStats()
+
+	case MethodInspectProjectDirectory:
+		var dirPath string
+		if err = parseArgs(argsRaw, &dirPath); err == nil {
+			resp, err = s.bridge.InspectProjectDirectory(dirPath)
+		}
+
+	case MethodPickProjectDirectory:
+		resp, err = s.bridge.PickProjectDirectory()
 
 	case MethodSetAutostart:
 		var enabled bool
@@ -552,6 +565,18 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 		var conn domain.DatabaseConnection
 		if err = parseArgs(argsRaw, &conn); err == nil {
 			resp, err = s.bridge.TestDatabaseConnection(conn)
+		}
+
+	case MethodTestDatabaseSSHTunnel:
+		var conn domain.DatabaseConnection
+		if err = parseArgs(argsRaw, &conn); err == nil {
+			resp, err = s.bridge.TestDatabaseSSHTunnel(conn)
+		}
+
+	case MethodTrustSSHHostKey:
+		var host, publicKey string
+		if err = parseArgs(argsRaw, &host, &publicKey); err == nil {
+			err = s.bridge.TrustSSHHostKey(host, publicKey)
 		}
 
 	case MethodListDatabases:

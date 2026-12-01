@@ -29,6 +29,8 @@ export type {
     ManagedServiceState,
     Notification,
     NotificationSettings,
+    ProjectDirectoryInspection,
+    SSHHostKeyPrompt,
     ServerItem,
     ServiceItem,
     SockudoApp,

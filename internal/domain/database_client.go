@@ -111,13 +111,25 @@ func (c DatabaseConnection) Validate() error {
 	return nil
 }
 
+// SSHHostKeyPrompt carries server host key metadata when strict known_hosts verification rejects an unknown or changed key.
+type SSHHostKeyPrompt struct {
+	Host           string `json:"host"`
+	KeyType        string `json:"key_type"`
+	Fingerprint    string `json:"fingerprint"`
+	PublicKey      string `json:"public_key"`
+	KnownHostsPath string `json:"known_hosts_path"`
+	Mismatch       bool   `json:"mismatch"`
+}
+
 // DatabaseConnectionTestResult summarizes a live connectivity test against a database target.
 type DatabaseConnectionTestResult struct {
-	Connected     bool   `json:"connected"`
-	ServerVersion string `json:"server_version"`
-	LatencyMs     int64  `json:"latency_ms"`
-	TunnelActive  bool   `json:"tunnel_active"`
-	Message       string `json:"message"`
+	Connected     bool              `json:"connected"`
+	ServerVersion string            `json:"server_version"`
+	LatencyMs     int64             `json:"latency_ms"`
+	TunnelActive  bool              `json:"tunnel_active"`
+	Message       string            `json:"message"`
+	Logs          []string          `json:"logs,omitempty"`
+	HostKeyPrompt *SSHHostKeyPrompt `json:"host_key_prompt,omitempty"`
 }
 
 // DatabaseTableSummary describes a table or view inside a database/schema.

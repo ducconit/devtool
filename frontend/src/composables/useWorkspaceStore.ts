@@ -86,11 +86,15 @@ export interface ProjectWorkspace {
   path: string;
   branch: string;
   domain: string;
+  useHttps?: boolean;
   runtime: string;
   status: "running" | "idle";
   pinned: boolean;
   updatedAt: number;
   activeAgentId: string;
+  linkedDatabaseIds?: string[];
+  linkedServiceIds?: string[];
+  configSource?: string;
   agents: WorkspaceAgentSession[];
   cliHistory: string[];
   services: WorkspaceServiceItem[];
@@ -172,12 +176,17 @@ export interface GlobalServiceItem {
 }
 
 export interface AddProjectInput {
+  mode?: "quick" | "existing";
   name: string;
   code: string;
   domain: string;
+  useHttps?: boolean;
   path: string;
   branch: string;
   runtime: string;
+  linkedDatabaseIds?: string[];
+  linkedServiceIds?: string[];
+  configSource?: string;
 }
 
 const STORAGE_KEY = "devtool_workspaces_v1";
@@ -1376,10 +1385,58 @@ export function useWorkspaceStore() {
       .replace(/^-|-$/g, "") || `proj-${Date.now()}`;
     const uniqueId = projects.value.some((p) => p.id === slug) ? `${slug}-${Date.now().toString().slice(-4)}` : slug;
     const cleanCode = (input.code || input.name.slice(0, 2)).trim().toUpperCase().slice(0, 3) || "PR";
-    const domain = input.domain.trim() || `https://${uniqueId}.devtool.test`;
+
+    const useHttps = Boolean(input.useHttps);
+    const scheme = useHttps ? "https://" : "http://";
+    const strippedDomain = input.domain.trim().replace(/^https?:\/\//i, "");
+    const domain = `${scheme}${strippedDomain || `${uniqueId}.devtool.test`}`;
+
     const branch = input.branch.trim() || "main";
     const runtime = input.runtime.trim() || "Go 1.27";
     const path = input.path.trim() || `~/Workspace/${uniqueId}`;
+
+    const linkedDatabaseIds = Array.from(new Set((input.linkedDatabaseIds ?? []).filter(Boolean)));
+    const linkedServiceIds = Array.from(new Set((input.linkedServiceIds ?? []).filter(Boolean)));
+
+    const services: WorkspaceServiceItem[] = [
+      { id: `${uniqueId}-rt`, name: runtime, version: "latest", endpoint: ":8080", kind: "runtime", enabled: true },
+    ];
+    if (useHttps) {
+      services.push({ id: `${uniqueId}-tls`, name: "TLS", version: "local-ca", endpoint: "*.test", kind: "proxy", enabled: true });
+    }
+    for (const svcId of linkedServiceIds) {
+      const gSvc = globalServices.value.find((s) => s.id === svcId);
+      if (gSvc) {
+        services.push({
+          id: `${uniqueId}-${gSvc.id}`,
+          name: gSvc.name,
+          version: gSvc.version,
+          endpoint: gSvc.endpoint,
+          kind: gSvc.category === "database" ? "database" : gSvc.category === "search" ? "cache" : "proxy",
+          enabled: gSvc.enabled,
+        });
+      }
+    }
+
+    const dsns: WorkspaceDsnItem[] = [];
+    for (const dbId of linkedDatabaseIds) {
+      const dbConn = databaseConnections.value.find((d) => d.id === dbId);
+      if (dbConn) {
+        const rawDsn = dbConn.driver === "sqlite"
+          ? `sqlite://${dbConn.file_path || ""}`
+          : `${dbConn.driver}://${dbConn.username}@${dbConn.host}:${dbConn.port}/${dbConn.database}`;
+        dsns.push({
+          id: `${uniqueId}-db-${dbConn.id}`,
+          name: dbConn.name,
+          serviceType: dbConn.driver,
+          rawDsn,
+          environment: dbConn.ssh_enabled ? "ssh-tunnel" : "linked",
+          notes: `Linked from Databases (${dbConn.driver})`,
+        });
+      }
+    }
+
+    const configNote = input.configSource ? ` (${input.configSource})` : "";
 
     const newProject: ProjectWorkspace = {
       id: uniqueId,
@@ -1388,11 +1445,15 @@ export function useWorkspaceStore() {
       path,
       branch,
       domain,
+      useHttps,
       runtime,
       status: "running",
       pinned: false,
       updatedAt: Date.now(),
       activeAgentId: `${uniqueId}-agent`,
+      linkedDatabaseIds,
+      linkedServiceIds,
+      configSource: input.configSource,
       agents: [
         {
           id: `${uniqueId}-agent`,
@@ -1402,23 +1463,26 @@ export function useWorkspaceStore() {
           branch,
           uptime: "ready",
           lines: [
-            { kind: "info", text: `Initialized isolated workspace for ${input.name.trim()} (${branch})` },
+            { kind: "info", text: `Initialized isolated workspace for ${input.name.trim()} (${branch})${configNote}` },
             { kind: "success", text: `✓ Domain mapped to ${domain}` },
           ],
         },
       ],
       cliHistory: [
         `$ devtool-cli status --project ${uniqueId}`,
-        `Workspace ${input.name.trim()} ready (${runtime})`,
+        `Workspace ${input.name.trim()} ready (${runtime})${configNote}`,
       ],
-      services: [
-        { id: `${uniqueId}-rt`, name: runtime, version: "latest", endpoint: ":8080", kind: "runtime", enabled: true },
-        { id: `${uniqueId}-tls`, name: "TLS", version: "local-ca", endpoint: "*.test", kind: "proxy", enabled: true },
-      ],
-      dsns: [],
+      services,
+      dsns,
       vpsNodes: [],
       logs: [
-        { id: `${uniqueId}-l1`, timestamp: nowStamp(), level: "INFO", source: "workspace", message: `Created isolated workspace ${input.name.trim()}` },
+        {
+          id: `${uniqueId}-l1`,
+          timestamp: nowStamp(),
+          level: "INFO",
+          source: "workspace",
+          message: `Created isolated workspace ${input.name.trim()} -> ${domain}${configNote}`,
+        },
       ],
     };
 

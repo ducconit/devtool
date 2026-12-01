@@ -920,6 +920,7 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
 
   test("16. Databases Group & Studio: multi-driver SSH connection, schema explorer, records browser, SQL console, export & import", async ({ page }) => {
     let dbConnections: Array<Record<string, unknown>> = [];
+    let sshHostTrusted = false;
 
     await page.route("**/wails/runtime", async (route) => {
       const payload = route.request().postDataJSON() as {
@@ -945,8 +946,58 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
             latency_ms: 11,
             tunnel_active: Boolean(arg0.ssh_enabled),
             message: "Connection verified",
+            logs: [
+              "[+0ms] [ssh] Dialing bastion.prod.io:22...",
+              "[+42ms] [db] Ping succeeded (PostgreSQL 18.1)",
+            ],
           }),
         });
+      }
+      if (methodID === 2499116897) {
+        if (!sshHostTrusted) {
+          return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              connected: false,
+              server_version: "",
+              latency_ms: 9,
+              tunnel_active: false,
+              message: "SSH tunnel failed: ssh handshake with bastion.prod.io:22: ssh: handshake failed: knownhosts: key is unknown",
+              logs: [
+                "[+0ms] [ssh] Opening tunnel via ubuntu@bastion.prod.io:22 -> 10.0.0.15:5432",
+                "[+9ms] [ssh] Unknown host key for [bastion.prod.io]:22 (ssh-ed25519 SHA256:testfingerprint123) — not found in ~/.ssh/known_hosts",
+              ],
+              host_key_prompt: {
+                host: "[bastion.prod.io]:22",
+                key_type: "ssh-ed25519",
+                fingerprint: "SHA256:testfingerprint123",
+                public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest",
+                known_hosts_path: "~/.ssh/known_hosts",
+                mismatch: false,
+              },
+            }),
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            connected: true,
+            server_version: "SSH-2.0-OpenSSH_9.6p1",
+            latency_ms: 8,
+            tunnel_active: true,
+            message: "SSH connected to ubuntu@bastion.prod.io:22",
+            logs: [
+              "[+0ms] [ssh] Opening tunnel via ubuntu@bastion.prod.io:22 -> 10.0.0.15:5432",
+              "[+8ms] [ssh] SSH authentication succeeded (DB target not tested — use Test Connection to verify DB)",
+            ],
+          }),
+        });
+      }
+      if (methodID === 2177744659) {
+        sshHostTrusted = true;
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
       }
       if (methodID === 2245683478) {
         const arg0 = (payload?.args?.args?.[0] ?? {}) as Record<string, unknown>;
@@ -1064,16 +1115,61 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("sidebar-add-database-btn").click();
     await expect(page.getByTestId("db-connection-dialog")).toBeVisible();
 
+    const driverTrigger = page.getByTestId("db-conn-driver-select");
+    const driverTriggerInfo = await driverTrigger.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        tagName: el.tagName,
+        slot: el.getAttribute("data-slot"),
+        backgroundColor: cs.backgroundColor,
+        color: cs.color,
+      };
+    });
+    expect(driverTriggerInfo.tagName).not.toBe("SELECT");
+    expect(driverTriggerInfo.slot).toBe("select-trigger");
+    expect(driverTriggerInfo.backgroundColor).toBe("rgb(6, 10, 20)");
+    expect(driverTriggerInfo.color).toBe("rgb(248, 250, 252)");
+
+    // Verify custom Midnight Ice dropdown opens above the modal cleanly without OS native popup
+    await driverTrigger.click();
+    const driverMenu = page.locator('[data-slot="select-content"]');
+    await expect(driverMenu).toBeVisible();
+    const driverMenuBg = await driverMenu.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(driverMenuBg).toBe("rgb(11, 17, 32)");
+    await driverMenu.getByRole("option", { name: "PostgreSQL" }).click();
+    await expect(driverMenu).toBeHidden();
+
     await page.getByTestId("db-conn-name-input").fill("Prod SSH PG");
     await page.getByTestId("db-conn-host-input").fill("10.0.0.15");
     await page.getByTestId("db-conn-database-input").fill("app_prod");
+
+    // Verify PasswordInput show/hide toggle behavior
+    const dbPasswordInput = page.getByTestId("db-conn-password-input");
+    const dbPasswordToggle = dbPasswordInput.locator("..").locator('[data-slot="password-toggle"]');
+    await expect(dbPasswordInput).toHaveAttribute("type", "password");
+    await dbPasswordToggle.click();
+    await expect(dbPasswordInput).toHaveAttribute("type", "text");
+    await dbPasswordToggle.click();
+    await expect(dbPasswordInput).toHaveAttribute("type", "password");
+
     await page.getByTestId("db-conn-ssh-switch").click();
     await page.getByTestId("db-conn-ssh-host-input").fill("bastion.prod.io");
     await page.getByTestId("db-conn-ssh-user-input").fill("ubuntu");
 
+    // Verify dedicated Test SSH Tunnel button detects unknown known_hosts key -> offers Trust prompt -> retests cleanly
+    await page.getByTestId("db-test-ssh-btn").click();
+    await expect(page.getByTestId("db-ssh-hostkey-prompt")).toBeVisible();
+    await expect(page.getByTestId("db-ssh-hostkey-prompt")).toContainText("SHA256:testfingerprint123");
+    await page.getByTestId("db-trust-hostkey-btn").click();
+    await expect(page.getByTestId("db-ssh-test-result")).toContainText("SSH Connected");
+    await expect(page.getByTestId("db-ssh-test-result")).toContainText("SSH-2.0-OpenSSH_9.6p1");
+    await expect(page.getByTestId("db-ssh-test-logs")).toBeVisible();
+
     await page.getByTestId("db-test-connection-btn").click();
     await expect(page.getByTestId("db-test-result")).toContainText("PostgreSQL 18.1");
     await expect(page.getByTestId("db-test-result")).toContainText("SSH Tunnel");
+    await expect(page.getByTestId("db-test-logs")).toBeVisible();
+    await expect(page.getByTestId("db-test-logs")).toContainText("bastion.prod.io:22");
 
     await page.getByTestId("db-save-connection-btn").click();
     await expect(page.getByTestId("database-conn-row-db-prod-pg")).toBeVisible();
@@ -1109,5 +1205,102 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("db-import-content-textarea").fill("INSERT INTO users (email) VALUES ('new@prod.io');");
     await page.getByTestId("db-run-import-btn").click();
     await expect(page.getByTestId("db-import-result")).toContainText("Imported 2 statements");
+  });
+
+  test("17. Project Create: Quick vs Existing Folder with devtool.yml parsing, HTTP default domain & linked DBs/Services", async ({ page }) => {
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        args?: { methodID?: number; args?: unknown[] };
+      };
+      const methodID = payload?.args?.methodID;
+
+      if (methodID === 276908968) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            {
+              id: "db-shop-pg",
+              name: "Shop PostgreSQL",
+              driver: "postgres",
+              host: "127.0.0.1",
+              port: 5432,
+              username: "devtool",
+              password: "secret",
+              database: "shop_db",
+              ssh_enabled: false,
+              ssh_strict_host_key: false,
+              read_only: false,
+            },
+          ]),
+        });
+      }
+      if (methodID === 2999458843) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify("/home/dev/projects/awesome-shop"),
+        });
+      }
+      if (methodID === 1868042070) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            path: "/home/dev/projects/awesome-shop",
+            folder_name: "awesome-shop",
+            name: "awesome-shop",
+            code: "AW",
+            domain: "awesome-shop.devtool.test",
+            use_https: false,
+            branch: "feat/v2",
+            runtime: "Go + Vite",
+            database_refs: ["db-shop-pg"],
+            service_refs: ["postgres", "redis", "sockudo"],
+            has_config_file: true,
+            config_file_path: "/home/dev/projects/awesome-shop/devtool.yml",
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+
+    // 1. Quick create -> defaults to http:// (no HTTPS) + allows linking service
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("quick-app");
+    await expect(page.getByTestId("new-project-domain-input")).toHaveValue("quick-app.devtool.test");
+    await page.getByTestId("project-link-svc-global-redis").click();
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await expect(page.getByTestId("active-project-name")).toHaveText("quick-app");
+    await expect(page.getByTestId("active-project-domain")).toHaveText("http://quick-app.devtool.test");
+
+    // 2. Existing Folder mode -> pick folder -> auto-parse devtool.yml -> link DB & Services -> create
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("project-mode-existing").click();
+    await page.getByTestId("pick-project-dir-btn").click();
+
+    await expect(page.getByTestId("existing-project-path-input")).toHaveValue("/home/dev/projects/awesome-shop");
+    await expect(page.getByTestId("devtool-yml-badge")).toBeVisible();
+    await expect(page.getByTestId("new-project-name-input")).toHaveValue("awesome-shop");
+    await expect(page.getByTestId("new-project-domain-input")).toHaveValue("awesome-shop.devtool.test");
+
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await expect(page.getByTestId("active-project-name")).toHaveText("awesome-shop");
+    await expect(page.getByTestId("active-project-branch")).toHaveText("feat/v2");
+    await expect(page.getByTestId("active-project-domain")).toHaveText("http://awesome-shop.devtool.test");
+
+    const linkedCard = page.getByTestId("workspace-linked-resources");
+    await expect(linkedCard).toBeVisible();
+    await expect(linkedCard).toContainText("devtool.yml");
+    await expect(linkedCard).toContainText("Shop PostgreSQL");
+    await expect(linkedCard).toContainText("Sockudo");
+
+    // Clicking linked DB chip opens Database Studio
+    await page.getByTestId("linked-db-chip-db-shop-pg").click();
+    await expect(page.getByTestId("database-studio-view")).toBeVisible();
   });
 });

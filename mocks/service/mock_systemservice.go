@@ -106,3 +106,69 @@ func (_c *MockSystemService_GetStats_Call) RunAndReturn(run func(ctx context.Con
 	_c.Call.Return(run)
 	return _c
 }
+
+// InspectProjectDirectory provides a mock function for the type MockSystemService
+func (_mock *MockSystemService) InspectProjectDirectory(ctx context.Context, dirPath string) (domain.ProjectDirectoryInspection, error) {
+	ret := _mock.Called(ctx, dirPath)
+
+	if len(ret) == 0 {
+		panic("no return value specified for InspectProjectDirectory")
+	}
+
+	var r0 domain.ProjectDirectoryInspection
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (domain.ProjectDirectoryInspection, error)); ok {
+		return returnFunc(ctx, dirPath)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) domain.ProjectDirectoryInspection); ok {
+		r0 = returnFunc(ctx, dirPath)
+	} else {
+		r0 = ret.Get(0).(domain.ProjectDirectoryInspection)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, dirPath)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSystemService_InspectProjectDirectory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InspectProjectDirectory'
+type MockSystemService_InspectProjectDirectory_Call struct {
+	*mock.Call
+}
+
+// InspectProjectDirectory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - dirPath string
+func (_e *MockSystemService_Expecter) InspectProjectDirectory(ctx any, dirPath any) *MockSystemService_InspectProjectDirectory_Call {
+	return &MockSystemService_InspectProjectDirectory_Call{Call: _e.mock.On("InspectProjectDirectory", ctx, dirPath)}
+}
+
+func (_c *MockSystemService_InspectProjectDirectory_Call) Run(run func(ctx context.Context, dirPath string)) *MockSystemService_InspectProjectDirectory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSystemService_InspectProjectDirectory_Call) Return(projectDirectoryInspection domain.ProjectDirectoryInspection, err error) *MockSystemService_InspectProjectDirectory_Call {
+	_c.Call.Return(projectDirectoryInspection, err)
+	return _c
+}
+
+func (_c *MockSystemService_InspectProjectDirectory_Call) RunAndReturn(run func(ctx context.Context, dirPath string) (domain.ProjectDirectoryInspection, error)) *MockSystemService_InspectProjectDirectory_Call {
+	_c.Call.Return(run)
+	return _c
+}

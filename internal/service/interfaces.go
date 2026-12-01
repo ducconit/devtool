@@ -113,9 +113,10 @@ type ServerService interface {
 	DeleteServer(ctx context.Context, id string) error
 }
 
-// SystemService defines system-level resource and metrics operations.
+// SystemService defines system-level resource, metrics, and project directory inspection operations.
 type SystemService interface {
 	GetStats(ctx context.Context) (domain.SystemStats, error)
+	InspectProjectDirectory(ctx context.Context, dirPath string) (domain.ProjectDirectoryInspection, error)
 }
 
 // SettingsService defines operations for settings, container engine detection, and telemetry status.
@@ -203,6 +204,8 @@ type DatabaseClientService interface {
 	SaveDatabaseConnection(ctx context.Context, conn domain.DatabaseConnection) (*domain.DatabaseConnection, error)
 	DeleteDatabaseConnection(ctx context.Context, id string) error
 	TestDatabaseConnection(ctx context.Context, conn domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error)
+	TestDatabaseSSHTunnel(ctx context.Context, conn domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error)
+	TrustSSHHostKey(ctx context.Context, host string, publicKey string) error
 	ListDatabases(ctx context.Context, connID string) ([]string, error)
 	ListTables(ctx context.Context, connID string, database string) ([]domain.DatabaseTableSummary, error)
 	GetTableSchema(ctx context.Context, connID string, database string, schema string, table string) (domain.DatabaseTableSchema, error)

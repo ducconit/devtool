@@ -13,6 +13,13 @@ import {
   Info,
 } from "lucide-vue-next";
 import { toast } from "vue-sonner";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { NotificationSettings as NotificationSettingsModel } from "../../../bindings/devtool/internal/domain/models";
 
 const props = defineProps<{
@@ -284,15 +291,17 @@ function handleSendTest() {
         </div>
 
         <div class="flex items-center gap-2">
-          <select
-            v-model="testLevel"
-            class="px-2 py-1 rounded-md border border-border/60 bg-background text-xs text-foreground cursor-pointer focus:outline-hidden"
-          >
-            <option value="info">Info</option>
-            <option value="success">Success</option>
-            <option value="warning">Warning</option>
-            <option value="error">Error</option>
-          </select>
+          <Select v-model="testLevel">
+            <SelectTrigger size="sm" class="h-7 min-w-24 px-2 font-mono text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="info">Info</SelectItem>
+              <SelectItem value="success">Success</SelectItem>
+              <SelectItem value="warning">Warning</SelectItem>
+              <SelectItem value="error">Error</SelectItem>
+            </SelectContent>
+          </Select>
 
           <button
             type="button"

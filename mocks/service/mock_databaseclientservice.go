@@ -973,6 +973,135 @@ func (_c *MockDatabaseClientService_TestDatabaseConnection_Call) RunAndReturn(ru
 	return _c
 }
 
+// TestDatabaseSSHTunnel provides a mock function for the type MockDatabaseClientService
+func (_mock *MockDatabaseClientService) TestDatabaseSSHTunnel(ctx context.Context, conn domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error) {
+	ret := _mock.Called(ctx, conn)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TestDatabaseSSHTunnel")
+	}
+
+	var r0 domain.DatabaseConnectionTestResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error)); ok {
+		return returnFunc(ctx, conn)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.DatabaseConnection) domain.DatabaseConnectionTestResult); ok {
+		r0 = returnFunc(ctx, conn)
+	} else {
+		r0 = ret.Get(0).(domain.DatabaseConnectionTestResult)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.DatabaseConnection) error); ok {
+		r1 = returnFunc(ctx, conn)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDatabaseClientService_TestDatabaseSSHTunnel_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TestDatabaseSSHTunnel'
+type MockDatabaseClientService_TestDatabaseSSHTunnel_Call struct {
+	*mock.Call
+}
+
+// TestDatabaseSSHTunnel is a helper method to define mock.On call
+//   - ctx context.Context
+//   - conn domain.DatabaseConnection
+func (_e *MockDatabaseClientService_Expecter) TestDatabaseSSHTunnel(ctx any, conn any) *MockDatabaseClientService_TestDatabaseSSHTunnel_Call {
+	return &MockDatabaseClientService_TestDatabaseSSHTunnel_Call{Call: _e.mock.On("TestDatabaseSSHTunnel", ctx, conn)}
+}
+
+func (_c *MockDatabaseClientService_TestDatabaseSSHTunnel_Call) Run(run func(ctx context.Context, conn domain.DatabaseConnection)) *MockDatabaseClientService_TestDatabaseSSHTunnel_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.DatabaseConnection
+		if args[1] != nil {
+			arg1 = args[1].(domain.DatabaseConnection)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDatabaseClientService_TestDatabaseSSHTunnel_Call) Return(databaseConnectionTestResult domain.DatabaseConnectionTestResult, err error) *MockDatabaseClientService_TestDatabaseSSHTunnel_Call {
+	_c.Call.Return(databaseConnectionTestResult, err)
+	return _c
+}
+
+func (_c *MockDatabaseClientService_TestDatabaseSSHTunnel_Call) RunAndReturn(run func(ctx context.Context, conn domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error)) *MockDatabaseClientService_TestDatabaseSSHTunnel_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// TrustSSHHostKey provides a mock function for the type MockDatabaseClientService
+func (_mock *MockDatabaseClientService) TrustSSHHostKey(ctx context.Context, host string, publicKey string) error {
+	ret := _mock.Called(ctx, host, publicKey)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TrustSSHHostKey")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, host, publicKey)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockDatabaseClientService_TrustSSHHostKey_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TrustSSHHostKey'
+type MockDatabaseClientService_TrustSSHHostKey_Call struct {
+	*mock.Call
+}
+
+// TrustSSHHostKey is a helper method to define mock.On call
+//   - ctx context.Context
+//   - host string
+//   - publicKey string
+func (_e *MockDatabaseClientService_Expecter) TrustSSHHostKey(ctx any, host any, publicKey any) *MockDatabaseClientService_TrustSSHHostKey_Call {
+	return &MockDatabaseClientService_TrustSSHHostKey_Call{Call: _e.mock.On("TrustSSHHostKey", ctx, host, publicKey)}
+}
+
+func (_c *MockDatabaseClientService_TrustSSHHostKey_Call) Run(run func(ctx context.Context, host string, publicKey string)) *MockDatabaseClientService_TrustSSHHostKey_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDatabaseClientService_TrustSSHHostKey_Call) Return(err error) *MockDatabaseClientService_TrustSSHHostKey_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockDatabaseClientService_TrustSSHHostKey_Call) RunAndReturn(run func(ctx context.Context, host string, publicKey string) error) *MockDatabaseClientService_TrustSSHHostKey_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateTableRow provides a mock function for the type MockDatabaseClientService
 func (_mock *MockDatabaseClientService) UpdateTableRow(ctx context.Context, req domain.DatabaseRowMutationRequest) (int64, error) {
 	ret := _mock.Called(ctx, req)

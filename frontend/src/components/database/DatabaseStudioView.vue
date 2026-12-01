@@ -23,10 +23,21 @@ import {
   TerminalSquare,
   Columns3,
   Rows3,
+  Loader2,
+  XCircle,
+  Terminal,
+  X,
+  ShieldCheck,
+  AlertTriangle,
 } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DB_CONNECT_TIMEOUT_MS,
+  extractErrorMessage,
+  withTimeout,
+} from "@/components/database/dbError";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +46,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import DatabaseImportExportDialog from "@/components/database/DatabaseImportExportDialog.vue";
 import { useWorkspaceStore } from "@/composables/useWorkspaceStore";
 import {
@@ -46,12 +64,15 @@ import {
   InsertTableRow,
   DeleteTableRow,
   TestDatabaseConnection,
+  TestDatabaseSSHTunnel,
+  TrustSSHHostKey,
 } from "../../../bindings/devtool/internal/bridge/devtoolservice";
 import type {
   DatabaseConnection,
   DatabaseTableSummary,
   DatabaseTableSchema,
   DatabaseQueryResult,
+  SSHHostKeyPrompt,
 } from "../../../bindings/devtool/internal/domain/models";
 
 const emit = defineEmits<{
@@ -72,6 +93,14 @@ const tableFilter = ref("");
 const selectedTable = ref("");
 const selectedSchemaName = ref("");
 const loadingTables = ref(false);
+const connectionStatus = ref<"idle" | "connecting" | "connected" | "error">("idle");
+const connectionError = ref("");
+const connectionLogs = ref<string[]>([]);
+const showConnectionLogs = ref(false);
+const testingQuick = ref(false);
+const testingSSH = ref(false);
+const hostKeyPrompt = ref<SSHHostKeyPrompt | null>(null);
+const trustingHostKey = ref(false);
 
 // Table Schema
 const tableSchema = ref<DatabaseTableSchema | null>(null);
@@ -126,6 +155,8 @@ async function loadDatabasesAndTables() {
   if (!conn) return;
 
   if (!backendDatabasesReady.value) {
+    connectionStatus.value = "connected";
+    connectionError.value = "";
     const dbName = conn.driver === "sqlite" ? "main" : (conn.database || "devtool");
     databases.value = [dbName];
     selectedDatabase.value = dbName;
@@ -140,8 +171,14 @@ async function loadDatabasesAndTables() {
   }
 
   loadingTables.value = true;
+  connectionStatus.value = "connecting";
+  connectionError.value = "";
   try {
-    const dbList = await ListDatabases(conn.id);
+    const dbList = await withTimeout(
+      ListDatabases(conn.id),
+      DB_CONNECT_TIMEOUT_MS,
+      "Database connection timed out after 30s",
+    );
     if (Array.isArray(dbList) && dbList.length > 0) {
       databases.value = dbList;
       if (!selectedDatabase.value || !dbList.includes(selectedDatabase.value)) {
@@ -153,7 +190,14 @@ async function loadDatabasesAndTables() {
     }
     await loadTablesForDatabase(selectedDatabase.value);
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : "Failed to connect to database");
+    const msg = extractErrorMessage(err, "Failed to connect to database");
+    connectionStatus.value = "error";
+    connectionError.value = msg;
+    connectionLogs.value = [
+      ...connectionLogs.value,
+      `[${new Date().toLocaleTimeString()}] [error] ${msg}`,
+    ].slice(-50);
+    toast.error(msg);
   } finally {
     loadingTables.value = false;
   }
@@ -164,8 +208,14 @@ async function loadTablesForDatabase(dbName: string) {
   if (!conn) return;
   loadingTables.value = true;
   try {
-    const list = await ListTables(conn.id, dbName);
+    const list = await withTimeout(
+      ListTables(conn.id, dbName),
+      DB_CONNECT_TIMEOUT_MS,
+      "Listing database tables timed out after 30s",
+    );
     tables.value = Array.isArray(list) ? list : [];
+    connectionStatus.value = "connected";
+    connectionError.value = "";
     if (tables.value.length > 0) {
       const stillExists = tables.value.find((t) => t.name === selectedTable.value);
       await selectTable(stillExists ?? tables.value[0]);
@@ -176,7 +226,14 @@ async function loadTablesForDatabase(dbName: string) {
       recordsResult.value = null;
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : "Failed to list tables");
+    const msg = extractErrorMessage(err, "Failed to list tables");
+    connectionStatus.value = "error";
+    connectionError.value = msg;
+    connectionLogs.value = [
+      ...connectionLogs.value,
+      `[${new Date().toLocaleTimeString()}] [error] ${msg}`,
+    ].slice(-50);
+    toast.error(msg);
   } finally {
     loadingTables.value = false;
   }
@@ -230,7 +287,7 @@ async function loadSchema() {
       selectedTable.value,
     );
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : "Failed to inspect table schema");
+    toast.error(extractErrorMessage(err, "Failed to inspect table schema"));
   } finally {
     loadingSchema.value = false;
   }
@@ -272,7 +329,7 @@ async function loadRecords() {
       filter_value: filterValue.value || undefined,
     });
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : "Failed to fetch table records");
+    toast.error(extractErrorMessage(err, "Failed to fetch table records"));
   } finally {
     loadingRecords.value = false;
   }
@@ -335,7 +392,7 @@ async function handleInsertRow() {
     toast.success("Row inserted");
     await loadRecords();
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : "Failed to insert row");
+    toast.error(extractErrorMessage(err, "Failed to insert row"));
   } finally {
     insertingRow.value = false;
   }
@@ -370,7 +427,7 @@ async function handleDeleteRow(row: unknown[]) {
     toast.success("Row deleted");
     await loadRecords();
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : "Failed to delete row");
+    toast.error(extractErrorMessage(err, "Failed to delete row"));
   }
 }
 
@@ -409,7 +466,7 @@ async function handleRunQuery() {
       void loadTablesForDatabase(selectedDatabase.value);
     }
   } catch (err) {
-    queryError.value = err instanceof Error ? err.message : String(err);
+    queryError.value = extractErrorMessage(err, "Failed to execute SQL query");
   } finally {
     runningQuery.value = false;
   }
@@ -439,15 +496,124 @@ function exportQueryResultCSV() {
 async function handleQuickTest() {
   const conn = activeConn.value;
   if (!conn) return;
+  testingQuick.value = true;
   try {
     if (!backendDatabasesReady.value) {
+      connectionStatus.value = "connected";
+      connectionError.value = "";
+      connectionLogs.value = [
+        "[+0ms] [db] Preview mode: skipping live socket dial",
+        "[+4ms] [db] Connection verified (preview)",
+      ];
+      showConnectionLogs.value = true;
       toast.success(`Connected to ${conn.name} (preview)`);
       return;
     }
-    const res = await TestDatabaseConnection(conn);
-    toast.success(`${conn.name}: ${res.server_version} (${res.latency_ms}ms)`);
+    const res = await withTimeout(
+      TestDatabaseConnection(conn),
+      DB_CONNECT_TIMEOUT_MS,
+      "Connection test timed out after 30s",
+    );
+    connectionLogs.value = res.logs ?? [];
+    showConnectionLogs.value = true;
+    hostKeyPrompt.value = res.host_key_prompt ?? null;
+    if (res.connected) {
+      connectionStatus.value = "connected";
+      connectionError.value = "";
+      hostKeyPrompt.value = null;
+      toast.success(`${conn.name}: ${res.server_version} (${res.latency_ms}ms)`);
+    } else {
+      const msg = res.message || "Connection test failed";
+      connectionStatus.value = "error";
+      connectionError.value = msg;
+      toast.error(msg);
+    }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : "Connection test failed");
+    const msg = extractErrorMessage(err, "Connection test failed");
+    connectionStatus.value = "error";
+    connectionError.value = msg;
+    connectionLogs.value = [
+      ...connectionLogs.value,
+      `[${new Date().toLocaleTimeString()}] [error] ${msg}`,
+    ].slice(-50);
+    showConnectionLogs.value = true;
+    toast.error(msg);
+  } finally {
+    testingQuick.value = false;
+  }
+}
+
+async function copyStudioLogs() {
+  if (connectionLogs.value.length === 0) return;
+  try {
+    await navigator.clipboard.writeText(connectionLogs.value.join("\n"));
+    toast.success("Copied connection logs");
+  } catch {
+    toast.error("Failed to copy connection logs");
+  }
+}
+
+async function handleQuickTestSSH() {
+  const conn = activeConn.value;
+  if (!conn || !conn.ssh_enabled || conn.driver === "sqlite") return;
+  testingSSH.value = true;
+  try {
+    if (!backendDatabasesReady.value) {
+      connectionLogs.value = [
+        `[+0ms] [ssh] Preview mode: skipping live SSH dial to ${conn.ssh_host}:${conn.ssh_port}`,
+        `[+4ms] [ssh] SSH authentication succeeded`,
+      ];
+      showConnectionLogs.value = true;
+      toast.success(`SSH connected to ${conn.ssh_host}:${conn.ssh_port} (preview)`);
+      return;
+    }
+    const res = await withTimeout(
+      TestDatabaseSSHTunnel(conn),
+      DB_CONNECT_TIMEOUT_MS,
+      "SSH tunnel test timed out after 30s",
+    );
+    connectionLogs.value = res.logs ?? [];
+    showConnectionLogs.value = true;
+    hostKeyPrompt.value = res.host_key_prompt ?? null;
+    if (res.connected) {
+      hostKeyPrompt.value = null;
+      toast.success(`SSH Connected (${res.latency_ms}ms) -> ${conn.ssh_host}:${conn.ssh_port}`);
+    } else {
+      const msg = res.message || "SSH config failed";
+      connectionStatus.value = "error";
+      connectionError.value = msg;
+      toast.error(msg);
+    }
+  } catch (err) {
+    const msg = extractErrorMessage(err, "SSH tunnel test failed");
+    connectionStatus.value = "error";
+    connectionError.value = msg;
+    connectionLogs.value = [
+      ...connectionLogs.value,
+      `[${new Date().toLocaleTimeString()}] [error] ${msg}`,
+    ].slice(-50);
+    showConnectionLogs.value = true;
+    toast.error(msg);
+  } finally {
+    testingSSH.value = false;
+  }
+}
+
+async function handleTrustStudioHostKey() {
+  const prompt = hostKeyPrompt.value;
+  if (!prompt || prompt.mismatch) return;
+  trustingHostKey.value = true;
+  try {
+    if (backendDatabasesReady.value) {
+      await TrustSSHHostKey(prompt.host, prompt.public_key);
+    }
+    toast.success(`Trusted ${prompt.host} and added to known_hosts`);
+    hostKeyPrompt.value = null;
+    await loadDatabasesAndTables();
+  } catch (err) {
+    toast.error(extractErrorMessage(err, "Failed to add host key to known_hosts"));
+  } finally {
+    trustingHostKey.value = false;
   }
 }
 
@@ -467,7 +633,7 @@ async function copyDDL() {
 }
 
 watch(
-  () => [activeConn.value?.id, backendDatabasesReady.value] as const,
+  () => [activeConn.value?.id, activeConn.value?.updated_at, backendDatabasesReady.value] as const,
   ([connId]) => {
     if (!connId) return;
     selectedDatabase.value = "";
@@ -476,6 +642,11 @@ watch(
     recordsResult.value = null;
     queryResult.value = null;
     queryError.value = "";
+    connectionStatus.value = "idle";
+    connectionError.value = "";
+    connectionLogs.value = [];
+    showConnectionLogs.value = false;
+    hostKeyPrompt.value = null;
     void loadDatabasesAndTables();
   },
   { immediate: true },
@@ -525,21 +696,66 @@ watch(
 
           <div v-if="databases.length > 0" class="flex items-center gap-1.5 ml-2">
             <span class="text-[11px] font-mono text-muted-foreground">DB:</span>
-            <select
-              :value="selectedDatabase"
-              data-testid="db-database-select"
-              class="h-7 px-2 rounded bg-[#060A14] border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
-              @change="handleDatabaseSwitch(($event.target as HTMLSelectElement).value)"
+            <Select
+              :model-value="selectedDatabase"
+              @update:model-value="(val) => { const next = String(val ?? ''); if (next) handleDatabaseSwitch(next); }"
             >
-              <option v-for="d in databases" :key="d" :value="d">{{ d }}</option>
-            </select>
+              <SelectTrigger
+                data-testid="db-database-select"
+                size="sm"
+                class="h-7 min-w-28 px-2 font-mono text-xs"
+              >
+                <SelectValue placeholder="Database" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="d in databases.filter(Boolean)" :key="d" :value="d">
+                  {{ d }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
-          <Button type="button" size="sm" variant="outline" class="h-7 px-2 text-xs font-mono border-border cursor-pointer" @click="handleQuickTest">
-            <PlugZap class="w-3 h-3 mr-1" />
-            Test
+          <Button
+            v-if="activeConn.ssh_enabled && activeConn.driver !== 'sqlite'"
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="db-studio-test-ssh-btn"
+            :disabled="testingSSH || testingQuick"
+            class="h-7 px-2 text-xs font-mono border-amber-500/40 text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+            @click="handleQuickTestSSH"
+          >
+            <Loader2 v-if="testingSSH" class="w-3 h-3 mr-1 animate-spin" />
+            <Lock v-else class="w-3 h-3 mr-1" />
+            {{ testingSSH ? "Testing SSH..." : "Test SSH" }}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            :disabled="testingQuick || testingSSH"
+            class="h-7 px-2 text-xs font-mono border-border cursor-pointer"
+            @click="handleQuickTest"
+          >
+            <Loader2 v-if="testingQuick" class="w-3 h-3 mr-1 animate-spin" />
+            <PlugZap v-else class="w-3 h-3 mr-1" />
+            {{ testingQuick ? "Testing..." : "Test" }}
+          </Button>
+          <Button
+            v-if="connectionLogs.length > 0"
+            type="button"
+            size="sm"
+            variant="outline"
+            :class="[
+              'h-7 px-2 text-xs font-mono border-border cursor-pointer',
+              showConnectionLogs && 'border-primary/40 text-primary'
+            ]"
+            @click="showConnectionLogs = !showConnectionLogs"
+          >
+            <Terminal class="w-3 h-3 mr-1" />
+            Logs
           </Button>
           <Button type="button" size="sm" variant="outline" class="h-7 px-2 text-xs font-mono border-border cursor-pointer" @click="emit('edit-connection', activeConn)">
             <Settings class="w-3 h-3 mr-1" />
@@ -579,6 +795,172 @@ watch(
           </Button>
         </div>
       </header>
+
+      <!-- Live Connection Progress Bar -->
+      <div
+        v-if="connectionStatus === 'connecting'"
+        data-testid="db-studio-connecting-bar"
+        class="px-4 py-1.5 border-b border-primary/30 bg-primary/10 text-primary font-mono text-xs flex items-center gap-2 shrink-0"
+      >
+        <Loader2 class="w-3.5 h-3.5 shrink-0 animate-spin" />
+        <span class="truncate">
+          {{
+            activeConn.ssh_enabled && activeConn.driver !== "sqlite"
+              ? `Connecting via SSH ${activeConn.ssh_host}:${activeConn.ssh_port} -> ${activeConn.host}:${activeConn.port}... (timeout 25s)`
+              : `Connecting to ${activeConn.driver === "sqlite" ? activeConn.file_path : `${activeConn.host}:${activeConn.port}`}... (timeout 25s)`
+          }}
+        </span>
+      </div>
+
+      <!-- Persistent Connection Error Banner -->
+      <div
+        v-if="connectionError"
+        data-testid="db-studio-error-banner"
+        class="px-4 py-2 border-b border-rose-500/40 bg-rose-500/10 text-rose-200 font-mono text-xs flex flex-wrap items-center justify-between gap-2 shrink-0"
+      >
+        <div class="flex items-start gap-2 min-w-0 flex-1">
+          <XCircle class="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+          <span class="break-all">{{ connectionError }}</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            class="h-6 px-2 text-[11px] font-mono border-rose-400/40 text-rose-100 hover:bg-rose-500/20 cursor-pointer"
+            @click="loadDatabasesAndTables"
+          >
+            Retry
+          </Button>
+          <Button
+            v-if="activeConn.ssh_enabled && activeConn.driver !== 'sqlite'"
+            type="button"
+            size="sm"
+            variant="outline"
+            :disabled="testingSSH || testingQuick"
+            class="h-6 px-2 text-[11px] font-mono border-amber-400/40 text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+            @click="handleQuickTestSSH"
+          >
+            {{ testingSSH ? "Testing SSH..." : "Test SSH" }}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            :disabled="testingQuick || testingSSH"
+            class="h-6 px-2 text-[11px] font-mono border-rose-400/40 text-rose-100 hover:bg-rose-500/20 cursor-pointer"
+            @click="handleQuickTest"
+          >
+            {{ testingQuick ? "Testing..." : "Diagnose (Test)" }}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            class="h-6 px-2 text-[11px] font-mono border-rose-400/40 text-rose-100 hover:bg-rose-500/20 cursor-pointer"
+            @click="emit('edit-connection', activeConn)"
+          >
+            Edit
+          </Button>
+          <Button
+            v-if="connectionLogs.length > 0"
+            type="button"
+            size="sm"
+            variant="outline"
+            class="h-6 px-2 text-[11px] font-mono border-rose-400/40 text-rose-100 hover:bg-rose-500/20 cursor-pointer"
+            @click="showConnectionLogs = !showConnectionLogs"
+          >
+            Logs
+          </Button>
+        </div>
+      </div>
+
+      <!-- Interactive SSH Host Key Prompt in Studio -->
+      <div
+        v-if="hostKeyPrompt"
+        data-testid="db-studio-hostkey-prompt"
+        :class="[
+          'px-4 py-2 border-b font-mono text-xs flex flex-wrap items-center justify-between gap-2 shrink-0',
+          hostKeyPrompt.mismatch
+            ? 'border-rose-500/60 bg-rose-950/50 text-rose-200'
+            : 'border-amber-500/50 bg-amber-950/30 text-amber-100'
+        ]"
+      >
+        <div class="space-y-0.5 min-w-0 flex-1">
+          <div class="font-bold flex items-center gap-1.5">
+            <ShieldCheck v-if="!hostKeyPrompt.mismatch" class="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <AlertTriangle v-else class="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            <span>
+              {{
+                hostKeyPrompt.mismatch
+                  ? "SECURITY WARNING: SSH Host Key Mismatch!"
+                  : `Unknown SSH Host Key for ${hostKeyPrompt.host} (${hostKeyPrompt.key_type})`
+              }}
+            </span>
+          </div>
+          <div class="text-[11px] opacity-90 break-all">
+            Fingerprint: <span class="text-amber-300 font-semibold">{{ hostKeyPrompt.fingerprint }}</span>
+            • File: {{ hostKeyPrompt.known_hosts_path || "~/.ssh/known_hosts" }}
+          </div>
+        </div>
+        <Button
+          v-if="!hostKeyPrompt.mismatch"
+          type="button"
+          size="sm"
+          variant="outline"
+          :disabled="trustingHostKey"
+          class="h-7 px-2.5 border-amber-400/50 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30 font-mono text-[11px] cursor-pointer shrink-0"
+          @click="handleTrustStudioHostKey"
+        >
+          <Loader2 v-if="trustingHostKey" class="w-3 h-3 mr-1 animate-spin" />
+          <ShieldCheck v-else class="w-3 h-3 mr-1" />
+          {{ trustingHostKey ? "Trusting..." : "Trust & Add to known_hosts & Retry" }}
+        </Button>
+      </div>
+
+      <!-- Collapsible Diagnostic Logs Panel -->
+      <div
+        v-if="showConnectionLogs && connectionLogs.length > 0"
+        data-testid="db-studio-logs-panel"
+        class="px-4 py-2 border-b border-border bg-[#060A14] font-mono text-[11px] text-slate-300 shrink-0"
+      >
+        <div class="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-border/60 text-[10px] text-muted-foreground">
+          <span class="flex items-center gap-1 uppercase tracking-wider">
+            <Terminal class="w-3 h-3 text-primary" />
+            Database &amp; SSH Diagnostic Logs
+          </span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 hover:text-foreground cursor-pointer"
+              @click="copyStudioLogs"
+            >
+              <Copy class="w-3 h-3" />
+              Copy
+            </button>
+            <button
+              type="button"
+              aria-label="Close logs"
+              class="hover:text-foreground cursor-pointer"
+              @click="showConnectionLogs = false"
+            >
+              <X class="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+        <div class="max-h-32 overflow-y-auto space-y-0.5">
+          <div
+            v-for="(line, idx) in connectionLogs"
+            :key="idx"
+            :class="[
+              'break-all leading-relaxed',
+              line.includes('[error]') ? 'text-rose-300' : line.includes('[warn]') ? 'text-amber-300' : 'text-slate-300'
+            ]"
+          >
+            {{ line }}
+          </div>
+        </div>
+      </div>
 
       <!-- Main Split: Schema Explorer + Studio Workspace -->
       <div class="flex-1 flex min-h-0 overflow-hidden">
@@ -681,13 +1063,24 @@ watch(
             <!-- Filter & Insert Bar -->
             <div class="px-4 py-2 border-b border-border/70 bg-[#060A14]/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
               <form class="flex flex-wrap items-center gap-2" @submit.prevent="page = 1; loadRecords()">
-                <select
-                  v-model="filterColumn"
-                  class="h-7 px-2 rounded bg-[#060A14] border border-border font-mono text-xs text-foreground"
+                <Select
+                  :model-value="filterColumn || '__all__'"
+                  @update:model-value="(val) => { filterColumn = val === '__all__' ? '' : String(val ?? ''); }"
                 >
-                  <option value="">All columns</option>
-                  <option v-for="col in (recordsResult?.columns ?? [])" :key="col" :value="col">{{ col }}</option>
-                </select>
+                  <SelectTrigger size="sm" class="h-7 min-w-32 px-2 font-mono text-xs">
+                    <SelectValue placeholder="All columns" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All columns</SelectItem>
+                    <SelectItem
+                      v-for="col in (recordsResult?.columns ?? []).filter(Boolean)"
+                      :key="col"
+                      :value="col"
+                    >
+                      {{ col }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
                 <input
                   v-model="filterValue"
                   type="text"
@@ -783,15 +1176,19 @@ watch(
             <div class="px-4 py-1.5 border-t border-border bg-[#0B1120] flex items-center justify-between text-[11px] font-mono text-muted-foreground shrink-0">
               <span>{{ recordsResult?.message || "0 rows" }}</span>
               <div class="flex items-center gap-2">
-                <select
-                  :value="pageSize"
-                  class="h-6 px-1.5 rounded bg-[#060A14] border border-border text-[11px]"
-                  @change="pageSize = Number(($event.target as HTMLSelectElement).value); page = 1; loadRecords()"
+                <Select
+                  :model-value="String(pageSize)"
+                  @update:model-value="(val) => { pageSize = Number(val ?? 50); page = 1; loadRecords(); }"
                 >
-                  <option :value="50">50 / page</option>
-                  <option :value="100">100 / page</option>
-                  <option :value="200">200 / page</option>
-                </select>
+                  <SelectTrigger size="sm" class="h-6 min-w-24 px-1.5 font-mono text-[11px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="50">50 / page</SelectItem>
+                    <SelectItem value="100">100 / page</SelectItem>
+                    <SelectItem value="200">200 / page</SelectItem>
+                  </SelectContent>
+                </Select>
                 <button
                   type="button"
                   :disabled="page <= 1"

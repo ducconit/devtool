@@ -124,6 +124,8 @@ export interface DatabaseConnectionTestResult {
     "latency_ms": number;
     "tunnel_active": boolean;
     "message": string;
+    "logs"?: string[] | null;
+    "host_key_prompt"?: SSHHostKeyPrompt | null;
 }
 
 /**
@@ -470,6 +472,36 @@ export interface NotificationSettings {
      * Optional Discord, Telegram, or custom webhook
      */
     "webhook_url": string;
+}
+
+/**
+ * ProjectDirectoryInspection captures auto-detected workspace metadata and parsed devtool.yml config.
+ */
+export interface ProjectDirectoryInspection {
+    "path": string;
+    "folder_name": string;
+    "name": string;
+    "code": string;
+    "domain": string;
+    "use_https": boolean;
+    "branch": string;
+    "runtime": string;
+    "database_refs": string[] | null;
+    "service_refs": string[] | null;
+    "has_config_file": boolean;
+    "config_file_path"?: string;
+}
+
+/**
+ * SSHHostKeyPrompt carries server host key metadata when strict known_hosts verification rejects an unknown or changed key.
+ */
+export interface SSHHostKeyPrompt {
+    "host": string;
+    "key_type": string;
+    "fingerprint": string;
+    "public_key": string;
+    "known_hosts_path": string;
+    "mismatch": boolean;
 }
 
 /**

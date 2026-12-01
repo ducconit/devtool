@@ -151,6 +151,10 @@ export function InsertTableRow(req: domain$0.DatabaseRowMutationRequest): $Cance
     return $Call.ByID(3434654539, req);
 }
 
+export function InspectProjectDirectory(dirPath: string): $CancellablePromise<domain$0.ProjectDirectoryInspection> {
+    return $Call.ByID(1868042070, dirPath);
+}
+
 export function ListAgents(): $CancellablePromise<domain$0.Agent[] | null> {
     return $Call.ByID(1012265264);
 }
@@ -201,6 +205,10 @@ export function MarkAllNotificationsAsRead(): $CancellablePromise<void> {
 
 export function MarkNotificationAsRead(id: string): $CancellablePromise<void> {
     return $Call.ByID(3357808448, id);
+}
+
+export function PickProjectDirectory(): $CancellablePromise<string> {
+    return $Call.ByID(2999458843);
 }
 
 export function PingServer(id: string): $CancellablePromise<string> {
@@ -259,12 +267,20 @@ export function TestDatabaseConnection(conn: domain$0.DatabaseConnection): $Canc
     return $Call.ByID(3945000447, conn);
 }
 
+export function TestDatabaseSSHTunnel(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnectionTestResult> {
+    return $Call.ByID(2499116897, conn);
+}
+
 export function ToggleService(id: string): $CancellablePromise<void> {
     return $Call.ByID(1817275897, id);
 }
 
 export function TriggerSockudoEvent(req: domain$0.SockudoTriggerRequest): $CancellablePromise<domain$0.SockudoTriggerResult> {
     return $Call.ByID(3855286428, req);
+}
+
+export function TrustSSHHostKey(host: string, publicKey: string): $CancellablePromise<void> {
+    return $Call.ByID(2177744659, host, publicKey);
 }
 
 export function UpdateManagedServiceConfig(cfg: domain$0.ManagedServiceConfig): $CancellablePromise<domain$0.ManagedServiceState | null> {

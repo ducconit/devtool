@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -30,8 +31,10 @@ import (
 
 const (
 	dbConnectionsConfigKey = "db_connections_v1"
-	dbPingTimeout          = 10 * time.Second
+	dbConnectTimeout       = 25 * time.Second
+	dbPingTimeout          = 20 * time.Second
 	dbQueryTimeout         = 30 * time.Second
+	dbVersionQueryTimeout  = 10 * time.Second
 	dbDefaultQueryLimit    = 1000
 	dbMaxQueryLimit        = 5000
 	dbDefaultPageSize      = 50
@@ -39,6 +42,41 @@ const (
 	dbMaxInlineExportBytes = 4 * 1024 * 1024
 	dbMaxImportFileBytes   = 50 * 1024 * 1024
 )
+
+type connTraceLogger struct {
+	mu    sync.Mutex
+	start time.Time
+	lines []string
+}
+
+func newConnTraceLogger() *connTraceLogger {
+	return &connTraceLogger{start: time.Now()}
+}
+
+func (l *connTraceLogger) Add(msg string) {
+	if l == nil || strings.TrimSpace(msg) == "" {
+		return
+	}
+	elapsed := time.Since(l.start).Milliseconds()
+	l.mu.Lock()
+	l.lines = append(l.lines, fmt.Sprintf("[+%dms] %s", elapsed, msg))
+	l.mu.Unlock()
+}
+
+func (l *connTraceLogger) Addf(format string, args ...any) {
+	l.Add(fmt.Sprintf(format, args...))
+}
+
+func (l *connTraceLogger) Lines() []string {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := make([]string, len(l.lines))
+	copy(out, l.lines)
+	return out
+}
 
 type cachedDBSession struct {
 	db        *sql.DB
@@ -186,7 +224,7 @@ func buildSQLDriverAndDSN(conn domain.DatabaseConnection, host string, port int,
 		}
 		q := url.Values{}
 		q.Set("sslmode", sslMode)
-		q.Set("connect_timeout", "10")
+		q.Set("connect_timeout", "20")
 		u.RawQuery = q.Encode()
 		return "pgx", u.String(), nil
 
@@ -198,9 +236,9 @@ func buildSQLDriverAndDSN(conn domain.DatabaseConnection, host string, port int,
 		cfg.Addr = fmt.Sprintf("%s:%d", host, port)
 		cfg.DBName = dbName
 		cfg.ParseTime = true
-		cfg.Timeout = 10 * time.Second
-		cfg.ReadTimeout = 30 * time.Second
-		cfg.WriteTimeout = 30 * time.Second
+		cfg.Timeout = dbPingTimeout
+		cfg.ReadTimeout = dbQueryTimeout
+		cfg.WriteTimeout = dbQueryTimeout
 		cfg.MultiStatements = false
 		if strings.EqualFold(conn.SSLMode, "require") || strings.EqualFold(conn.SSLMode, "true") {
 			cfg.TLSConfig = "true"
@@ -221,10 +259,26 @@ func buildSQLDriverAndDSN(conn domain.DatabaseConnection, host string, port int,
 	}
 }
 
-func openRawDBSession(ctx context.Context, conn domain.DatabaseConnection, targetDB string) (*sql.DB, *sshTunnel, error) {
+func openRawDBSessionWithLogs(ctx context.Context, conn domain.DatabaseConnection, targetDB string) (*sql.DB, *sshTunnel, []string, error) {
+	trace := newConnTraceLogger()
 	conn = normalizeDatabaseConnection(conn)
 	if err := conn.Validate(); err != nil {
-		return nil, nil, err
+		trace.Addf("[error] Validation failed: %v", err)
+		return nil, nil, trace.Lines(), err
+	}
+
+	connectCtx, cancel := context.WithTimeout(ctx, dbConnectTimeout)
+	defer cancel()
+
+	effectiveDB := strings.TrimSpace(targetDB)
+	if effectiveDB == "" {
+		effectiveDB = conn.Database
+	}
+	if conn.Driver == domain.DBDriverSQLite {
+		trace.Addf("[db] Opening sqlite file %q (timeout=%s)", conn.FilePath, dbConnectTimeout)
+	} else {
+		trace.Addf("[db] Connecting driver=%s target=%s:%d db=%q ssl=%q ssh=%t (timeout=%s)",
+			conn.Driver, conn.Host, conn.Port, effectiveDB, conn.SSLMode, conn.SSHEnabled, dbConnectTimeout)
 	}
 
 	dialHost := conn.Host
@@ -232,9 +286,11 @@ func openRawDBSession(ctx context.Context, conn domain.DatabaseConnection, targe
 	var tunnel *sshTunnel
 	if conn.SSHEnabled && conn.Driver != domain.DBDriverSQLite {
 		var err error
-		tunnel, err = openSSHTunnel(ctx, conn)
+		tunnel, err = openSSHTunnelWithOptions(connectCtx, conn, nil, trace.Add)
 		if err != nil {
-			return nil, nil, err
+			trace.Addf("[error] %v", err)
+			slog.Warn("database ssh tunnel failed", "connection", conn.Name, "ssh_host", conn.SSHHost, "ssh_port", conn.SSHPort, "error", err)
+			return nil, nil, trace.Lines(), err
 		}
 		dialHost, dialPort = tunnel.LocalHostPort()
 	}
@@ -244,7 +300,8 @@ func openRawDBSession(ctx context.Context, conn domain.DatabaseConnection, targe
 		if tunnel != nil {
 			_ = tunnel.Close()
 		}
-		return nil, nil, err
+		trace.Addf("[error] Build DSN failed: %v", err)
+		return nil, nil, trace.Lines(), err
 	}
 
 	db, err := sql.Open(driverName, dsn)
@@ -252,7 +309,10 @@ func openRawDBSession(ctx context.Context, conn domain.DatabaseConnection, targe
 		if tunnel != nil {
 			_ = tunnel.Close()
 		}
-		return nil, nil, fmt.Errorf("open %s connection: %w", conn.Driver, err)
+		wrapped := fmt.Errorf("open %s connection: %w", conn.Driver, err)
+		trace.Addf("[error] %v", wrapped)
+		slog.Warn("sql.Open failed", "driver", conn.Driver, "error", err)
+		return nil, nil, trace.Lines(), wrapped
 	}
 
 	if conn.Driver == domain.DBDriverSQLite {
@@ -264,22 +324,59 @@ func openRawDBSession(ctx context.Context, conn domain.DatabaseConnection, targe
 		db.SetConnMaxLifetime(10 * time.Minute)
 	}
 
-	pingCtx, cancel := context.WithTimeout(ctx, dbPingTimeout)
-	defer cancel()
+	if conn.Driver == domain.DBDriverSQLite {
+		trace.Add("[db] Verifying sqlite connection...")
+	} else {
+		trace.Addf("[db] Pinging %s via %s:%d (timeout=%s)...", conn.Driver, dialHost, dialPort, dbPingTimeout)
+	}
+
+	pingCtx, pingCancel := context.WithTimeout(connectCtx, dbPingTimeout)
+	defer pingCancel()
 	if err := db.PingContext(pingCtx); err != nil {
+		var fwdErr error
+		if tunnel != nil {
+			fwdErr = tunnel.LastForwardError()
+		}
 		_ = db.Close()
 		if tunnel != nil {
 			_ = tunnel.Close()
 		}
-		return nil, nil, fmt.Errorf("ping %s server: %w", conn.Driver, err)
+
+		var wrapped error
+		switch {
+		case fwdErr != nil:
+			wrapped = fmt.Errorf("ssh tunnel forward to %s:%d failed: %w (db ping: %v)", conn.Host, conn.Port, fwdErr, err)
+		case errors.Is(connectCtx.Err(), context.DeadlineExceeded) || errors.Is(pingCtx.Err(), context.DeadlineExceeded):
+			if conn.Driver == domain.DBDriverSQLite {
+				wrapped = fmt.Errorf("connection timed out after %s opening sqlite %q: %w", dbConnectTimeout, conn.FilePath, err)
+			} else {
+				wrapped = fmt.Errorf("connection timed out after %s while pinging %s (%s:%d): %w", dbConnectTimeout, conn.Driver, conn.Host, conn.Port, err)
+			}
+		default:
+			if conn.Driver == domain.DBDriverSQLite {
+				wrapped = fmt.Errorf("open sqlite %q: %w", conn.FilePath, err)
+			} else {
+				wrapped = fmt.Errorf("ping %s server (%s:%d): %w", conn.Driver, conn.Host, conn.Port, err)
+			}
+		}
+		trace.Addf("[error] %v", wrapped)
+		slog.Warn("database ping failed", "connection", conn.Name, "driver", conn.Driver, "host", conn.Host, "port", conn.Port, "ssh", conn.SSHEnabled, "error", wrapped)
+		return nil, nil, trace.Lines(), wrapped
 	}
+
+	trace.Add("[db] Ping succeeded")
 
 	if conn.Driver == domain.DBDriverSQLite {
-		_, _ = db.ExecContext(ctx, "PRAGMA busy_timeout = 5000;")
-		_, _ = db.ExecContext(ctx, "PRAGMA foreign_keys = ON;")
+		_, _ = db.ExecContext(connectCtx, "PRAGMA busy_timeout = 5000;")
+		_, _ = db.ExecContext(connectCtx, "PRAGMA foreign_keys = ON;")
 	}
 
-	return db, tunnel, nil
+	return db, tunnel, trace.Lines(), nil
+}
+
+func openRawDBSession(ctx context.Context, conn domain.DatabaseConnection, targetDB string) (*sql.DB, *sshTunnel, error) {
+	db, tunnel, _, err := openRawDBSessionWithLogs(ctx, conn, targetDB)
+	return db, tunnel, err
 }
 
 func (m *databaseClientManager) closeSessionsForConnLocked(connID string) {
@@ -340,8 +437,9 @@ func (m *databaseClientManager) getSessionDB(ctx context.Context, connID, target
 		m.mu.Unlock()
 	}
 
-	db, tunnel, err := openRawDBSession(ctx, conn, effectiveDB)
+	db, tunnel, _, err := openRawDBSessionWithLogs(ctx, conn, effectiveDB)
 	if err != nil {
+		slog.Warn("database session open failed", "connection_id", connID, "database", effectiveDB, "driver", conn.Driver, "ssh", conn.SSHEnabled, "error", err)
 		return domain.DatabaseConnection{}, nil, err
 	}
 
@@ -450,16 +548,27 @@ func (m *databaseClientManager) DeleteDatabaseConnection(ctx context.Context, id
 	return m.saveConnectionsLocked(ctx, next)
 }
 
+func extractHostKeyPrompt(err error) *domain.SSHHostKeyPrompt {
+	var hkErr *sshHostKeyVerificationError
+	if errors.As(err, &hkErr) {
+		p := hkErr.Prompt
+		return &p
+	}
+	return nil
+}
+
 func (m *databaseClientManager) TestDatabaseConnection(ctx context.Context, conn domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error) {
 	start := time.Now()
-	db, tunnel, err := openRawDBSession(ctx, conn, "")
+	db, tunnel, logs, err := openRawDBSessionWithLogs(ctx, conn, "")
 	if err != nil {
 		return domain.DatabaseConnectionTestResult{
-			Connected:    false,
-			LatencyMs:    time.Since(start).Milliseconds(),
-			TunnelActive: conn.SSHEnabled,
-			Message:      err.Error(),
-		}, err
+			Connected:     false,
+			LatencyMs:     time.Since(start).Milliseconds(),
+			TunnelActive:  conn.SSHEnabled,
+			Message:       err.Error(),
+			Logs:          logs,
+			HostKeyPrompt: extractHostKeyPrompt(err),
+		}, nil
 	}
 	defer db.Close()
 	if tunnel != nil {
@@ -471,18 +580,92 @@ func (m *databaseClientManager) TestDatabaseConnection(ctx context.Context, conn
 	if conn.Driver == domain.DBDriverSQLite {
 		query = "SELECT sqlite_version()"
 	}
-	_ = db.QueryRowContext(ctx, query).Scan(&version)
+	verCtx, verCancel := context.WithTimeout(ctx, dbVersionQueryTimeout)
+	defer verCancel()
+	if qErr := db.QueryRowContext(verCtx, query).Scan(&version); qErr != nil {
+		logs = append(logs, fmt.Sprintf("[+%dms] [warn] Version query failed: %v", time.Since(start).Milliseconds(), qErr))
+	}
 	if version == "" {
 		version = conn.Driver
 	}
 
+	latencyMs := time.Since(start).Milliseconds()
+	logs = append(logs, fmt.Sprintf("[+%dms] [db] Ready: %s", latencyMs, version))
+	slog.Info("database connection verified", "driver", conn.Driver, "ssh", tunnel != nil, "latency_ms", latencyMs)
+
 	return domain.DatabaseConnectionTestResult{
 		Connected:     true,
 		ServerVersion: version,
-		LatencyMs:     time.Since(start).Milliseconds(),
+		LatencyMs:     latencyMs,
 		TunnelActive:  tunnel != nil,
 		Message:       "Connection verified",
+		Logs:          logs,
 	}, nil
+}
+
+func (m *databaseClientManager) TestDatabaseSSHTunnel(ctx context.Context, conn domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error) {
+	start := time.Now()
+	trace := newConnTraceLogger()
+
+	conn.SSHEnabled = true
+	if strings.TrimSpace(conn.Name) == "" {
+		conn.Name = "SSH Tunnel Test"
+	}
+	if strings.TrimSpace(conn.Driver) == "" || strings.EqualFold(strings.TrimSpace(conn.Driver), domain.DBDriverSQLite) {
+		conn.Driver = domain.DBDriverPostgres
+	}
+	conn = normalizeDatabaseConnection(conn)
+	if err := conn.Validate(); err != nil {
+		trace.Addf("[error] Validation failed: %v", err)
+		return domain.DatabaseConnectionTestResult{
+			Connected:    false,
+			LatencyMs:    time.Since(start).Milliseconds(),
+			TunnelActive: false,
+			Message:      err.Error(),
+			Logs:         trace.Lines(),
+		}, nil
+	}
+
+	connectCtx, cancel := context.WithTimeout(ctx, dbConnectTimeout)
+	defer cancel()
+
+	// Stage 1: Bastion SSH dial + handshake + authentication
+	tunnel, err := openSSHTunnelWithOptions(connectCtx, conn, nil, trace.Add)
+	if err != nil {
+		trace.Addf("[error] SSH config/bastion failed: %v", err)
+		slog.Warn("database ssh tunnel test failed", "ssh_host", conn.SSHHost, "ssh_port", conn.SSHPort, "error", err)
+		return domain.DatabaseConnectionTestResult{
+			Connected:     false,
+			LatencyMs:     time.Since(start).Milliseconds(),
+			TunnelActive:  false,
+			Message:       fmt.Sprintf("SSH tunnel failed: %v", err),
+			Logs:          trace.Lines(),
+			HostKeyPrompt: extractHostKeyPrompt(err),
+		}, nil
+	}
+	defer tunnel.Close()
+
+	banner := tunnel.ServerVersion()
+	if banner != "" {
+		trace.Addf("[ssh] Server banner: %s", banner)
+	}
+
+	latencyMs := time.Since(start).Milliseconds()
+	trace.Add("[ssh] SSH authentication succeeded (DB target not tested — use Test Connection to verify DB)")
+	slog.Info("database ssh bastion verified", "ssh_host", conn.SSHHost, "ssh_port", conn.SSHPort, "latency_ms", latencyMs)
+
+	return domain.DatabaseConnectionTestResult{
+		Connected:     true,
+		ServerVersion: banner,
+		LatencyMs:     latencyMs,
+		TunnelActive:  true,
+		Message:       fmt.Sprintf("SSH connected to %s@%s:%d", conn.SSHUser, conn.SSHHost, conn.SSHPort),
+		Logs:          trace.Lines(),
+	}, nil
+}
+
+func (m *databaseClientManager) TrustSSHHostKey(_ context.Context, host string, publicKey string) error {
+	return trustSSHHostKey(host, publicKey)
 }
 
 func (m *databaseClientManager) CloseAll(_ context.Context) error {

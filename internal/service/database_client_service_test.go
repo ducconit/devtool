@@ -2,15 +2,21 @@ package service_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"errors"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"devtool/internal/domain"
 	"devtool/internal/service"
 	"devtool/internal/testutil"
+	"golang.org/x/crypto/ssh"
 )
 
 func TestDatabaseClientService_SQLiteWorkflowAndImportExport(t *testing.T) {
@@ -228,5 +234,176 @@ func TestDatabaseClientService_SQLiteWorkflowAndImportExport(t *testing.T) {
 	afterDel, err := svc2.ListDatabaseConnections(ctx)
 	if err != nil || len(afterDel) != 0 {
 		t.Fatalf("expected empty list after delete, got %+v err=%v", afterDel, err)
+	}
+}
+
+func TestDatabaseClientService_TestConnectionDiagnosticsAndFailure(t *testing.T) {
+	_, repo, _ := testutil.SetupTestDB(t)
+	ctx := context.Background()
+
+	svc := service.NewDatabaseClientService(repo)
+	defer func() { _ = svc.CloseAll(ctx) }()
+
+	// 1. Valid SQLite connection populates diagnostic Logs and returns nil error
+	sqlitePath := filepath.Join(t.TempDir(), "diag.db")
+	okRes, err := svc.TestDatabaseConnection(ctx, domain.DatabaseConnection{
+		Name:     "Diag SQLite",
+		Driver:   domain.DBDriverSQLite,
+		FilePath: sqlitePath,
+	})
+	if err != nil {
+		t.Fatalf("expected nil RPC error on valid TestDatabaseConnection, got: %v", err)
+	}
+	if !okRes.Connected || len(okRes.Logs) == 0 {
+		t.Fatalf("expected Connected=true and diagnostic logs, got: %+v", okRes)
+	}
+
+	// 2. Unreachable TCP port returns Connected=false, populated Message & Logs, and nil error for UI rendering
+	ln, listenErr := net.Listen("tcp", "127.0.0.1:0")
+	if listenErr != nil {
+		t.Fatalf("reserve ephemeral port: %v", listenErr)
+	}
+	host, portStr, _ := net.SplitHostPort(ln.Addr().String())
+	port, _ := strconv.Atoi(portStr)
+	_ = ln.Close()
+
+	failRes, err := svc.TestDatabaseConnection(ctx, domain.DatabaseConnection{
+		Name:     "Unreachable PG",
+		Driver:   domain.DBDriverPostgres,
+		Host:     host,
+		Port:     port,
+		Username: "postgres",
+		Database: "postgres",
+	})
+	if err != nil {
+		t.Fatalf("expected nil RPC error so frontend receives diagnostic logs, got: %v", err)
+	}
+	if failRes.Connected {
+		t.Fatalf("expected Connected=false on closed port, got: %+v", failRes)
+	}
+	if strings.TrimSpace(failRes.Message) == "" {
+		t.Fatalf("expected diagnostic failure Message, got empty in %+v", failRes)
+	}
+	if len(failRes.Logs) < 2 {
+		t.Fatalf("expected diagnostic step Logs on failure, got: %+v", failRes.Logs)
+	}
+}
+
+func TestDatabaseClientService_TestDatabaseSSHTunnel(t *testing.T) {
+	_, repo, _ := testutil.SetupTestDB(t)
+	ctx := context.Background()
+
+	svc := service.NewDatabaseClientService(repo)
+	defer func() { _ = svc.CloseAll(ctx) }()
+
+	// Closed DB port (SSH test should STILL succeed because TestDatabaseSSHTunnel checks SSH only)
+	closedLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen closed probe failed: %v", err)
+	}
+	host, closedPortStr, _ := net.SplitHostPort(closedLn.Addr().String())
+	closedPort, _ := strconv.Atoi(closedPortStr)
+	_ = closedLn.Close()
+
+	// Ephemeral embedded SSH bastion supporting password auth
+	_, hostPriv, _ := ed25519.GenerateKey(rand.Reader)
+	hostSigner, err := ssh.NewSignerFromKey(hostPriv)
+	if err != nil {
+		t.Fatalf("host signer failed: %v", err)
+	}
+	srvCfg := &ssh.ServerConfig{
+		PasswordCallback: func(c ssh.ConnMetadata, pass []byte) (*ssh.Permissions, error) {
+			if c.User() == "deploy" && string(pass) == "secret-pw" {
+				return &ssh.Permissions{}, nil
+			}
+			return nil, fmt.Errorf("bad credentials")
+		},
+	}
+	srvCfg.AddHostKey(hostSigner)
+
+	sshLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen ssh failed: %v", err)
+	}
+	defer sshLn.Close()
+	go func() {
+		for {
+			raw, aErr := sshLn.Accept()
+			if aErr != nil {
+				return
+			}
+			go func(nc net.Conn) {
+				_, chans, reqs, sErr := ssh.NewServerConn(nc, srvCfg)
+				if sErr != nil {
+					return
+				}
+				go ssh.DiscardRequests(reqs)
+				for ch := range chans {
+					_ = ch.Reject(ssh.UnknownChannelType, "unused")
+				}
+			}(raw)
+		}
+	}()
+	sshHost, sshPortStr, _ := net.SplitHostPort(sshLn.Addr().String())
+	sshPort, _ := strconv.Atoi(sshPortStr)
+
+	// 1. Valid SSH (even with unreachable DB target port) -> Connected=true, TunnelActive=true
+	okRes, err := svc.TestDatabaseSSHTunnel(ctx, domain.DatabaseConnection{
+		Name:        "Valid SSH",
+		Driver:      domain.DBDriverPostgres,
+		Host:        host,
+		Port:        closedPort,
+		SSHEnabled:  true,
+		SSHHost:     sshHost,
+		SSHPort:     sshPort,
+		SSHUser:     "deploy",
+		SSHAuthType: domain.SSHAuthPassword,
+		SSHPassword: "secret-pw",
+	})
+	if err != nil {
+		t.Fatalf("expected nil RPC error, got %v", err)
+	}
+	if !okRes.Connected || !okRes.TunnelActive || okRes.ServerVersion == "" || len(okRes.Logs) == 0 {
+		t.Fatalf("expected SSH Connected=true even when DB port closed, got %+v", okRes)
+	}
+
+	// 2. Bad SSH password -> Connected=false, TunnelActive=false
+	badAuthRes, err := svc.TestDatabaseSSHTunnel(ctx, domain.DatabaseConnection{
+		Name:        "Bad Auth SSH",
+		Driver:      domain.DBDriverPostgres,
+		Host:        host,
+		Port:        closedPort,
+		SSHEnabled:  true,
+		SSHHost:     sshHost,
+		SSHPort:     sshPort,
+		SSHUser:     "deploy",
+		SSHAuthType: domain.SSHAuthPassword,
+		SSHPassword: "wrong-pw",
+	})
+	if err != nil {
+		t.Fatalf("expected nil RPC error, got %v", err)
+	}
+	if badAuthRes.Connected || badAuthRes.TunnelActive || len(badAuthRes.Logs) == 0 {
+		t.Fatalf("expected SSH Connected=false for wrong SSH password, got %+v", badAuthRes)
+	}
+
+	// 3. Unreachable bastion -> Connected=false, TunnelActive=false
+	sshFailRes, err := svc.TestDatabaseSSHTunnel(ctx, domain.DatabaseConnection{
+		Name:        "Bad SSH",
+		Driver:      domain.DBDriverPostgres,
+		Host:        host,
+		Port:        closedPort,
+		SSHEnabled:  true,
+		SSHHost:     sshHost,
+		SSHPort:     closedPort,
+		SSHUser:     "deploy",
+		SSHAuthType: domain.SSHAuthPassword,
+		SSHPassword: "secret-pw",
+	})
+	if err != nil {
+		t.Fatalf("expected nil RPC error, got %v", err)
+	}
+	if sshFailRes.Connected || sshFailRes.TunnelActive || len(sshFailRes.Logs) == 0 {
+		t.Fatalf("expected Connected=false, TunnelActive=false for closed bastion, got %+v", sshFailRes)
 	}
 }

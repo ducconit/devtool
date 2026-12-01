@@ -121,6 +121,18 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		DurationMs:   4,
 	}, nil).Once()
 
+	mockSystemSvc.On("InspectProjectDirectory", mock.Anything, "/tmp/demo").Return(domain.ProjectDirectoryInspection{
+		Path:          "/tmp/demo",
+		FolderName:    "demo",
+		Name:          "demo",
+		Code:          "DE",
+		Domain:        "demo.devtool.test",
+		UseHTTPS:      false,
+		Branch:        "main",
+		Runtime:       "Go 1.27",
+		HasConfigFile: true,
+	}, nil).Once()
+
 	mockDBClientSvc.On("ListDatabaseConnections", mock.Anything).Return([]domain.DatabaseConnection{
 		{ID: "db-1", Name: "Prod PG", Driver: domain.DBDriverPostgres, Host: "10.0.0.5", Port: 5432, SSHEnabled: true},
 	}, nil).Once()
@@ -142,6 +154,19 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		TotalRows:   1,
 		IsResultSet: true,
 	}, nil).Once()
+
+	mockDBClientSvc.On("TestDatabaseSSHTunnel", mock.Anything, mock.MatchedBy(func(c domain.DatabaseConnection) bool {
+		return c.SSHHost == "bastion.prod.io" && c.SSHEnabled
+	})).Return(domain.DatabaseConnectionTestResult{
+		Connected:     true,
+		ServerVersion: "SSH-2.0-OpenSSH_9.6p1",
+		LatencyMs:     8,
+		TunnelActive:  true,
+		Message:       "SSH authenticated & target 10.0.0.5:5432 reachable via tunnel",
+		Logs:          []string{"[+0ms] [ssh] Dialing TCP bastion.prod.io:22..."},
+	}, nil).Once()
+
+	mockDBClientSvc.On("TrustSSHHostKey", mock.Anything, "[bastion.prod.io]:22", "ssh-ed25519 AAAA").Return(nil).Once()
 
 	b := NewDevToolService(
 		mockAgentSvc,
@@ -405,6 +430,47 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	server.ServeHTTP(recExecQ, reqExecQ)
 	if recExecQ.Code != http.StatusOK {
 		t.Fatalf("expected status 200 for ExecuteQuery, got %d: %s", recExecQ.Code, recExecQ.Body.String())
+	}
+
+	// 11. Test /wails/runtime with MethodInspectProjectDirectory
+	rpcBody.Args.CallID = "test-14"
+	rpcBody.Args.MethodID = MethodInspectProjectDirectory
+	rpcBody.Args.Args = json.RawMessage(`["/tmp/demo"]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqInspect := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqInspect.Host = "127.0.0.1:9246"
+	reqInspect.Header.Set("Content-Type", "application/json")
+	recInspect := httptest.NewRecorder()
+	server.ServeHTTP(recInspect, reqInspect)
+	if recInspect.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for InspectProjectDirectory, got %d: %s", recInspect.Code, recInspect.Body.String())
+	}
+
+	// 12. Test /wails/runtime with MethodTestDatabaseSSHTunnel
+	rpcBody.Args.CallID = "test-15"
+	rpcBody.Args.MethodID = MethodTestDatabaseSSHTunnel
+	rpcBody.Args.Args = json.RawMessage(`[{"name":"SSH Check","driver":"postgres","host":"10.0.0.5","port":5432,"ssh_enabled":true,"ssh_host":"bastion.prod.io","ssh_port":22,"ssh_user":"ubuntu","ssh_auth_type":"password","ssh_password":"pw"}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqTestSSH := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqTestSSH.Host = "127.0.0.1:9246"
+	reqTestSSH.Header.Set("Content-Type", "application/json")
+	recTestSSH := httptest.NewRecorder()
+	server.ServeHTTP(recTestSSH, reqTestSSH)
+	if recTestSSH.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for TestDatabaseSSHTunnel, got %d: %s", recTestSSH.Code, recTestSSH.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-16"
+	rpcBody.Args.MethodID = MethodTrustSSHHostKey
+	rpcBody.Args.Args = json.RawMessage(`["[bastion.prod.io]:22","ssh-ed25519 AAAA"]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqTrustSSH := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqTrustSSH.Host = "127.0.0.1:9246"
+	reqTrustSSH.Header.Set("Content-Type", "application/json")
+	recTrustSSH := httptest.NewRecorder()
+	server.ServeHTTP(recTrustSSH, reqTrustSSH)
+	if recTrustSSH.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for TrustSSHHostKey, got %d: %s", recTrustSSH.Code, recTrustSSH.Body.String())
 	}
 }
 

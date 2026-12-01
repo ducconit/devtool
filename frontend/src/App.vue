@@ -512,6 +512,8 @@ function handleClose() {
     <!-- Modals & Notifications -->
     <AddProjectDialog
       v-model:open="addProjectOpen"
+      :databases="databaseConnections"
+      :global-services="globalServices"
       @create="addProject"
     />
 

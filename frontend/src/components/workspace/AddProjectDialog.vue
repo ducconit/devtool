@@ -1,6 +1,16 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import { FolderGit2 } from "lucide-vue-next";
+import { ref, computed, watch } from "vue";
+import {
+  FolderGit2,
+  Zap,
+  FolderOpen,
+  FileCode2,
+  Database,
+  Layers,
+  Globe,
+  Loader2,
+} from "lucide-vue-next";
+import { toast } from "vue-sonner";
 import {
   Dialog,
   DialogContent,
@@ -9,55 +19,243 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { AddProjectInput } from "@/composables/useWorkspaceStore";
+import { Switch } from "@/components/ui/switch";
+import {
+  PickProjectDirectory,
+  InspectProjectDirectory,
+} from "../../../bindings/devtool/internal/bridge/devtoolservice";
+import type { DatabaseConnection } from "../../../bindings/devtool/internal/domain/models";
+import type { AddProjectInput, GlobalServiceItem } from "@/composables/useWorkspaceStore";
 
-const props = defineProps<{
-  open: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    databases?: DatabaseConnection[];
+    globalServices?: GlobalServiceItem[];
+  }>(),
+  {
+    databases: () => [],
+    globalServices: () => [],
+  },
+);
 
 const emit = defineEmits<{
   (e: "update:open", value: boolean): void;
   (e: "create", payload: AddProjectInput): void;
 }>();
 
+const mode = ref<"quick" | "existing">("quick");
 const name = ref("");
 const code = ref("");
-const domain = ref("");
+const domainHost = ref("");
+const useHttps = ref(false);
 const path = ref("");
 const branch = ref("main");
 const runtime = ref("Go 1.27");
+const linkedDatabaseIds = ref<string[]>([]);
+const linkedServiceIds = ref<string[]>([]);
+const configDetected = ref(false);
+const configSource = ref("");
+const inspectingDir = ref(false);
+const nameManuallyEdited = ref(false);
+const domainManuallyEdited = ref(false);
 const errorMsg = ref("");
+
+function slugifyName(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+const resolvedVirtualDomain = computed(() => {
+  const host = domainHost.value.trim().replace(/^https?:\/\//i, "") || `${slugifyName(name.value) || "my-app"}.devtool.test`;
+  return `${useHttps.value ? "https://" : "http://"}${host}`;
+});
 
 watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
+      mode.value = "quick";
       name.value = "";
       code.value = "";
-      domain.value = "";
+      domainHost.value = "";
+      useHttps.value = false;
       path.value = "";
       branch.value = "main";
       runtime.value = "Go 1.27";
+      linkedDatabaseIds.value = [];
+      linkedServiceIds.value = [];
+      configDetected.value = false;
+      configSource.value = "";
+      nameManuallyEdited.value = false;
+      domainManuallyEdited.value = false;
       errorMsg.value = "";
     }
   },
 );
 
+watch(name, (val) => {
+  if (!domainManuallyEdited.value) {
+    const slug = slugifyName(val);
+    domainHost.value = slug ? `${slug}.devtool.test` : "";
+  }
+  if (mode.value === "quick" && val.trim()) {
+    const slug = slugifyName(val);
+    if (slug) {
+      path.value = `~/Workspace/${slug}`;
+    }
+  }
+});
+
+function handlePathBlurOrInput(newPath: string) {
+  path.value = newPath;
+  if (mode.value === "existing" && !nameManuallyEdited.value) {
+    const clean = newPath.trim().replace(/[\\/]+$/, "");
+    const folder = clean.split(/[\\/]/).filter(Boolean).pop();
+    if (folder) {
+      name.value = folder;
+    }
+  }
+}
+
+function matchRefsToDatabases(refs: string[]): string[] {
+  const matched: string[] = [];
+  for (const r of refs) {
+    const q = r.trim().toLowerCase();
+    if (!q) continue;
+    const found = props.databases.find(
+      (db) =>
+        db.id.toLowerCase() === q ||
+        db.name.toLowerCase() === q ||
+        db.database.toLowerCase() === q ||
+        db.driver.toLowerCase() === q,
+    );
+    if (found && !matched.includes(found.id)) {
+      matched.push(found.id);
+    }
+  }
+  return matched;
+}
+
+function matchRefsToServices(refs: string[]): string[] {
+  const matched: string[] = [];
+  for (const r of refs) {
+    const q = r.trim().toLowerCase();
+    if (!q) continue;
+    const found = props.globalServices.find((svc) => {
+      const shortId = svc.id.replace(/^global-/, "").toLowerCase();
+      return svc.id.toLowerCase() === q || shortId === q || svc.name.toLowerCase() === q;
+    });
+    if (found && !matched.includes(found.id)) {
+      matched.push(found.id);
+    }
+  }
+  return matched;
+}
+
+async function inspectDirectory(targetDir: string) {
+  const trimmed = targetDir.trim();
+  if (!trimmed) return;
+  inspectingDir.value = true;
+  errorMsg.value = "";
+  try {
+    const info = await InspectProjectDirectory(trimmed);
+    path.value = info.path || trimmed;
+    if (info.name) {
+      name.value = info.name;
+      nameManuallyEdited.value = false;
+    }
+    if (info.code && !code.value.trim()) {
+      code.value = info.code;
+    }
+    if (info.domain) {
+      domainHost.value = info.domain.replace(/^https?:\/\//i, "");
+      domainManuallyEdited.value = true;
+    }
+    useHttps.value = Boolean(info.use_https);
+    if (info.branch) branch.value = info.branch;
+    if (info.runtime) runtime.value = info.runtime;
+
+    configDetected.value = Boolean(info.has_config_file);
+    configSource.value = info.has_config_file ? "devtool.yml" : "";
+
+    const dbRefs = info.database_refs ?? [];
+    const svcRefs = info.service_refs ?? [];
+    if (dbRefs.length > 0) {
+      linkedDatabaseIds.value = matchRefsToDatabases(dbRefs);
+    }
+    if (svcRefs.length > 0) {
+      linkedServiceIds.value = matchRefsToServices(svcRefs);
+    }
+
+    if (info.has_config_file) {
+      toast.success(`Loaded project setup from devtool.yml`);
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Failed to inspect project directory";
+    errorMsg.value = msg;
+  } finally {
+    inspectingDir.value = false;
+  }
+}
+
+async function handlePickDirectory() {
+  errorMsg.value = "";
+  try {
+    const picked = await PickProjectDirectory();
+    if (picked && picked.trim()) {
+      handlePathBlurOrInput(picked);
+      await inspectDirectory(picked);
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Could not open folder picker");
+  }
+}
+
+function toggleLinkedDatabase(dbId: string) {
+  if (linkedDatabaseIds.value.includes(dbId)) {
+    linkedDatabaseIds.value = linkedDatabaseIds.value.filter((id) => id !== dbId);
+  } else {
+    linkedDatabaseIds.value = [...linkedDatabaseIds.value, dbId];
+  }
+}
+
+function toggleLinkedService(svcId: string) {
+  if (linkedServiceIds.value.includes(svcId)) {
+    linkedServiceIds.value = linkedServiceIds.value.filter((id) => id !== svcId);
+  } else {
+    linkedServiceIds.value = [...linkedServiceIds.value, svcId];
+  }
+}
+
 function handleSubmit() {
+  if (mode.value === "existing" && !path.value.trim()) {
+    errorMsg.value = "Please select or enter an existing project folder.";
+    return;
+  }
   if (!name.value.trim()) {
     errorMsg.value = "Project name is required.";
     return;
   }
   emit("create", {
-    name: name.value,
-    code: code.value,
-    domain: domain.value,
-    path: path.value,
-    branch: branch.value,
-    runtime: runtime.value,
+    mode: mode.value,
+    name: name.value.trim(),
+    code: code.value.trim(),
+    domain: resolvedVirtualDomain.value,
+    useHttps: useHttps.value,
+    path: path.value.trim(),
+    branch: branch.value.trim(),
+    runtime: runtime.value.trim(),
+    linkedDatabaseIds: linkedDatabaseIds.value,
+    linkedServiceIds: linkedServiceIds.value,
+    configSource: configSource.value || undefined,
   });
   emit("update:open", false);
 }
@@ -65,27 +263,114 @@ function handleSubmit() {
 
 <template>
   <Dialog :open="props.open" @update:open="(v) => emit('update:open', v)">
-    <DialogContent class="sm:max-w-[460px] bg-card border-border">
+    <DialogContent class="sm:max-w-[560px] max-h-[90vh] overflow-y-auto bg-card border-border">
       <DialogHeader>
         <DialogTitle class="flex items-center gap-2 text-base">
           <FolderGit2 class="w-4 h-4 text-primary" />
           New Isolated Project Workspace
         </DialogTitle>
         <DialogDescription class="text-xs text-muted-foreground">
-          Each project isolates its own local stack, `.test` domain, AI agent panes, and VPS targets.
+          Tạo nhanh workspace mới hoặc mở từ thư mục có sẵn (tự động đọc <code>devtool.yml</code> nếu có).
         </DialogDescription>
       </DialogHeader>
 
-      <form class="space-y-3.5 py-2" @submit.prevent="handleSubmit">
+      <!-- Mode Switcher: Quick Create vs Existing Folder -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-lg bg-[#060A14] border border-border">
+        <button
+          type="button"
+          data-testid="project-mode-quick"
+          :class="[
+            'py-1.5 px-3 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer',
+            mode === 'quick'
+              ? 'bg-primary text-primary-foreground font-semibold'
+              : 'text-muted-foreground hover:text-foreground'
+          ]"
+          @click="mode = 'quick'; errorMsg = ''"
+        >
+          <Zap class="w-3.5 h-3.5" />
+          <span>Tạo nhanh</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="project-mode-existing"
+          :class="[
+            'py-1.5 px-3 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer',
+            mode === 'existing'
+              ? 'bg-primary text-primary-foreground font-semibold'
+              : 'text-muted-foreground hover:text-foreground'
+          ]"
+          @click="mode = 'existing'; errorMsg = ''"
+        >
+          <FolderOpen class="w-3.5 h-3.5" />
+          <span>Thư mục có sẵn</span>
+        </button>
+      </div>
+
+      <form class="space-y-3.5 py-1" @submit.prevent="handleSubmit">
+        <!-- Existing Folder Picker & devtool.yml Inspector -->
+        <div v-if="mode === 'existing'" class="rounded-lg border border-border bg-[#060A14]/70 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <Label for="existing-dir-path" class="text-xs font-mono text-foreground">
+              Thư mục dự án
+            </Label>
+            <Badge
+              v-if="configDetected"
+              data-testid="devtool-yml-badge"
+              variant="outline"
+              class="font-mono text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-400 flex items-center gap-1"
+            >
+              <FileCode2 class="w-3 h-3" />
+              devtool.yml detected
+            </Badge>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <Input
+              id="existing-dir-path"
+              :model-value="path"
+              data-testid="existing-project-path-input"
+              placeholder="/path/to/my-project"
+              class="flex-1 h-8 text-xs font-mono bg-[#060A14] border-border"
+              @update:model-value="handlePathBlurOrInput(String($event))"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              data-testid="pick-project-dir-btn"
+              class="h-8 px-2.5 text-xs font-mono border-primary/40 text-primary hover:bg-primary/10 cursor-pointer shrink-0"
+              @click="handlePickDirectory"
+            >
+              <FolderOpen class="w-3.5 h-3.5 mr-1" />
+              Chọn thư mục
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              data-testid="inspect-project-dir-btn"
+              :disabled="inspectingDir || !path.trim()"
+              class="h-8 px-2.5 text-xs font-mono border-border cursor-pointer shrink-0"
+              @click="inspectDirectory(path)"
+            >
+              <Loader2 v-if="inspectingDir" class="w-3.5 h-3.5 animate-spin" />
+              <span v-else>Quét</span>
+            </Button>
+          </div>
+        </div>
+
+        <!-- Project Identity -->
         <div class="grid grid-cols-3 gap-3">
           <div class="col-span-2 space-y-1.5">
-            <Label for="proj-name" class="text-xs">Project Name</Label>
+            <Label for="proj-name" class="text-xs">Tên dự án</Label>
             <Input
               id="proj-name"
               v-model="name"
               data-testid="new-project-name-input"
               placeholder="billing-core"
               class="h-8 text-xs font-mono bg-[#060A14] border-border"
+              @input="nameManuallyEdited = true"
             />
           </div>
           <div class="space-y-1.5">
@@ -101,34 +386,44 @@ function handleSubmit() {
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-1.5">
-            <Label for="proj-domain" class="text-xs">Local Domain</Label>
-            <Input
-              id="proj-domain"
-              v-model="domain"
-              placeholder="https://billing.devtool.test"
-              class="h-8 text-xs font-mono bg-[#060A14] border-border"
-            />
+        <!-- Virtual Domain & HTTPS toggle (Default HTTP) -->
+        <div class="grid grid-cols-12 gap-3 items-end">
+          <div class="col-span-8 space-y-1.5">
+            <Label for="proj-domain" class="text-xs flex items-center gap-1.5">
+              <Globe class="w-3 h-3 text-primary" />
+              Domain ảo (Virtual Host)
+            </Label>
+            <div class="flex items-center rounded-md border border-border bg-[#060A14] overflow-hidden focus-within:border-primary/50">
+              <span class="px-2 py-1.5 text-[11px] font-mono bg-[#0B1120] border-r border-border text-muted-foreground shrink-0">
+                {{ useHttps ? "https://" : "http://" }}
+              </span>
+              <input
+                id="proj-domain"
+                v-model="domainHost"
+                data-testid="new-project-domain-input"
+                type="text"
+                placeholder="billing.devtool.test"
+                class="flex-1 h-8 px-2.5 bg-transparent text-xs font-mono text-foreground outline-none"
+                @input="domainManuallyEdited = true"
+              />
+            </div>
           </div>
+
+          <div class="col-span-4 space-y-1.5">
+            <label class="h-8 px-2.5 rounded-md border border-border bg-[#060A14] flex items-center justify-between text-xs font-mono cursor-pointer">
+              <span :class="useHttps ? 'text-emerald-400' : 'text-muted-foreground'">HTTPS</span>
+              <Switch v-model="useHttps" data-testid="new-project-https-switch" />
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
             <Label for="proj-branch" class="text-xs">Git Branch</Label>
             <Input
               id="proj-branch"
               v-model="branch"
               placeholder="main"
-              class="h-8 text-xs font-mono bg-[#060A14] border-border"
-            />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-1.5">
-            <Label for="proj-path" class="text-xs">Workspace Path</Label>
-            <Input
-              id="proj-path"
-              v-model="path"
-              placeholder="~/Workspace/billing-core"
               class="h-8 text-xs font-mono bg-[#060A14] border-border"
             />
           </div>
@@ -140,6 +435,58 @@ function handleSubmit() {
               placeholder="Go 1.27"
               class="h-8 text-xs font-mono bg-[#060A14] border-border"
             />
+          </div>
+        </div>
+
+        <!-- Linked Database Connections -->
+        <div v-if="props.databases.length > 0" data-testid="project-link-databases" class="space-y-1.5">
+          <Label class="text-xs flex items-center gap-1.5">
+            <Database class="w-3 h-3 text-primary" />
+            Liên kết Database Connections
+          </Label>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="db in props.databases"
+              :key="db.id"
+              type="button"
+              :data-testid="`project-link-db-${db.id}`"
+              :class="[
+                'px-2.5 py-1 rounded-md border text-[11px] font-mono flex items-center gap-1.5 transition-colors cursor-pointer',
+                linkedDatabaseIds.includes(db.id)
+                  ? 'bg-primary/15 border-primary text-primary font-semibold'
+                  : 'bg-[#060A14] border-border text-muted-foreground hover:text-foreground'
+              ]"
+              @click="toggleLinkedDatabase(db.id)"
+            >
+              <span class="uppercase text-[9px] font-bold opacity-80">{{ db.driver }}</span>
+              <span>{{ db.name }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Linked Services -->
+        <div v-if="props.globalServices.length > 0" data-testid="project-link-services" class="space-y-1.5">
+          <Label class="text-xs flex items-center gap-1.5">
+            <Layers class="w-3 h-3 text-primary" />
+            Liên kết Services sử dụng
+          </Label>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="svc in props.globalServices"
+              :key="svc.id"
+              type="button"
+              :data-testid="`project-link-svc-${svc.id}`"
+              :class="[
+                'px-2.5 py-1 rounded-md border text-[11px] font-mono flex items-center gap-1.5 transition-colors cursor-pointer',
+                linkedServiceIds.includes(svc.id)
+                  ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 font-semibold'
+                  : 'bg-[#060A14] border-border text-muted-foreground hover:text-foreground'
+              ]"
+              @click="toggleLinkedService(svc.id)"
+            >
+              <span>{{ svc.name }}</span>
+              <span class="text-[10px] opacity-70">{{ svc.endpoint }}</span>
+            </button>
           </div>
         </div>
 

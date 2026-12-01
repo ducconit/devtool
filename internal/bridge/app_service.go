@@ -2,10 +2,12 @@ package bridge
 
 import (
 	"context"
+	"fmt"
 
 	"devtool/internal/domain"
 	"devtool/internal/service"
 	"devtool/internal/telemetry"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // DevToolService is the main Wails service bridging the frontend to backend domain services.
@@ -180,6 +182,27 @@ func (s *DevToolService) GetSystemStats() (domain.SystemStats, error) {
 	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetSystemStats")
 	defer span.End()
 	return s.systemSvc.GetStats(ctx)
+}
+
+func (s *DevToolService) InspectProjectDirectory(dirPath string) (domain.ProjectDirectoryInspection, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "InspectProjectDirectory")
+	defer span.End()
+	return s.systemSvc.InspectProjectDirectory(ctx, dirPath)
+}
+
+func (s *DevToolService) PickProjectDirectory() (string, error) {
+	_, span := telemetry.StartSpan(context.Background(), "bridge", "PickProjectDirectory")
+	defer span.End()
+
+	app := application.Get()
+	if app == nil || app.Dialog == nil {
+		return "", fmt.Errorf("native directory picker is unavailable in headless mode; enter path manually")
+	}
+	return app.Dialog.OpenFile().
+		SetTitle("Select Project Directory").
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		PromptForSingleSelection()
 }
 
 // --- Persistent Settings & Configurations ---
@@ -417,6 +440,18 @@ func (s *DevToolService) TestDatabaseConnection(conn domain.DatabaseConnection) 
 	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "TestDatabaseConnection")
 	defer span.End()
 	return s.dbClientSvc.TestDatabaseConnection(ctx, conn)
+}
+
+func (s *DevToolService) TestDatabaseSSHTunnel(conn domain.DatabaseConnection) (domain.DatabaseConnectionTestResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "TestDatabaseSSHTunnel")
+	defer span.End()
+	return s.dbClientSvc.TestDatabaseSSHTunnel(ctx, conn)
+}
+
+func (s *DevToolService) TrustSSHHostKey(host string, publicKey string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "TrustSSHHostKey")
+	defer span.End()
+	return s.dbClientSvc.TrustSSHHostKey(ctx, host, publicKey)
 }
 
 func (s *DevToolService) ListDatabases(connID string) ([]string, error) {
