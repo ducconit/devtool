@@ -1,0 +1,30 @@
+# Build outputs & caches
+bin/
+dist/
+frontend/dist/
+frontend/node_modules/
+node_modules/
+.task/
+.wails/
+test-results/
+playwright-report/
+
+# Database & Local storage
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+data/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Agent state & workspace hygiene
+.agk/
+!AGENTS.md

@@ -1,0 +1,30 @@
+services:
+  # 1. Jaeger All-in-One (v2): Distributed Tracing Collector & Web UI
+  # Supports OTLP gRPC (4317), OTLP HTTP (4318), and UI (16686)
+  # Host ports can be overridden via environment variables if ports conflict
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    container_name: devtool-jaeger
+    restart: unless-stopped
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686" # Web UI: http://localhost:${JAEGER_UI_PORT:-16686}
+      - "${OTLP_GRPC_PORT:-4317}:4317"   # OTLP gRPC receiver
+      - "${OTLP_HTTP_PORT:-4318}:4318"   # OTLP HTTP receiver
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # 2. Grafana Pyroscope: Continuous Profiling Server & Web UI
+  # Aggregates CPU, Memory, Goroutines, and Allocations Flamegraphs
+  # Host ports can be overridden via environment variables if ports conflict
+  pyroscope:
+    image: grafana/pyroscope:latest
+    container_name: devtool-pyroscope
+    restart: unless-stopped
+    ports:
+      - "${PYROSCOPE_PORT:-4040}:4040"   # Web UI: http://localhost:${PYROSCOPE_PORT:-4040}
+    deploy:
+      resources:
+        limits:
+          memory: 256M

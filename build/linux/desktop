@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=DevTool
+Comment=A devtool application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/devtool %u
+Terminal=false
+Type=Application
+Icon=devtool
+Categories=Development;
+StartupWMClass=devtool
+
+ 

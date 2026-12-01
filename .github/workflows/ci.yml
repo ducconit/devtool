@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test-and-build:
+    name: Test & Build (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: true
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install Wails v3 CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+
+      # Backend Checks
+      - name: Go static analysis (vet)
+        run: go vet ./...
+
+      - name: Go unit & integration tests
+        run: go test -v -race ./...
+
+      # Frontend Checks
+      - name: Install frontend dependencies
+        run: |
+          cd frontend
+          pnpm install --frozen-lockfile
+
+      - name: Typecheck frontend
+        run: |
+          cd frontend
+          pnpm run typecheck
+
+      - name: Build frontend production assets
+        run: |
+          cd frontend
+          pnpm run build
+
+      # Standalone Desktop Binary Build Verification
+      - name: Compile desktop binary
+        run: |
+          mkdir -p bin
+          CGO_ENABLED=1 go build -tags production -trimpath -ldflags="-w -s" -o bin/devtool .
+          ls -lh bin/devtool
+          go build -trimpath -ldflags="-w -s" -o bin/devtool-cli ./cmd/devtool-cli
+          ls -lh bin/devtool-cli

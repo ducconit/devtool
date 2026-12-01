@@ -1,0 +1,142 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn-vue/tailwind.css";
+@import "vue-sonner/style.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ==========================================================================
+   Dracula Official Color Palette (https://draculatheme.com/contribute)
+   Background:    #282a36 (rgb 40, 42, 54)
+   Current Line:  #44475a (rgb 68, 71, 90)
+   Foreground:    #f8f8f2 (rgb 248, 248, 242)
+   Comment:       #6272a4 (rgb 98, 114, 164)
+   Cyan:          #8be9fd (rgb 139, 233, 253)
+   Green:         #50fa7b (rgb 80, 250, 123)
+   Orange:        #ffb86c (rgb 255, 184, 108)
+   Pink:          #ff79c6 (rgb 255, 121, 198)
+   Purple:        #bd93f9 (rgb 189, 147, 249)
+   Red:           #ff5555 (rgb 255, 85, 85)
+   Yellow:        #f1fa8c (rgb 241, 250, 140)
+   Surface/Card:  #21222c (rgb 33, 34, 44)
+   ========================================================================== */
+
+:root,
+.dark {
+  --background: #282a36;
+  --foreground: #f8f8f2;
+
+  --card: #21222c;
+  --card-foreground: #f8f8f2;
+
+  --popover: #21222c;
+  --popover-foreground: #f8f8f2;
+
+  --primary: #bd93f9;
+  --primary-foreground: #282a36;
+
+  --secondary: #44475a;
+  --secondary-foreground: #f8f8f2;
+
+  --muted: #343746;
+  --muted-foreground: #6272a4;
+
+  --accent: #44475a;
+  --accent-foreground: #f8f8f2;
+
+  --destructive: #ff5555;
+  --destructive-foreground: #f8f8f2;
+
+  --border: #44475a;
+  --input: #44475a;
+  --ring: #bd93f9;
+
+  --radius: 0.5rem;
+
+  /* Dracula Accents */
+  --dracula-cyan: #8be9fd;
+  --dracula-green: #50fa7b;
+  --dracula-orange: #ffb86c;
+  --dracula-pink: #ff79c6;
+  --dracula-purple: #bd93f9;
+  --dracula-red: #ff5555;
+  --dracula-yellow: #f1fa8c;
+  --dracula-comment: #6272a4;
+  --dracula-current: #44475a;
+
+  /* Sidebar Tokens */
+  --sidebar: #21222c;
+  --sidebar-foreground: #f8f8f2;
+  --sidebar-primary: #bd93f9;
+  --sidebar-primary-foreground: #282a36;
+  --sidebar-accent: #44475a;
+  --sidebar-accent-foreground: #f8f8f2;
+  --sidebar-border: #44475a;
+  --sidebar-ring: #bd93f9;
+}
+
+@theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Dracula Signature Palette in Tailwind classes */
+  --color-cyan: var(--dracula-cyan);
+  --color-green: var(--dracula-green);
+  --color-orange: var(--dracula-orange);
+  --color-pink: var(--dracula-pink);
+  --color-purple: var(--dracula-purple);
+  --color-red: var(--dracula-red);
+  --color-yellow: var(--dracula-yellow);
+  --color-comment: var(--dracula-comment);
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    margin: 0;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Custom subtle scrollbar matching Dracula theme */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #44475a;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #6272a4;
+  }
+}

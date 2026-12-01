@@ -1,0 +1,19 @@
+all: false
+dir: '{{.ConfigDir}}/mocks/{{.SrcPackageName}}'
+filename: 'mock_{{.InterfaceName | lower}}.go'
+force-file-write: true
+formatter: goimports
+generate: true
+log-level: info
+structname: 'Mock{{.InterfaceName}}'
+pkgname: 'mocks'
+template: testify
+packages:
+  devtool/internal/service:
+    config:
+      all: true
+  devtool/internal/db:
+    config:
+      include-auto-generated: true
+    interfaces:
+      Querier:

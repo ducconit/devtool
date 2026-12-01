@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevTool - Brand Logo & Identity Proposals</title>
+  <style>
+    :root {
+      --bg: #282a36;
+      --current-line: #44475a;
+      --fg: #f8f8f2;
+      --comment: #6272a4;
+      --cyan: #8be9fd;
+      --green: #50fa7b;
+      --orange: #ffb86c;
+      --pink: #ff79c6;
+      --purple: #bd93f9;
+      --red: #ff5555;
+      --yellow: #f1fa8c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      padding: 40px 20px;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 50px;
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--current-line);
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+    }
+
+    h1 span { color: var(--purple); }
+
+    .subtitle {
+      color: var(--comment);
+      font-size: 1.1rem;
+      max-width: 600px;
+      margin: 0 auto 20px;
+    }
+
+    .palette {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .color-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      background: rgba(68, 71, 90, 0.4);
+      border: 1px solid var(--current-line);
+      font-size: 0.85rem;
+      font-family: monospace;
+    }
+
+    .color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+      gap: 30px;
+      margin-bottom: 50px;
+    }
+
+    .card {
+      background: rgba(33, 34, 44, 0.7);
+      border: 1px solid var(--current-line);
+      border-radius: 16px;
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: var(--purple);
+      box-shadow: 0 12px 30px rgba(189, 147, 249, 0.15);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .badge-purple { background: rgba(189, 147, 249, 0.15); color: var(--purple); border: 1px solid rgba(189, 147, 249, 0.3); }
+    .badge-cyan { background: rgba(139, 233, 253, 0.15); color: var(--cyan); border: 1px solid rgba(139, 233, 253, 0.3); }
+    .badge-green { background: rgba(80, 250, 123, 0.15); color: var(--green); border: 1px solid rgba(80, 250, 123, 0.3); }
+    .badge-pink { background: rgba(255, 121, 198, 0.15); color: var(--pink); border: 1px solid rgba(255, 121, 198, 0.3); }
+
+    .logo-display {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 40px;
+      background: radial-gradient(circle at center, rgba(68, 71, 90, 0.4) 0%, rgba(33, 34, 44, 0.9) 100%);
+      border-radius: 12px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(68, 71, 90, 0.3);
+    }
+
+    .logo-display svg {
+      width: 140px;
+      height: 140px;
+      filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.4));
+    }
+
+    .sizes-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 16px;
+      background: rgba(40, 42, 54, 0.5);
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+
+    .sizes-row svg.s-64 { width: 48px; height: 48px; }
+    .sizes-row svg.s-32 { width: 32px; height: 32px; }
+    .sizes-row svg.s-20 { width: 20px; height: 20px; }
+
+    .card h3 {
+      font-size: 1.25rem;
+      margin-bottom: 8px;
+      color: var(--fg);
+    }
+
+    .card p {
+      color: var(--comment);
+      font-size: 0.92rem;
+      margin-bottom: 16px;
+      flex-grow: 1;
+    }
+
+    .meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: auto;
+    }
+
+    .meta-tag {
+      font-size: 0.75rem;
+      font-family: monospace;
+      padding: 2px 8px;
+      background: rgba(68, 71, 90, 0.3);
+      border-radius: 4px;
+      color: #9aa8d6;
+    }
+
+    .horizontal-brand-section {
+      background: rgba(33, 34, 44, 0.7);
+      border: 1px solid var(--current-line);
+      border-radius: 16px;
+      padding: 40px;
+      margin-top: 40px;
+      text-align: center;
+    }
+
+    .horizontal-brand-section h2 {
+      margin-bottom: 12px;
+      font-size: 1.6rem;
+    }
+
+    .horizontal-brand-section p {
+      color: var(--comment);
+      margin-bottom: 30px;
+      max-width: 700px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .horizontal-svg-wrapper {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 30px;
+      background: radial-gradient(circle at center, rgba(68, 71, 90, 0.3) 0%, rgba(33, 34, 44, 0.8) 100%);
+      border-radius: 12px;
+      border: 1px solid rgba(68, 71, 90, 0.4);
+    }
+
+    .horizontal-svg-wrapper svg {
+      max-width: 480px;
+      width: 100%;
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Local<span>Dev</span> Brand Identity Proposals</h1>
+      <p class="subtitle">Khám phá các hướng thiết kế Logo & Biểu tượng ứng dụng Desktop điều khiển Autonomous AI Agents, DevOps & Local Workstation theo chuẩn màu Dracula Theme.</p>
+      
+      <div class="palette">
+        <div class="color-chip"><div class="color-dot" style="background: #bd93f9;"></div>#bd93f9 (Purple)</div>
+        <div class="color-chip"><div class="color-dot" style="background: #8be9fd;"></div>#8be9fd (Cyan)</div>
+        <div class="color-chip"><div class="color-dot" style="background: #50fa7b;"></div>#50fa7b (Green)</div>
+        <div class="color-chip"><div class="color-dot" style="background: #ff79c6;"></div>#ff79c6 (Pink)</div>
+        <div class="color-chip"><div class="color-dot" style="background: #282a36;"></div>#282a36 (Canvas)</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- CONCEPT 1 -->
+      <div class="card">
+        <div class="card-header">
+          <span class="badge badge-purple">Concept 01 - Đề xuất ưu tiên</span>
+          <span style="font-family: monospace; font-size: 0.8rem; color: var(--comment);">Monogram 'LD'</span>
+        </div>
+        <div class="logo-display">
+          <svg viewBox="0 0 128 128" fill="none">
+            <defs>
+              <linearGradient id="c1-grad" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#bd93f9" />
+                <stop offset="100%" stop-color="#8be9fd" />
+              </linearGradient>
+              <linearGradient id="c1-accent" x1="0" y1="128" x2="128" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ff79c6" />
+                <stop offset="100%" stop-color="#bd93f9" />
+              </linearGradient>
+            </defs>
+            <rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" />
+            <circle cx="64" cy="64" r="46" stroke="#44475a" stroke-width="1" stroke-dasharray="3 3" opacity="0.4" />
+            <path d="M34 32 H46 V80 H74 V92 H34 V32Z" fill="url(#c1-grad)" />
+            <path d="M54 32 H78 C94.5 32 106 43.5 106 62 C106 80.5 94.5 92 78 92 H54 V80 H76 C86.5 80 94 73 94 62 C94 51 86.5 44 76 44 H54 V32Z" fill="url(#c1-accent)" />
+            <rect x="80" y="84" width="14" height="6" rx="2" fill="#50fa7b" />
+          </svg>
+        </div>
+        <div class="sizes-row">
+          <span style="font-size: 0.75rem; color: var(--comment);">Kích thước thu nhỏ:</span>
+          <!-- 48px -->
+          <svg class="s-64" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M34 32 H46 V80 H74 V92 H34 V32Z" fill="#bd93f9" /><path d="M54 32 H78 C94.5 32 106 43.5 106 62 C106 80.5 94.5 92 78 92 H54 V80 H76 C86.5 80 94 73 94 62 C94 51 86.5 44 76 44 H54 V32Z" fill="#ff79c6" /><rect x="80" y="84" width="14" height="6" rx="2" fill="#50fa7b" /></svg>
+          <!-- 32px -->
+          <svg class="s-32" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M34 32 H46 V80 H74 V92 H34 V32Z" fill="#bd93f9" /><path d="M54 32 H78 C94.5 32 106 43.5 106 62 C106 80.5 94.5 92 78 92 H54 V80 H76 C86.5 80 94 73 94 62 C94 51 86.5 44 76 44 H54 V32Z" fill="#ff79c6" /></svg>
+          <!-- 20px -->
+          <svg class="s-20" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M34 32 H46 V80 H74 V92 H34 V32Z" fill="#bd93f9" /><path d="M54 32 H78 C94.5 32 106 43.5 106 62 C106 80.5 94.5 92 78 92 H54 V80 H76 C86.5 80 94 73 94 62 C94 51 86.5 44 76 44 H54 V32Z" fill="#ff79c6" /></svg>
+        </div>
+        <h3>Geometric Monogram "LD" (DevOps Circuit)</h3>
+        <p>Biểu tượng chữ L và D đan lồng dạng hình học hiện đại, góc vát công nghệ với con trỏ nhấp nháy màu xanh lá Mint tượng trưng cho dòng lệnh terminal luôn sẵn sàng thực thi.</p>
+        <div class="meta">
+          <span class="meta-tag">App Icon</span>
+          <span class="meta-tag">High Contrast</span>
+          <span class="meta-tag">Sharp Monogram</span>
+        </div>
+      </div>
+
+      <!-- CONCEPT 2 -->
+      <div class="card">
+        <div class="card-header">
+          <span class="badge badge-cyan">Concept 02</span>
+          <span style="font-family: monospace; font-size: 0.8rem; color: var(--comment);">Terminal & Privacy</span>
+        </div>
+        <div class="logo-display">
+          <svg viewBox="0 0 128 128" fill="none">
+            <defs>
+              <linearGradient id="c2-grad" x1="64" y1="16" x2="64" y2="112" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#8be9fd" />
+                <stop offset="100%" stop-color="#bd93f9" />
+              </linearGradient>
+            </defs>
+            <rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" />
+            <path d="M64 20 L96 32 V62 C96 82 82 99 64 106 C46 99 32 82 32 62 V32 L64 20Z" fill="#1e1f29" stroke="url(#c2-grad)" stroke-width="3" stroke-linejoin="round" />
+            <path d="M64 28 L88 37 V60 C88 76 77 90 64 96 C51 90 40 76 40 60 V37 L64 28Z" stroke="#44475a" stroke-width="1.5" stroke-dasharray="2 3" fill="none" />
+            <path d="M50 48 L62 58 L50 68" stroke="#50fa7b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+            <line x1="68" y1="68" x2="78" y2="68" stroke="#ff79c6" stroke-width="4.5" stroke-linecap="round" />
+            <circle cx="64" cy="20" r="3.5" fill="#8be9fd" />
+          </svg>
+        </div>
+        <div class="sizes-row">
+          <span style="font-size: 0.75rem; color: var(--comment);">Kích thước thu nhỏ:</span>
+          <svg class="s-64" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M64 20 L96 32 V62 C96 82 82 99 64 106 C46 99 32 82 32 62 V32 L64 20Z" fill="#1e1f29" stroke="#8be9fd" stroke-width="3" /><path d="M50 48 L62 58 L50 68" stroke="#50fa7b" stroke-width="4.5" stroke-linecap="round" /></svg>
+          <svg class="s-32" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M64 20 L96 32 V62 C96 82 82 99 64 106 C46 99 32 82 32 62 V32 L64 20Z" fill="#1e1f29" stroke="#8be9fd" stroke-width="3" /></svg>
+          <svg class="s-20" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M64 20 L96 32 V62 C96 82 82 99 64 106 C46 99 32 82 32 62 V32 L64 20Z" fill="#1e1f29" stroke="#8be9fd" stroke-width="3" /></svg>
+        </div>
+        <h3>Terminal Shield (Zero-Cloud Privacy)</h3>
+        <p>Chiếc khiên vững chắc bảo vệ dữ liệu bí mật (DSN, API Keys) kết hợp lõi lệnh Terminal <code>&gt;_</code>. Nhấn mạnh triết lý "100% Offline Privacy - dữ liệu không bao giờ rời khỏi máy tính".</p>
+        <div class="meta">
+          <span class="meta-tag">Security</span>
+          <span class="meta-tag">Terminal</span>
+          <span class="meta-tag">Zero-Cloud</span>
+        </div>
+      </div>
+
+      <!-- CONCEPT 3 -->
+      <div class="card">
+        <div class="card-header">
+          <span class="badge badge-green">Concept 03</span>
+          <span style="font-family: monospace; font-size: 0.8rem; color: var(--comment);">Isometric Hub</span>
+        </div>
+        <div class="logo-display">
+          <svg viewBox="0 0 128 128" fill="none">
+            <defs>
+              <linearGradient id="c3-grad" x1="20" y1="20" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#bd93f9" />
+                <stop offset="50%" stop-color="#ff79c6" />
+                <stop offset="100%" stop-color="#8be9fd" />
+              </linearGradient>
+            </defs>
+            <rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" />
+            <path d="M64 22 L98 42 V82 L64 102 L30 82 V42 Z" stroke="url(#c3-grad)" stroke-width="3" stroke-linejoin="round" fill="#282a36" />
+            <line x1="64" y1="22" x2="64" y2="52" stroke="#44475a" stroke-width="2" stroke-linecap="round" />
+            <line x1="98" y1="82" x2="73" y2="69" stroke="#44475a" stroke-width="2" stroke-linecap="round" />
+            <line x1="30" y1="82" x2="55" y2="69" stroke="#44475a" stroke-width="2" stroke-linecap="round" />
+            <circle cx="64" cy="22" r="5" fill="#bd93f9" stroke="#21222c" stroke-width="2" />
+            <circle cx="98" cy="82" r="5" fill="#50fa7b" stroke="#21222c" stroke-width="2" />
+            <circle cx="30" cy="82" r="5" fill="#8be9fd" stroke="#21222c" stroke-width="2" />
+            <circle cx="64" cy="62" r="14" fill="#21222c" stroke="url(#c3-grad)" stroke-width="2.5" />
+            <circle cx="64" cy="62" r="6" fill="#50fa7b" />
+          </svg>
+        </div>
+        <div class="sizes-row">
+          <span style="font-size: 0.75rem; color: var(--comment);">Kích thước thu nhỏ:</span>
+          <svg class="s-64" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M64 22 L98 42 V82 L64 102 L30 82 V42 Z" stroke="#bd93f9" stroke-width="3" /><circle cx="64" cy="62" r="6" fill="#50fa7b" /></svg>
+          <svg class="s-32" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M64 22 L98 42 V82 L64 102 L30 82 V42 Z" stroke="#bd93f9" stroke-width="3" /></svg>
+          <svg class="s-20" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M64 22 L98 42 V82 L64 102 L30 82 V42 Z" stroke="#bd93f9" stroke-width="3" /></svg>
+        </div>
+        <h3>Hexagon Matrix (Microservices Node)</h3>
+        <p>Khối lục giác mạng lưới điều phối trung tâm kết nối 3 cụm tính năng chính: Autonomous AI Agents, DevOps Microservices và DSN Credentials Vault về lõi máy trạm.</p>
+        <div class="meta">
+          <span class="meta-tag">Microservices</span>
+          <span class="meta-tag">Network</span>
+          <span class="meta-tag">Hub</span>
+        </div>
+      </div>
+
+      <!-- CONCEPT 4 -->
+      <div class="card">
+        <div class="card-header">
+          <span class="badge badge-pink">Concept 04</span>
+          <span style="font-family: monospace; font-size: 0.8rem; color: var(--comment);">Loopback Orbit</span>
+        </div>
+        <div class="logo-display">
+          <svg viewBox="0 0 128 128" fill="none">
+            <defs>
+              <linearGradient id="c4-grad" x1="20" y1="40" x2="108" y2="88" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#bd93f9" />
+                <stop offset="50%" stop-color="#ff79c6" />
+                <stop offset="100%" stop-color="#8be9fd" />
+              </linearGradient>
+            </defs>
+            <rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" />
+            <path d="M46 42 C30 42 22 54 22 64 C22 74 30 86 46 86 C58 86 64 74 64 64 C64 54 70 42 82 42 C98 42 106 54 106 64 C106 74 98 86 82 86 C70 86 64 74 64 64" stroke="url(#c4-grad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="64" cy="64" r="4" fill="#f8f8f2" />
+            <path d="M84 58 L90 64 L84 70" stroke="#282a36" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="sizes-row">
+          <span style="font-size: 0.75rem; color: var(--comment);">Kích thước thu nhỏ:</span>
+          <svg class="s-64" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M46 42 C30 42 22 54 22 64 C22 74 30 86 46 86 C58 86 64 74 64 64 C64 54 70 42 82 42 C98 42 106 54 106 64 C106 74 98 86 82 86 C70 86 64 74 64 64" stroke="#ff79c6" stroke-width="7" stroke-linecap="round" /></svg>
+          <svg class="s-32" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M46 42 C30 42 22 54 22 64 C22 74 30 86 46 86 C58 86 64 74 64 64 C64 54 70 42 82 42 C98 42 106 54 106 64 C106 74 98 86 82 86 C70 86 64 74 64 64" stroke="#ff79c6" stroke-width="7" stroke-linecap="round" /></svg>
+          <svg class="s-20" viewBox="0 0 128 128" fill="none"><rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" /><path d="M46 42 C30 42 22 54 22 64 C22 74 30 86 46 86 C58 86 64 74 64 64 C64 54 70 42 82 42 C98 42 106 54 106 64 C106 74 98 86 82 86 C70 86 64 74 64 64" stroke="#ff79c6" stroke-width="7" stroke-linecap="round" /></svg>
+        </div>
+        <h3>Infinity Loopback (127.0.0.1 Infinite Power)</h3>
+        <p>Vòng lặp vô cực biểu tượng cho dải địa chỉ mạng loopback nội bộ <code>127.0.0.1 / localhost</code>. Mềm mại, hiện đại theo phong cách nhận diện của các công cụ phát triển thời thượng.</p>
+        <div class="meta">
+          <span class="meta-tag">Loopback</span>
+          <span class="meta-tag">Modern</span>
+          <span class="meta-tag">Fluent</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- HORIZONTAL BRANDING -->
+    <div class="horizontal-brand-section">
+      <h2>Biểu Tượng Nhận Diện Ngang (Horizontal Brand Lockup)</h2>
+      <p>Ứng dụng cho thanh Menu Header, trang Landing Page, tài liệu GitHub README hoặc cửa sổ About của ứng dụng máy tính.</p>
+
+      <div class="horizontal-svg-wrapper">
+        <svg viewBox="0 0 360 80" fill="none">
+          <defs>
+            <linearGradient id="h-grad" x1="0" y1="0" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#bd93f9" />
+              <stop offset="100%" stop-color="#8be9fd" />
+            </linearGradient>
+            <linearGradient id="h-accent" x1="0" y1="80" x2="80" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#ff79c6" />
+              <stop offset="100%" stop-color="#bd93f9" />
+            </linearGradient>
+          </defs>
+          <g transform="translate(10, 10)">
+            <rect x="0" y="0" width="60" height="60" rx="16" fill="#21222c" stroke="#44475a" stroke-width="1.5" />
+            <path d="M16 16 H23 V40 H38 V46 H16 V16Z" fill="url(#h-grad)" />
+            <path d="M27 16 H40 C49 16 54 22 54 31 C54 40 49 46 40 46 H27 V40 H39 C44 40 47 36 47 31 C47 26 44 22 39 22 H27 V16Z" fill="url(#h-accent)" />
+            <circle cx="43" cy="42" r="2.5" fill="#50fa7b" />
+          </g>
+          <g transform="translate(86, 48)">
+            <text font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="28" fill="#f8f8f2" letter-spacing="-0.5">
+              Local<tspan fill="#bd93f9">Dev</tspan>
+            </text>
+          </g>
+          <g transform="translate(88, 64)">
+            <text font-family="'JetBrains Mono', monospace" font-size="10" font-weight="500" fill="#6272a4" letter-spacing="1.5">
+              WORKSTATION CONTROL CENTER
+            </text>
+          </g>
+          <g transform="translate(305, 20)">
+            <rect x="0" y="0" width="45" height="18" rx="9" fill="#50fa7b" fill-opacity="0.12" stroke="#50fa7b" stroke-opacity="0.3" stroke-width="1" />
+            <circle cx="9" cy="9" r="3" fill="#50fa7b" />
+            <text x="16" y="12.5" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700" fill="#50fa7b">127.0</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

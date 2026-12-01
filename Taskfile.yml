@@ -1,0 +1,189 @@
+version: '3'
+
+dotenv: ['.env']
+
+vars:
+  APP_NAME: "devtool"
+  CLI_NAME: "devtool-cli"
+  BIN_DIR: "bin"
+  PACKAGE_MANAGER: "pnpm"
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  # Target OS for build/package/run. Defaults to the host OS, and is overridden
+  # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation. The
+  # tasks below dispatch to the matching platform Taskfile via this variable.
+  GOOS: '{{.GOOS | default OS}}'
+
+includes:
+  common:
+    taskfile: ./build/Taskfile.yml
+    vars:
+      PACKAGE_MANAGER: "pnpm"
+  windows: ./build/windows/Taskfile.yml
+  darwin: ./build/darwin/Taskfile.yml
+  linux: ./build/linux/Taskfile.yml
+  ios: ./build/ios/Taskfile.yml
+  android: ./build/android/Taskfile.yml
+
+tasks:
+  build:
+    summary: Builds the application binary with embedded frontend
+    cmds:
+      - task: "{{.GOOS}}:build"
+
+  build:cli:
+    summary: Builds the standalone CLI binary
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - go build -trimpath -ldflags="-w -s" -o {{.BIN_DIR}}/{{.CLI_NAME}} ./cmd/devtool-cli
+
+  package:
+    summary: Packages a production build of the application
+    cmds:
+      - task: "{{.GOOS}}:package"
+
+  run:
+    summary: Runs the application
+    cmds:
+      - task: "{{.GOOS}}:run"
+
+  dev:
+    summary: Runs the application in development mode with live reload
+    cmds:
+      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  dev:server:
+    summary: Runs DevTool in Wails Server Mode (headless backend on port 9246 for web browser access)
+    cmds:
+      - go run -tags server .
+
+  # Frontend & pnpm tasks
+  pnpm:install:
+    summary: Installs frontend dependencies using pnpm
+    dir: frontend
+    cmds:
+      - pnpm install
+
+  pnpm:build:
+    summary: Builds frontend production assets using pnpm
+    dir: frontend
+    cmds:
+      - pnpm run build
+
+  pnpm:dev:
+    summary: Runs frontend dev server using pnpm
+    dir: frontend
+    cmds:
+      - pnpm run dev
+
+  typecheck:
+    summary: Typechecks frontend TypeScript using vue-tsc
+    dir: frontend
+    cmds:
+      - pnpm run typecheck
+
+  # Codegen & Bindings
+  bindings:generate:
+    summary: Generates TypeScript client bindings from Go services
+    cmds:
+      - wails3 generate bindings -ts
+
+  sqlc:generate:
+    summary: Generates type-safe Go code from SQL queries
+    cmds:
+      - sqlc generate
+
+  mock:generate:
+    summary: Generates mocks for Go interfaces using mockery v3
+    cmds:
+      - go run github.com/vektra/mockery/v3@v3.9.0
+
+  # Database Migrations
+  migrate:up:
+    summary: Runs database migrations with Goose
+    cmds:
+      - mkdir -p data
+      - goose -dir migrations sqlite3 ./data/devtool.db up
+
+  migrate:status:
+    summary: Checks database migration status
+    cmds:
+      - goose -dir migrations sqlite3 ./data/devtool.db status
+
+  # Telemetry & Performance Profiling
+  telemetry:up:
+    summary: Starts Jaeger (Tracing) and Pyroscope (Profiling) via Docker Compose
+    cmds:
+      - docker compose -f docker-compose.telemetry.yml up -d
+
+  telemetry:down:
+    summary: Stops Jaeger and Pyroscope telemetry services
+    cmds:
+      - docker compose -f docker-compose.telemetry.yml down
+
+  telemetry:status:
+    summary: Shows status of telemetry Docker services
+    cmds:
+      - docker compose -f docker-compose.telemetry.yml ps
+
+  pprof:web:
+    summary: Opens interactive CPU profile flamegraph web UI from pprof (10s sample)
+    cmds:
+      - go tool pprof -http=:8081 http://127.0.0.1:6060/debug/pprof/profile?seconds=10
+
+  pprof:heap:
+    summary: Opens interactive Heap memory profile flamegraph web UI from pprof
+    cmds:
+      - go tool pprof -http=:8081 http://127.0.0.1:6060/debug/pprof/heap
+
+  # Quality & Testing
+  test:
+    summary: Runs Go unit tests with isolated ephemeral random databases
+    cmds:
+      - go test -v ./...
+
+  test:e2e:
+    summary: Runs Playwright End-to-End browser tests for desktop UI
+    cmds:
+      - cd frontend && pnpm run test:e2e
+
+  test:all:
+    summary: Runs both Go backend unit tests and Playwright frontend E2E tests
+    cmds:
+      - task: test
+      - task: test:e2e
+
+  deps:
+    summary: Installs all dependencies for backend (Go) and frontend (pnpm)
+    cmds:
+      - go mod tidy
+      - task: pnpm:install
+
+  install:msix:tools:
+    summary: Installs tools required for Windows MSIX packaging
+    cmds:
+      - task: windows:install:msix:tools
+
+  setup:docker:
+    summary: Builds Docker image for cross-compilation (~800MB download)
+    cmds:
+      - task: common:setup:docker
+
+  build:server:
+    summary: Builds the application in server mode (no GUI, HTTP server only)
+    cmds:
+      - task: common:build:server
+
+  run:server:
+    summary: Runs the application in server mode
+    cmds:
+      - task: common:run:server
+
+  build:docker:
+    summary: Builds a Docker image for server mode deployment
+    cmds:
+      - task: common:build:docker
+
+  run:docker:
+    summary: Builds and runs the Docker image
+    cmds:
+      - task: common:run:docker

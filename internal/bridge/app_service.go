@@ -1,0 +1,300 @@
+package bridge
+
+import (
+	"context"
+
+	"devtool/internal/domain"
+	"devtool/internal/service"
+	"devtool/internal/telemetry"
+)
+
+// DevToolService is the main Wails service bridging the frontend to backend domain services.
+// It adheres to strict DIP: only depends on Service Interfaces.
+type DevToolService struct {
+	agentSvc    service.AgentService
+	devopsSvc   service.DevOpsService
+	domainSvc   service.DomainService
+	dsnSvc      service.DSNService
+	serverSvc   service.ServerService
+	systemSvc   service.SystemService
+	settingsSvc service.SettingsService
+	notifSvc    service.NotificationService
+}
+
+// NewDevToolService creates a new instance of DevToolService with injected service interfaces.
+func NewDevToolService(
+	agentSvc service.AgentService,
+	devopsSvc service.DevOpsService,
+	domainSvc service.DomainService,
+	dsnSvc service.DSNService,
+	serverSvc service.ServerService,
+	systemSvc service.SystemService,
+	settingsSvc service.SettingsService,
+	notifSvc service.NotificationService,
+) *DevToolService {
+	return &DevToolService{
+		agentSvc:    agentSvc,
+		devopsSvc:   devopsSvc,
+		domainSvc:   domainSvc,
+		dsnSvc:      dsnSvc,
+		serverSvc:   serverSvc,
+		systemSvc:   systemSvc,
+		settingsSvc: settingsSvc,
+		notifSvc:    notifSvc,
+	}
+}
+
+// --- Terminal Agents ---
+
+func (s *DevToolService) ListAgents() ([]domain.Agent, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListAgents")
+	defer span.End()
+	return s.agentSvc.ListAgents(ctx)
+}
+
+func (s *DevToolService) CreateAgent(agent domain.Agent) (*domain.Agent, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CreateAgent")
+	defer span.End()
+	return s.agentSvc.CreateAgent(ctx, agent)
+}
+
+func (s *DevToolService) StartAgent(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "StartAgent")
+	defer span.End()
+	return s.agentSvc.StartAgent(ctx, id)
+}
+
+func (s *DevToolService) StopAgent(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "StopAgent")
+	defer span.End()
+	return s.agentSvc.StopAgent(ctx, id)
+}
+
+func (s *DevToolService) DeleteAgent(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteAgent")
+	defer span.End()
+	return s.agentSvc.DeleteAgent(ctx, id)
+}
+
+// --- DevOps Services ---
+
+func (s *DevToolService) ListServices() ([]domain.ServiceItem, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListServices")
+	defer span.End()
+	return s.devopsSvc.ListServices(ctx)
+}
+
+func (s *DevToolService) CreateService(item domain.ServiceItem) (*domain.ServiceItem, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CreateService")
+	defer span.End()
+	return s.devopsSvc.CreateService(ctx, item)
+}
+
+func (s *DevToolService) ToggleService(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ToggleService")
+	defer span.End()
+	return s.devopsSvc.ToggleService(ctx, id)
+}
+
+func (s *DevToolService) DeleteService(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteService")
+	defer span.End()
+	return s.devopsSvc.DeleteService(ctx, id)
+}
+
+// --- Domains & DNS ---
+
+func (s *DevToolService) ListDomains() ([]domain.DomainItem, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListDomains")
+	defer span.End()
+	return s.domainSvc.ListDomains(ctx)
+}
+
+func (s *DevToolService) CreateDomain(item domain.DomainItem) (*domain.DomainItem, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CreateDomain")
+	defer span.End()
+	return s.domainSvc.CreateDomain(ctx, item)
+}
+
+func (s *DevToolService) DeleteDomain(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteDomain")
+	defer span.End()
+	return s.domainSvc.DeleteDomain(ctx, id)
+}
+
+// --- DSN Manager ---
+
+func (s *DevToolService) ListDSN() ([]domain.DSNRecord, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListDSN")
+	defer span.End()
+	return s.dsnSvc.ListDSN(ctx)
+}
+
+func (s *DevToolService) CreateDSN(rec domain.DSNRecord) (*domain.DSNRecord, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CreateDSN")
+	defer span.End()
+	return s.dsnSvc.CreateDSN(ctx, rec)
+}
+
+func (s *DevToolService) DeleteDSN(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteDSN")
+	defer span.End()
+	return s.dsnSvc.DeleteDSN(ctx, id)
+}
+
+// --- VPS & Servers ---
+
+func (s *DevToolService) ListServers() ([]domain.ServerItem, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListServers")
+	defer span.End()
+	return s.serverSvc.ListServers(ctx)
+}
+
+func (s *DevToolService) CreateServer(srv domain.ServerItem) (*domain.ServerItem, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CreateServer")
+	defer span.End()
+	return s.serverSvc.CreateServer(ctx, srv)
+}
+
+func (s *DevToolService) PingServer(id string) (string, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "PingServer")
+	defer span.End()
+	return s.serverSvc.PingServer(ctx, id)
+}
+
+func (s *DevToolService) DeleteServer(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteServer")
+	defer span.End()
+	return s.serverSvc.DeleteServer(ctx, id)
+}
+
+// --- System Metrics ---
+
+func (s *DevToolService) GetSystemStats() (domain.SystemStats, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetSystemStats")
+	defer span.End()
+	return s.systemSvc.GetStats(ctx)
+}
+
+// --- Persistent Settings & Configurations ---
+
+func (s *DevToolService) GetAllSettings() (map[string]string, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetAllSettings")
+	defer span.End()
+	return s.settingsSvc.GetAllSettings(ctx)
+}
+
+func (s *DevToolService) GetSetting(key string) (string, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetSetting")
+	defer span.End()
+	return s.settingsSvc.GetSetting(ctx, key)
+}
+
+func (s *DevToolService) SetSetting(key string, value string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "SetSetting")
+	defer span.End()
+	return s.settingsSvc.SetSetting(ctx, key, value)
+}
+
+func (s *DevToolService) GetContainerEngineInfo() (domain.ContainerEngineInfo, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetContainerEngineInfo")
+	defer span.End()
+	return s.settingsSvc.GetContainerEngineInfo(ctx)
+}
+
+func (s *DevToolService) GetTelemetryInfo() (domain.TelemetryInfo, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetTelemetryInfo")
+	defer span.End()
+	return s.settingsSvc.GetTelemetryInfo(ctx)
+}
+
+func (s *DevToolService) GetSystemFonts() ([]string, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetSystemFonts")
+	defer span.End()
+	return s.settingsSvc.GetSystemFonts(ctx)
+}
+
+func (s *DevToolService) GetGeneralSettings() (domain.GeneralSettings, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetGeneralSettings")
+	defer span.End()
+	return s.settingsSvc.GetGeneralSettings(ctx)
+}
+
+func (s *DevToolService) SetAutostart(enabled bool) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "SetAutostart")
+	defer span.End()
+	return s.settingsSvc.SetAutostart(ctx, enabled)
+}
+
+func (s *DevToolService) SetRunInBackground(enabled bool) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "SetRunInBackground")
+	defer span.End()
+	return s.settingsSvc.SetRunInBackground(ctx, enabled)
+}
+
+func (s *DevToolService) SetStartMinimized(enabled bool) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "SetStartMinimized")
+	defer span.End()
+	return s.settingsSvc.SetStartMinimized(ctx, enabled)
+}
+
+// --- Notifications & Alerts ---
+
+func (s *DevToolService) ListNotifications(limit int, unreadOnly bool) ([]domain.Notification, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListNotifications")
+	defer span.End()
+	return s.notifSvc.ListNotifications(ctx, limit, unreadOnly)
+}
+
+func (s *DevToolService) GetUnreadNotificationCount() (int, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetUnreadNotificationCount")
+	defer span.End()
+	return s.notifSvc.GetUnreadCount(ctx)
+}
+
+func (s *DevToolService) MarkNotificationAsRead(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "MarkNotificationAsRead")
+	defer span.End()
+	return s.notifSvc.MarkAsRead(ctx, id)
+}
+
+func (s *DevToolService) MarkAllNotificationsAsRead() error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "MarkAllNotificationsAsRead")
+	defer span.End()
+	return s.notifSvc.MarkAllAsRead(ctx)
+}
+
+func (s *DevToolService) DeleteNotification(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteNotification")
+	defer span.End()
+	return s.notifSvc.DeleteNotification(ctx, id)
+}
+
+func (s *DevToolService) ClearAllNotifications() error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ClearAllNotifications")
+	defer span.End()
+	return s.notifSvc.ClearAll(ctx)
+}
+
+func (s *DevToolService) SendTestNotification(title, message, level, category string) (*domain.Notification, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "SendTestNotification")
+	defer span.End()
+	return s.notifSvc.Notify(ctx, domain.Notification{
+		Title:    title,
+		Message:  message,
+		Level:    level,
+		Category: category,
+	})
+}
+
+func (s *DevToolService) GetNotificationSettings() (domain.NotificationSettings, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetNotificationSettings")
+	defer span.End()
+	return s.notifSvc.GetSettings(ctx)
+}
+
+func (s *DevToolService) UpdateNotificationSettings(settings domain.NotificationSettings) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "UpdateNotificationSettings")
+	defer span.End()
+	return s.notifSvc.UpdateSettings(ctx, settings)
+}

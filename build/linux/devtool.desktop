@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=devtool
+Exec=devtool
+Icon=devtool
+Categories=Development;
+Terminal=false
+Keywords=wails
+Version=1.0
+StartupNotify=false

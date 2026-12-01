@@ -1,0 +1,76 @@
+-- +goose Up
+-- SQL schema initialization for DevTool
+
+CREATE TABLE IF NOT EXISTS agents (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    command TEXT NOT NULL,
+    work_dir TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'stopped',
+    env_vars TEXT NOT NULL DEFAULT '{}',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS services (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    port INTEGER NOT NULL DEFAULT 0,
+    target_url TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'stopped',
+    metadata TEXT NOT NULL DEFAULT '{}',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS domains (
+    id TEXT PRIMARY KEY,
+    domain_name TEXT NOT NULL UNIQUE,
+    target_ip TEXT NOT NULL DEFAULT '127.0.0.1',
+    provider TEXT NOT NULL DEFAULT 'local',
+    status TEXT NOT NULL DEFAULT 'active',
+    ssl_enabled INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS dsn_records (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    service_type TEXT NOT NULL,
+    raw_dsn TEXT NOT NULL,
+    environment TEXT NOT NULL DEFAULT 'local',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS servers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    host TEXT NOT NULL,
+    port INTEGER NOT NULL DEFAULT 22,
+    user TEXT NOT NULL DEFAULT 'root',
+    auth_type TEXT NOT NULL DEFAULT 'ssh_key',
+    key_path TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'unknown',
+    tags TEXT NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- +goose Down
+DROP TABLE IF EXISTS settings;
+DROP TABLE IF EXISTS servers;
+DROP TABLE IF EXISTS dsn_records;
+DROP TABLE IF EXISTS domains;
+DROP TABLE IF EXISTS services;
+DROP TABLE IF EXISTS agents;

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="dracula-glow" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#bd93f9" />
+      <stop offset="100%" stop-color="#8be9fd" />
+    </linearGradient>
+    <linearGradient id="dracula-accent" x1="0" y1="128" x2="128" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff79c6" />
+      <stop offset="100%" stop-color="#bd93f9" />
+    </linearGradient>
+    <filter id="subtle-shadow" x="-10%" y="-10%" width="120%" height="120%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#bd93f9" flood-opacity="0.3" />
+    </filter>
+  </defs>
+
+  <!-- Squircle Base -->
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="#21222c" stroke="#44475a" stroke-width="2" />
+  
+  <!-- Subtle Grid Accent -->
+  <circle cx="64" cy="64" r="46" stroke="#44475a" stroke-width="1" stroke-dasharray="3 3" opacity="0.4" />
+
+  <!-- Monogram L & D -->
+  <!-- 'L' Stem & Base -->
+  <path d="M34 32 H46 V80 H74 V92 H34 V32Z" fill="url(#dracula-glow)" filter="url(#subtle-shadow)" />
+
+  <!-- 'D' Arc -->
+  <path d="M54 32 H78 C94.5 32 106 43.5 106 62 C106 80.5 94.5 92 78 92 H54 V80 H76 C86.5 80 94 73 94 62 C94 51 86.5 44 76 44 H54 V32Z" fill="url(#dracula-accent)" filter="url(#subtle-shadow)" />
+
+  <!-- Terminal Cursor Accent '_ ' at bottom corner -->
+  <rect x="80" y="84" width="14" height="6" rx="2" fill="#50fa7b">
+    <animate attributeName="opacity" values="1;0.2;1" dur="1.5s" repeatCount="indefinite" />
+  </rect>
+</svg>

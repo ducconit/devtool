@@ -1,0 +1,464 @@
+package bridge
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"devtool/internal/domain"
+)
+
+// Wails v3 Method IDs as generated in frontend bindings
+const (
+	MethodClearAllNotifications      uint32 = 2032426986
+	MethodCreateAgent                uint32 = 28843867
+	MethodCreateDSN                  uint32 = 4013933755
+	MethodCreateDomain               uint32 = 341630226
+	MethodCreateServer               uint32 = 521071081
+	MethodCreateService              uint32 = 2995843045
+	MethodDeleteAgent                uint32 = 1535327110
+	MethodDeleteDSN                  uint32 = 2724264138
+	MethodDeleteDomain               uint32 = 867893329
+	MethodDeleteNotification         uint32 = 2905792422
+	MethodDeleteServer               uint32 = 298616626
+	MethodDeleteService              uint32 = 749978948
+	MethodGetAllSettings             uint32 = 1723319160
+	MethodGetContainerEngineInfo     uint32 = 3183772655
+	MethodGetGeneralSettings         uint32 = 2841700203
+	MethodGetNotificationSettings    uint32 = 1731335392
+	MethodGetSetting                 uint32 = 2558214722
+	MethodGetSystemFonts             uint32 = 2052497975
+	MethodGetSystemStats             uint32 = 3867802874
+	MethodGetTelemetryInfo           uint32 = 1565620029
+	MethodGetUnreadNotificationCount uint32 = 1073380197
+	MethodListAgents                 uint32 = 1012265264
+	MethodListDSN                    uint32 = 260475811
+	MethodListDomains                uint32 = 848711499
+	MethodListNotifications          uint32 = 749241674
+	MethodListServers                uint32 = 1543698918
+	MethodListServices               uint32 = 3521638938
+	MethodMarkAllNotificationsAsRead uint32 = 3926394830
+	MethodMarkNotificationAsRead     uint32 = 3357808448
+	MethodPingServer                 uint32 = 39678949
+	MethodSendTestNotification       uint32 = 1494842467
+	MethodSetAutostart               uint32 = 4218088367
+	MethodSetRunInBackground         uint32 = 917296668
+	MethodSetSetting                 uint32 = 3363738518
+	MethodSetStartMinimized          uint32 = 519068802
+	MethodStartAgent                 uint32 = 1774243991
+	MethodStopAgent                  uint32 = 9885207
+	MethodToggleService              uint32 = 1817275897
+	MethodUpdateNotificationSettings uint32 = 352277105
+)
+
+// DevBridgeServer exposes an HTTP bridge on localhost for web browsers to access real Go data
+// when developing outside of the native desktop window.
+type DevBridgeServer struct {
+	bridge   *DevToolService
+	server   *http.Server
+	listener net.Listener
+	mu       sync.Mutex
+	running  bool
+}
+
+// NewDevBridgeServer creates a new DevBridgeServer wrapping DevToolService.
+func NewDevBridgeServer(b *DevToolService) *DevBridgeServer {
+	return &DevBridgeServer{bridge: b}
+}
+
+// Start begins listening on addr (e.g. "127.0.0.1:9246") in a background goroutine.
+func (s *DevBridgeServer) Start(addr string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.running {
+		return nil
+	}
+
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return fmt.Errorf("dev bridge failed to listen on %s: %w", addr, err)
+	}
+
+	s.listener = listener
+	s.server = &http.Server{
+		Handler:      s,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 15 * time.Second,
+	}
+	s.running = true
+
+	go func() {
+		if err := s.server.Serve(listener); err != nil && err != http.ErrServerClosed {
+			log.Printf("[DevBridgeServer] error: %v", err)
+		}
+	}()
+
+	log.Printf("[DevBridgeServer] listening on http://%s (browser proxy endpoint)", addr)
+	return nil
+}
+
+// Shutdown stops the HTTP server gracefully.
+func (s *DevBridgeServer) Shutdown(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if !s.running || s.server == nil {
+		return nil
+	}
+
+	s.running = false
+	return s.server.Shutdown(ctx)
+}
+
+type wailsRPCRequest struct {
+	Object int `json:"object"`
+	Method int `json:"method"`
+	Args   struct {
+		CallID   string          `json:"call-id"`
+		MethodID uint32          `json:"methodID"`
+		Args     json.RawMessage `json:"args"`
+	} `json:"args"`
+}
+
+var allowedOrigins = map[string]bool{
+	"http://localhost:9245": true,
+	"http://127.0.0.1:9245": true,
+	"http://localhost:5173": true,
+	"http://127.0.0.1:5173": true,
+	"http://localhost:4173": true,
+	"http://127.0.0.1:4173": true,
+	"http://localhost:9246": true,
+	"http://127.0.0.1:9246": true,
+}
+
+func isAllowedHost(host string) bool {
+	h := host
+	if strings.Contains(host, ":") {
+		var err error
+		h, _, err = net.SplitHostPort(host)
+		if err != nil {
+			return false
+		}
+	}
+	return h == "localhost" || h == "127.0.0.1" || h == ""
+}
+
+func (s *DevBridgeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// DNS Rebinding defense: validate Host header
+	if !isAllowedHost(r.Host) {
+		http.Error(w, "Forbidden Host", http.StatusForbidden)
+		return
+	}
+
+	// Strict CORS Validation: Only allow local development origin endpoints
+	origin := r.Header.Get("Origin")
+	if origin != "" {
+		if !allowedOrigins[origin] {
+			http.Error(w, "Forbidden Origin", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, x-wails-client-id, x-wails-window-id, x-wails-window-name")
+		w.Header().Set("Vary", "Origin")
+	}
+
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	path := r.URL.Path
+	switch path {
+	case "/wails/custom.js":
+		w.Header().Set("Content-Type", "application/javascript")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("// custom.js dev placeholder\n"))
+		return
+
+	case "/wails/runtime":
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		s.handleRuntime(w, r)
+		return
+
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) {
+	// Limit payload body to 1MB to prevent memory exhaustion DoS
+	r.Body = http.MaxBytesReader(w, r.Body, 1024*1024)
+
+	var req wailsRPCRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, fmt.Sprintf("invalid JSON payload: %v", err), http.StatusBadRequest)
+		return
+	}
+
+	if req.Object != 0 {
+		// Non-method call (e.g. CancelCall=10, Window=6, Events=3) in browser dev mode
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("null"))
+		return
+	}
+
+	methodID := req.Args.MethodID
+	argsRaw := req.Args.Args
+
+	var resp any
+	var err error
+
+	switch methodID {
+	// 1. Container Engine & Settings
+	case MethodGetContainerEngineInfo:
+		resp, err = s.bridge.GetContainerEngineInfo()
+
+	case MethodGetGeneralSettings:
+		resp, err = s.bridge.GetGeneralSettings()
+
+	case MethodGetTelemetryInfo:
+		resp, err = s.bridge.GetTelemetryInfo()
+
+	case MethodGetAllSettings:
+		resp, err = s.bridge.GetAllSettings()
+
+	case MethodGetSetting:
+		var key string
+		if err = parseArgs(argsRaw, &key); err == nil {
+			resp, err = s.bridge.GetSetting(key)
+		}
+
+	case MethodSetSetting:
+		var key, val string
+		if err = parseArgs(argsRaw, &key, &val); err == nil {
+			err = s.bridge.SetSetting(key, val)
+		}
+
+	case MethodGetSystemFonts:
+		resp, err = s.bridge.GetSystemFonts()
+
+	case MethodGetSystemStats:
+		resp, err = s.bridge.GetSystemStats()
+
+	case MethodSetAutostart:
+		var enabled bool
+		if err = parseArgs(argsRaw, &enabled); err == nil {
+			err = s.bridge.SetAutostart(enabled)
+		}
+
+	case MethodSetRunInBackground:
+		var enabled bool
+		if err = parseArgs(argsRaw, &enabled); err == nil {
+			err = s.bridge.SetRunInBackground(enabled)
+		}
+
+	case MethodSetStartMinimized:
+		var enabled bool
+		if err = parseArgs(argsRaw, &enabled); err == nil {
+			err = s.bridge.SetStartMinimized(enabled)
+		}
+
+	// 2. Terminal AI Agents
+	case MethodListAgents:
+		resp, err = s.bridge.ListAgents()
+
+	case MethodCreateAgent:
+		var agent domain.Agent
+		if err = parseArgs(argsRaw, &agent); err == nil {
+			resp, err = s.bridge.CreateAgent(agent)
+		}
+
+	case MethodStartAgent:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.StartAgent(id)
+		}
+
+	case MethodStopAgent:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.StopAgent(id)
+		}
+
+	case MethodDeleteAgent:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.DeleteAgent(id)
+		}
+
+	// 3. DevOps Services
+	case MethodListServices:
+		resp, err = s.bridge.ListServices()
+
+	case MethodCreateService:
+		var item domain.ServiceItem
+		if err = parseArgs(argsRaw, &item); err == nil {
+			resp, err = s.bridge.CreateService(item)
+		}
+
+	case MethodToggleService:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.ToggleService(id)
+		}
+
+	case MethodDeleteService:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.DeleteService(id)
+		}
+
+	// 4. Domains
+	case MethodListDomains:
+		resp, err = s.bridge.ListDomains()
+
+	case MethodCreateDomain:
+		var item domain.DomainItem
+		if err = parseArgs(argsRaw, &item); err == nil {
+			resp, err = s.bridge.CreateDomain(item)
+		}
+
+	case MethodDeleteDomain:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.DeleteDomain(id)
+		}
+
+	// 5. DSN Records
+	case MethodListDSN:
+		resp, err = s.bridge.ListDSN()
+
+	case MethodCreateDSN:
+		var rec domain.DSNRecord
+		if err = parseArgs(argsRaw, &rec); err == nil {
+			resp, err = s.bridge.CreateDSN(rec)
+		}
+
+	case MethodDeleteDSN:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.DeleteDSN(id)
+		}
+
+	// 6. Servers
+	case MethodListServers:
+		resp, err = s.bridge.ListServers()
+
+	case MethodCreateServer:
+		var srv domain.ServerItem
+		if err = parseArgs(argsRaw, &srv); err == nil {
+			resp, err = s.bridge.CreateServer(srv)
+		}
+
+	case MethodDeleteServer:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.DeleteServer(id)
+		}
+
+	case MethodPingServer:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			resp, err = s.bridge.PingServer(id)
+		}
+
+	// 7. Notifications & Alerts
+	case MethodListNotifications:
+		var limit float64
+		var unreadOnly bool
+		if err = parseArgs(argsRaw, &limit, &unreadOnly); err == nil {
+			resp, err = s.bridge.ListNotifications(int(limit), unreadOnly)
+		}
+
+	case MethodGetUnreadNotificationCount:
+		resp, err = s.bridge.GetUnreadNotificationCount()
+
+	case MethodMarkNotificationAsRead:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.MarkNotificationAsRead(id)
+		}
+
+	case MethodMarkAllNotificationsAsRead:
+		err = s.bridge.MarkAllNotificationsAsRead()
+
+	case MethodDeleteNotification:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.DeleteNotification(id)
+		}
+
+	case MethodClearAllNotifications:
+		err = s.bridge.ClearAllNotifications()
+
+	case MethodSendTestNotification:
+		var title, message, level, category string
+		if err = parseArgs(argsRaw, &title, &message, &level, &category); err == nil {
+			resp, err = s.bridge.SendTestNotification(title, message, level, category)
+		}
+
+	case MethodGetNotificationSettings:
+		resp, err = s.bridge.GetNotificationSettings()
+
+	case MethodUpdateNotificationSettings:
+		var settings domain.NotificationSettings
+		if err = parseArgs(argsRaw, &settings); err == nil {
+			err = s.bridge.UpdateNotificationSettings(settings)
+		}
+
+	default:
+		http.Error(w, fmt.Sprintf("unsupported methodID %d", methodID), http.StatusBadRequest)
+		return
+	}
+
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	if resp == nil {
+		_, _ = w.Write([]byte("null"))
+		return
+	}
+
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		log.Printf("[DevBridgeServer] error encoding response: %v", err)
+	}
+}
+
+func parseArgs(raw json.RawMessage, targets ...any) error {
+	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
+		return nil
+	}
+	var rawItems []json.RawMessage
+	if err := json.Unmarshal(raw, &rawItems); err != nil {
+		return fmt.Errorf("args is not a JSON array: %w", err)
+	}
+	if len(rawItems) < len(targets) {
+		return fmt.Errorf("expected at least %d args, got %d", len(targets), len(rawItems))
+	}
+	for i, target := range targets {
+		if i < len(rawItems) {
+			if err := json.Unmarshal(rawItems[i], target); err != nil {
+				return fmt.Errorf("arg[%d] unmarshal error: %w", i, err)
+			}
+		}
+	}
+	return nil
+}
