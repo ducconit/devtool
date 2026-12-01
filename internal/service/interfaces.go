@@ -187,5 +187,12 @@ type ManagedServiceService interface {
 	UpdateManagedServiceConfig(ctx context.Context, cfg domain.ManagedServiceConfig) (*domain.ManagedServiceState, error)
 	GetManagedServiceLogs(ctx context.Context, id string, tail int) ([]domain.ManagedServiceLogLine, error)
 	ExecManagedServiceCommand(ctx context.Context, id string, command string) (domain.ManagedServiceExecResult, error)
+	ListSockudoApps(ctx context.Context) ([]domain.SockudoApp, error)
+	CreateSockudoApp(ctx context.Context, app domain.SockudoApp) (*domain.SockudoApp, error)
+	UpdateSockudoApp(ctx context.Context, app domain.SockudoApp) (*domain.SockudoApp, error)
+	DeleteSockudoApp(ctx context.Context, appID string) error
+	GetSockudoSnapshot(ctx context.Context, appID string) (domain.SockudoSnapshot, error)
+	TriggerSockudoEvent(ctx context.Context, req domain.SockudoTriggerRequest) (domain.SockudoTriggerResult, error)
+	TerminateSockudoUser(ctx context.Context, appID string, userID string) error
 	ShutdownProxies(ctx context.Context) error
 }

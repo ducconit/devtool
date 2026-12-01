@@ -244,9 +244,11 @@ func defaultManagedServiceConfigs() []domain.ManagedServiceConfig {
 				{ID: "sk-e4", Key: "SOCKUDO_DEFAULT_APP_KEY", Value: "app-key"},
 				{ID: "sk-e5", Key: "SOCKUDO_DEFAULT_APP_SECRET", Value: "app-secret", Secret: true},
 			},
-			MemoryLimitMB: 256,
-			RestartPolicy: "unless-stopped",
-			AutoStart:     false,
+			VolumeHostPath:      "~/.devtool/volumes/sockudo/config",
+			VolumeContainerPath: "/app/config",
+			MemoryLimitMB:       256,
+			RestartPolicy:       "unless-stopped",
+			AutoStart:           false,
 		},
 	}
 }
@@ -315,6 +317,10 @@ func mergeServiceConfig(def, override domain.ManagedServiceConfig) domain.Manage
 	if def.ID == "global-postgres" && isPostgres18Image(out.Image) &&
 		(out.VolumeContainerPath == "" || out.VolumeContainerPath == "/var/lib/postgresql/data") {
 		out.VolumeContainerPath = "/var/lib/postgresql"
+	}
+	if def.ID == "global-sockudo" && out.VolumeHostPath == "" && out.VolumeContainerPath == "" {
+		out.VolumeHostPath = def.VolumeHostPath
+		out.VolumeContainerPath = def.VolumeContainerPath
 	}
 	if override.MemoryLimitMB >= 0 {
 		out.MemoryLimitMB = override.MemoryLimitMB
@@ -454,7 +460,14 @@ func (m *managedServiceManager) StartManagedService(ctx context.Context, id stri
 		return nil, err
 	}
 
-	if err := m.runner.Start(ctx, engine, cfg); err != nil {
+	if cfg.ID == "global-sockudo" {
+		if err := m.syncSockudoConfigFileLocked(ctx, cfg); err != nil {
+			return nil, err
+		}
+		if err := m.runner.Recreate(ctx, engine, cfg); err != nil {
+			return nil, err
+		}
+	} else if err := m.runner.Start(ctx, engine, cfg); err != nil {
 		return nil, err
 	}
 	state := m.buildState(ctx, engine, cfg)
@@ -500,7 +513,14 @@ func (m *managedServiceManager) RestartManagedService(ctx context.Context, id st
 		return nil, err
 	}
 
-	if err := m.runner.Restart(ctx, engine, cfg); err != nil {
+	if cfg.ID == "global-sockudo" {
+		if err := m.syncSockudoConfigFileLocked(ctx, cfg); err != nil {
+			return nil, err
+		}
+		if err := m.runner.Recreate(ctx, engine, cfg); err != nil {
+			return nil, err
+		}
+	} else if err := m.runner.Restart(ctx, engine, cfg); err != nil {
 		return nil, err
 	}
 	state := m.buildState(ctx, engine, cfg)
@@ -571,6 +591,12 @@ func (m *managedServiceManager) UpdateManagedServiceConfig(ctx context.Context, 
 	}
 	if err := requireActiveEngine(engine); err != nil {
 		return nil, err
+	}
+
+	if updated.ID == "global-sockudo" {
+		if err := m.syncSockudoConfigFileLocked(ctx, updated); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := m.runner.Recreate(ctx, engine, updated); err != nil {

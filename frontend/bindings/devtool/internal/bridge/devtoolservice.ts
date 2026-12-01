@@ -39,6 +39,10 @@ export function CreateService(item: domain$0.ServiceItem): $CancellablePromise<d
     return $Call.ByID(2995843045, item);
 }
 
+export function CreateSockudoApp(app: domain$0.SockudoApp): $CancellablePromise<domain$0.SockudoApp | null> {
+    return $Call.ByID(3980136811, app);
+}
+
 export function DeleteAgent(id: string): $CancellablePromise<void> {
     return $Call.ByID(1535327110, id);
 }
@@ -61,6 +65,10 @@ export function DeleteServer(id: string): $CancellablePromise<void> {
 
 export function DeleteService(id: string): $CancellablePromise<void> {
     return $Call.ByID(749978948, id);
+}
+
+export function DeleteSockudoApp(appID: string): $CancellablePromise<void> {
+    return $Call.ByID(1700972392, appID);
 }
 
 export function ExecManagedServiceCommand(id: string, command: string): $CancellablePromise<domain$0.ManagedServiceExecResult> {
@@ -89,6 +97,10 @@ export function GetNotificationSettings(): $CancellablePromise<domain$0.Notifica
 
 export function GetSetting(key: string): $CancellablePromise<string> {
     return $Call.ByID(2558214722, key);
+}
+
+export function GetSockudoSnapshot(appID: string): $CancellablePromise<domain$0.SockudoSnapshot> {
+    return $Call.ByID(3027723244, appID);
 }
 
 export function GetSystemFonts(): $CancellablePromise<string[] | null> {
@@ -133,6 +145,10 @@ export function ListServers(): $CancellablePromise<domain$0.ServerItem[] | null>
 
 export function ListServices(): $CancellablePromise<domain$0.ServiceItem[] | null> {
     return $Call.ByID(3521638938);
+}
+
+export function ListSockudoApps(): $CancellablePromise<domain$0.SockudoApp[] | null> {
+    return $Call.ByID(1031327024);
 }
 
 export function MarkAllNotificationsAsRead(): $CancellablePromise<void> {
@@ -187,8 +203,16 @@ export function StopManagedService(id: string): $CancellablePromise<domain$0.Man
     return $Call.ByID(70534482, id);
 }
 
+export function TerminateSockudoUser(appID: string, userID: string): $CancellablePromise<void> {
+    return $Call.ByID(3341726766, appID, userID);
+}
+
 export function ToggleService(id: string): $CancellablePromise<void> {
     return $Call.ByID(1817275897, id);
+}
+
+export function TriggerSockudoEvent(req: domain$0.SockudoTriggerRequest): $CancellablePromise<domain$0.SockudoTriggerResult> {
+    return $Call.ByID(3855286428, req);
 }
 
 export function UpdateManagedServiceConfig(cfg: domain$0.ManagedServiceConfig): $CancellablePromise<domain$0.ManagedServiceState | null> {
@@ -197,4 +221,8 @@ export function UpdateManagedServiceConfig(cfg: domain$0.ManagedServiceConfig): 
 
 export function UpdateNotificationSettings(settings: domain$0.NotificationSettings): $CancellablePromise<void> {
     return $Call.ByID(352277105, settings);
+}
+
+export function UpdateSockudoApp(app: domain$0.SockudoApp): $CancellablePromise<domain$0.SockudoApp | null> {
+    return $Call.ByID(2164450466, app);
 }

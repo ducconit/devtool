@@ -17,6 +17,12 @@ export type {
     NotificationSettings,
     ServerItem,
     ServiceItem,
+    SockudoApp,
+    SockudoChannelInfo,
+    SockudoMetricPoint,
+    SockudoSnapshot,
+    SockudoTriggerRequest,
+    SockudoTriggerResult,
     SystemStats,
     TelemetryInfo
 } from "./models.js";

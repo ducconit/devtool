@@ -639,12 +639,20 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(meiliState) });
       }
       if (methodID === 3162614205) {
+        const logLines = Array.from({ length: 29 }, (_, idx) => ({
+          timestamp: `20:25:${String(idx).padStart(2, "0")}`,
+          level: "INFO",
+          message: `Meilisearch bootstrap step #${idx + 1}`,
+        }));
+        logLines.push({
+          timestamp: "20:25:59",
+          level: "INFO",
+          message: "Meilisearch listening on 0.0.0.0:7700 (live container)",
+        });
         return route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify([
-            { timestamp: "20:25:01", level: "INFO", message: "Meilisearch listening on 0.0.0.0:7700 (live container)" },
-          ]),
+          body: JSON.stringify(logLines),
         });
       }
       if (methodID === 2704796100) {
@@ -692,8 +700,23 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("service-detail-open-external-btn").click();
     await expect.poll(() => openedExternalUrls[0] ?? "").toBe("http://127.0.0.1:7700/");
 
-    // Verify real logs fetched via GetManagedServiceLogs
+    // Verify real logs fetched via GetManagedServiceLogs and Follow auto-scrolls to bottom
     await expect(page.getByTestId("service-bottom-drawer")).toContainText("live container");
+    const logsStream = page.getByTestId("service-logs-stream");
+    await expect.poll(async () => {
+      return logsStream.evaluate((el) => el.scrollHeight > el.clientHeight && el.scrollTop + el.clientHeight >= el.scrollHeight - 2);
+    }).toBe(true);
+
+    // Disable Follow -> scroll manually to top -> stays at top -> re-enable Follow -> snaps back to bottom
+    await page.getByTestId("service-logs-follow-switch").click();
+    await logsStream.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    expect(await logsStream.evaluate((el) => el.scrollTop)).toBe(0);
+    await page.getByTestId("service-logs-follow-switch").click();
+    await expect.poll(async () => {
+      return logsStream.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 2);
+    }).toBe(true);
 
     // Verify Container Shell invokes ExecManagedServiceCommand
     await page.getByTestId("service-drawer-tab-shell").click();
@@ -701,5 +724,197 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await shellInput.fill("meilisearch --version");
     await shellInput.press("Enter");
     await expect(page.getByTestId("service-bottom-drawer")).toContainText("meilisearch 1.12.0 (podman exec)");
+  });
+
+  test("15. Sockudo Realtime Control Deck: Multi-App CRUD, live stats, active channels, and HTTP event trigger", async ({ page }) => {
+    const sockudoTriggered: Array<{ app_id?: string; channel: string; event: string }> = [];
+    let sockudoApps = [
+      {
+        id: "app-id",
+        name: "Default App",
+        key: "app-key",
+        secret: "app-secret",
+        enabled: true,
+        max_connections: 100000,
+        max_client_events_per_second: 1000,
+        enable_client_messages: true,
+        enable_user_authentication: true,
+        allowed_origins: ["*"],
+      },
+    ];
+
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        args?: { methodID?: number; args?: unknown[] };
+      };
+      const methodID = payload?.args?.methodID;
+
+      if (methodID === 3504107039) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            {
+              config: {
+                id: "global-sockudo",
+                name: "Sockudo",
+                category: "realtime",
+                version: "latest",
+                description: "Pusher-compatible real-time WebSocket server",
+                container_name: "devtool-sockudo",
+                image: "sockudo/sockudo:latest",
+                network: "devtool-net",
+                has_web_ui: false,
+                dsn_template: "ws://127.0.0.1:6001/app/app-key?protocol=7&client=js&version=8.4.0",
+                cli_command: "curl -i http://127.0.0.1:6001/up",
+                ports: [
+                  { id: "sk-ws", label: "WebSocket / API", host_ip: "127.0.0.1", host_port: 6001, container_port: 6001, protocol: "tcp" },
+                  { id: "sk-metrics", label: "Metrics / Health", host_ip: "127.0.0.1", host_port: 9601, container_port: 9601, protocol: "tcp" },
+                ],
+                env_vars: [
+                  { id: "sk-e1", key: "SOCKUDO_DEFAULT_APP_ID", value: "app-id" },
+                  { id: "sk-e2", key: "SOCKUDO_DEFAULT_APP_KEY", value: "app-key" },
+                ],
+                volume_host_path: "~/.devtool/volumes/sockudo/config",
+                volume_container_path: "/app/config",
+                memory_limit_mb: 256,
+                restart_policy: "unless-stopped",
+                auto_start: false,
+              },
+              engine: "podman",
+              running: true,
+              status: "running",
+              uptime: "5m",
+              endpoint: ":6001",
+            },
+          ]),
+        });
+      }
+      if (methodID === 1031327024) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(sockudoApps),
+        });
+      }
+      if (methodID === 3980136811) {
+        const arg0 = payload?.args?.args?.[0] as (typeof sockudoApps)[number];
+        sockudoApps = [...sockudoApps, arg0];
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(arg0),
+        });
+      }
+      if (methodID === 2164450466) {
+        const arg0 = payload?.args?.args?.[0] as (typeof sockudoApps)[number];
+        sockudoApps = sockudoApps.map((a) => (a.id === arg0.id ? arg0 : a));
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(arg0),
+        });
+      }
+      if (methodID === 1700972392) {
+        const arg0 = String(payload?.args?.args?.[0] ?? "");
+        sockudoApps = sockudoApps.filter((a) => a.id !== arg0);
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: "null",
+        });
+      }
+      if (methodID === 3027723244) {
+        const reqAppID = String(payload?.args?.args?.[0] ?? "");
+        const selected = sockudoApps.find((a) => a.id === reqAppID) ?? sockudoApps[0];
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            healthy: true,
+            health_message: "OK",
+            app_id: selected.id,
+            app_key: selected.key,
+            apps: sockudoApps,
+            http_url: "http://127.0.0.1:6001",
+            ws_url: `ws://127.0.0.1:6001/app/${selected.key}?protocol=7&client=devtool&version=1.0.0`,
+            metrics_url: "http://127.0.0.1:9601/metrics",
+            active_connections: 7,
+            total_messages: 42,
+            total_http_requests: 9,
+            memory_mb: 21.5,
+            channels: [
+              { name: "orders.live", occupied: true, subscription_count: 5 },
+              { name: "presence-lobby", occupied: true, subscription_count: 2, user_count: 2 },
+            ],
+            metrics: [{ name: "sockudo_connected", value: 7, labels: `app="${selected.id}"` }],
+            fetched_at: "21:15:00",
+          }),
+        });
+      }
+      if (methodID === 3855286428) {
+        const arg0 = (payload?.args?.args?.[0] ?? {}) as { app_id?: string; channel?: string; event?: string };
+        if (arg0.channel && arg0.event) {
+          sockudoTriggered.push({ app_id: arg0.app_id, channel: arg0.channel, event: arg0.event });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            status_code: 200,
+            response_body: "{}",
+            duration_ms: 4,
+          }),
+        });
+      }
+      if (methodID === 3162614205) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+
+    await page.getByTestId("global-service-row-global-sockudo").locator("button").first().click();
+    const deck = page.getByTestId("sockudo-control-deck");
+    await expect(deck).toBeVisible();
+    await expect(deck).toContainText("Healthy • OK");
+    await expect(page.getByTestId("sockudo-apps-card")).toBeVisible();
+    await expect(page.getByTestId("sockudo-app-row-app-id")).toBeVisible();
+    await expect(page.getByTestId("sockudo-stat-connections")).toContainText("7");
+    await expect(page.getByTestId("sockudo-stat-channels")).toContainText("2");
+
+    // Create a second Sockudo app via modal dialog
+    await page.getByTestId("sockudo-new-app-btn").click();
+    await expect(page.getByTestId("sockudo-app-dialog")).toBeVisible();
+    await page.getByTestId("sockudo-app-name-input").fill("Shop Realtime");
+    await page.getByTestId("sockudo-app-id-input").fill("shop-rt");
+    await page.getByTestId("sockudo-app-key-input").fill("shop-key-01");
+    await page.getByTestId("sockudo-app-secret-input").fill("shop-secret-01");
+    await page.getByTestId("sockudo-app-save-btn").click();
+
+    await expect(page.getByTestId("sockudo-app-row-shop-rt")).toBeVisible();
+    await expect(page.getByTestId("sockudo-app-row-shop-rt")).toContainText("Shop Realtime");
+
+    // Edit the new app's display name
+    await page.getByTestId("sockudo-app-edit-shop-rt").click();
+    await expect(page.getByTestId("sockudo-app-dialog")).toBeVisible();
+    await page.getByTestId("sockudo-app-name-input").fill("Shop Realtime V2");
+    await page.getByTestId("sockudo-app-save-btn").click();
+    await expect(page.getByTestId("sockudo-app-row-shop-rt")).toContainText("Shop Realtime V2");
+
+    // Click orders.live channel -> fills Event Tester channel -> send event under active shop-rt -> shows 200 OK
+    await page.getByTestId("sockudo-channel-orders.live").click();
+    await expect(page.getByTestId("sockudo-trigger-channel")).toHaveValue("orders.live");
+    await page.getByTestId("sockudo-trigger-event").fill("order.paid");
+    await page.getByTestId("sockudo-trigger-btn").click();
+
+    await expect(page.getByTestId("sockudo-trigger-status")).toContainText("200 OK");
+    expect(sockudoTriggered).toEqual([{ app_id: "shop-rt", channel: "orders.live", event: "order.paid" }]);
+
+    // Delete shop-rt -> falls back cleanly to app-id
+    await page.getByTestId("sockudo-app-delete-shop-rt").click();
+    await expect(page.getByTestId("sockudo-app-row-shop-rt")).toHaveCount(0);
+    await expect(page.getByTestId("sockudo-app-row-app-id")).toContainText("Active");
   });
 });

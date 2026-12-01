@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from "vue";
 import {
   Database,
   HardDrive,
@@ -41,6 +41,7 @@ import {
 } from "@/composables/useWorkspaceStore";
 import { GetContainerEngineInfo } from "../../../bindings/devtool/internal/bridge/devtoolservice";
 import { openExternalUrl } from "@/lib/externalUrl";
+import SockudoControlDeck from "./SockudoControlDeck.vue";
 
 const {
   activeGlobalService,
@@ -73,6 +74,24 @@ const drawerOpen = ref(true);
 const drawerTab = ref<"logs" | "shell">("logs");
 const followLogs = ref(true);
 const shellInput = ref("");
+const logsContainerRef = ref<HTMLElement | null>(null);
+const shellContainerRef = ref<HTMLElement | null>(null);
+
+async function scrollLogsToBottom() {
+  await nextTick();
+  const el = logsContainerRef.value;
+  if (el) {
+    el.scrollTop = el.scrollHeight;
+  }
+}
+
+async function scrollShellToBottom() {
+  await nextTick();
+  const el = shellContainerRef.value;
+  if (el) {
+    el.scrollTop = el.scrollHeight;
+  }
+}
 
 // Config Editor Draft State
 const draftImage = ref("");
@@ -170,6 +189,38 @@ watch(
     }
   },
   { immediate: true },
+);
+
+watch(
+  () => {
+    const logs = service.value.logs;
+    const last = logs.length > 0 ? logs[logs.length - 1] : undefined;
+    return [
+      service.value.id,
+      drawerOpen.value,
+      drawerTab.value,
+      followLogs.value,
+      logs.length,
+      last?.timestamp ?? "",
+      last?.message ?? "",
+    ] as const;
+  },
+  ([, open, tab, follow]) => {
+    if (open && tab === "logs" && follow) {
+      void scrollLogsToBottom();
+    }
+  },
+  { immediate: true, flush: "post" },
+);
+
+watch(
+  () => [drawerOpen.value, drawerTab.value, service.value.shellHistory.length] as const,
+  ([open, tab]) => {
+    if (open && tab === "shell") {
+      void scrollShellToBottom();
+    }
+  },
+  { flush: "post" },
 );
 
 function handleFullscreenKeyDown(e: KeyboardEvent) {
@@ -738,7 +789,13 @@ async function handleShellSubmit() {
           </div>
         </div>
 
-        <!-- Database Overview (PostgreSQL, MySQL, Redis) -->
+        <!-- Native Sockudo Realtime Control Deck -->
+        <SockudoControlDeck
+          v-else-if="service.id === 'global-sockudo'"
+          :service="service"
+        />
+
+        <!-- Database Overview (PostgreSQL, MySQL, Redis, Valkey) -->
         <div v-else class="flex-1 overflow-y-auto p-5">
           <div class="max-w-5xl mx-auto w-full space-y-4">
             <!-- Quick Connect DSN -->
@@ -1206,7 +1263,7 @@ async function handleShellSubmit() {
             class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-muted-foreground cursor-pointer"
           >
             <span>Follow</span>
-            <Switch v-model="followLogs" />
+            <Switch v-model="followLogs" data-testid="service-logs-follow-switch" />
           </label>
 
           <button
@@ -1235,7 +1292,9 @@ async function handleShellSubmit() {
         <!-- Logs Stream -->
         <div
           v-if="drawerTab === 'logs'"
-          class="flex-1 overflow-y-auto px-4 py-2.5 font-mono text-xs leading-relaxed space-y-1 select-text"
+          ref="logsContainerRef"
+          data-testid="service-logs-stream"
+          class="flex-1 min-h-0 overflow-y-auto px-4 py-2.5 font-mono text-xs leading-relaxed space-y-1 select-text"
         >
           <div v-if="service.logs.length === 0" class="text-muted-foreground py-3">
             No container logs yet.
@@ -1264,7 +1323,10 @@ async function handleShellSubmit() {
 
         <!-- Container Shell -->
         <template v-else>
-          <div class="flex-1 overflow-y-auto px-4 py-2.5 font-mono text-xs leading-relaxed space-y-0.5 select-text">
+          <div
+            ref="shellContainerRef"
+            class="flex-1 min-h-0 overflow-y-auto px-4 py-2.5 font-mono text-xs leading-relaxed space-y-0.5 select-text"
+          >
             <div
               v-for="(line, idx) in service.shellHistory"
               :key="idx"

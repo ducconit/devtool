@@ -47,6 +47,131 @@ func (_m *MockManagedServiceService) EXPECT() *MockManagedServiceService_Expecte
 	return &MockManagedServiceService_Expecter{mock: &_m.Mock}
 }
 
+// CreateSockudoApp provides a mock function for the type MockManagedServiceService
+func (_mock *MockManagedServiceService) CreateSockudoApp(ctx context.Context, app domain.SockudoApp) (*domain.SockudoApp, error) {
+	ret := _mock.Called(ctx, app)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateSockudoApp")
+	}
+
+	var r0 *domain.SockudoApp
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.SockudoApp) (*domain.SockudoApp, error)); ok {
+		return returnFunc(ctx, app)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.SockudoApp) *domain.SockudoApp); ok {
+		r0 = returnFunc(ctx, app)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*domain.SockudoApp)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.SockudoApp) error); ok {
+		r1 = returnFunc(ctx, app)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockManagedServiceService_CreateSockudoApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateSockudoApp'
+type MockManagedServiceService_CreateSockudoApp_Call struct {
+	*mock.Call
+}
+
+// CreateSockudoApp is a helper method to define mock.On call
+//   - ctx context.Context
+//   - app domain.SockudoApp
+func (_e *MockManagedServiceService_Expecter) CreateSockudoApp(ctx any, app any) *MockManagedServiceService_CreateSockudoApp_Call {
+	return &MockManagedServiceService_CreateSockudoApp_Call{Call: _e.mock.On("CreateSockudoApp", ctx, app)}
+}
+
+func (_c *MockManagedServiceService_CreateSockudoApp_Call) Run(run func(ctx context.Context, app domain.SockudoApp)) *MockManagedServiceService_CreateSockudoApp_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.SockudoApp
+		if args[1] != nil {
+			arg1 = args[1].(domain.SockudoApp)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockManagedServiceService_CreateSockudoApp_Call) Return(sockudoApp *domain.SockudoApp, err error) *MockManagedServiceService_CreateSockudoApp_Call {
+	_c.Call.Return(sockudoApp, err)
+	return _c
+}
+
+func (_c *MockManagedServiceService_CreateSockudoApp_Call) RunAndReturn(run func(ctx context.Context, app domain.SockudoApp) (*domain.SockudoApp, error)) *MockManagedServiceService_CreateSockudoApp_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteSockudoApp provides a mock function for the type MockManagedServiceService
+func (_mock *MockManagedServiceService) DeleteSockudoApp(ctx context.Context, appID string) error {
+	ret := _mock.Called(ctx, appID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteSockudoApp")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, appID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockManagedServiceService_DeleteSockudoApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteSockudoApp'
+type MockManagedServiceService_DeleteSockudoApp_Call struct {
+	*mock.Call
+}
+
+// DeleteSockudoApp is a helper method to define mock.On call
+//   - ctx context.Context
+//   - appID string
+func (_e *MockManagedServiceService_Expecter) DeleteSockudoApp(ctx any, appID any) *MockManagedServiceService_DeleteSockudoApp_Call {
+	return &MockManagedServiceService_DeleteSockudoApp_Call{Call: _e.mock.On("DeleteSockudoApp", ctx, appID)}
+}
+
+func (_c *MockManagedServiceService_DeleteSockudoApp_Call) Run(run func(ctx context.Context, appID string)) *MockManagedServiceService_DeleteSockudoApp_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockManagedServiceService_DeleteSockudoApp_Call) Return(err error) *MockManagedServiceService_DeleteSockudoApp_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockManagedServiceService_DeleteSockudoApp_Call) RunAndReturn(run func(ctx context.Context, appID string) error) *MockManagedServiceService_DeleteSockudoApp_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ExecManagedServiceCommand provides a mock function for the type MockManagedServiceService
 func (_mock *MockManagedServiceService) ExecManagedServiceCommand(ctx context.Context, id string, command string) (domain.ManagedServiceExecResult, error) {
 	ret := _mock.Called(ctx, id, command)
@@ -193,6 +318,72 @@ func (_c *MockManagedServiceService_GetManagedServiceLogs_Call) RunAndReturn(run
 	return _c
 }
 
+// GetSockudoSnapshot provides a mock function for the type MockManagedServiceService
+func (_mock *MockManagedServiceService) GetSockudoSnapshot(ctx context.Context, appID string) (domain.SockudoSnapshot, error) {
+	ret := _mock.Called(ctx, appID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetSockudoSnapshot")
+	}
+
+	var r0 domain.SockudoSnapshot
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (domain.SockudoSnapshot, error)); ok {
+		return returnFunc(ctx, appID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) domain.SockudoSnapshot); ok {
+		r0 = returnFunc(ctx, appID)
+	} else {
+		r0 = ret.Get(0).(domain.SockudoSnapshot)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, appID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockManagedServiceService_GetSockudoSnapshot_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetSockudoSnapshot'
+type MockManagedServiceService_GetSockudoSnapshot_Call struct {
+	*mock.Call
+}
+
+// GetSockudoSnapshot is a helper method to define mock.On call
+//   - ctx context.Context
+//   - appID string
+func (_e *MockManagedServiceService_Expecter) GetSockudoSnapshot(ctx any, appID any) *MockManagedServiceService_GetSockudoSnapshot_Call {
+	return &MockManagedServiceService_GetSockudoSnapshot_Call{Call: _e.mock.On("GetSockudoSnapshot", ctx, appID)}
+}
+
+func (_c *MockManagedServiceService_GetSockudoSnapshot_Call) Run(run func(ctx context.Context, appID string)) *MockManagedServiceService_GetSockudoSnapshot_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockManagedServiceService_GetSockudoSnapshot_Call) Return(sockudoSnapshot domain.SockudoSnapshot, err error) *MockManagedServiceService_GetSockudoSnapshot_Call {
+	_c.Call.Return(sockudoSnapshot, err)
+	return _c
+}
+
+func (_c *MockManagedServiceService_GetSockudoSnapshot_Call) RunAndReturn(run func(ctx context.Context, appID string) (domain.SockudoSnapshot, error)) *MockManagedServiceService_GetSockudoSnapshot_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListManagedServices provides a mock function for the type MockManagedServiceService
 func (_mock *MockManagedServiceService) ListManagedServices(ctx context.Context) ([]domain.ManagedServiceState, error) {
 	ret := _mock.Called(ctx)
@@ -251,6 +442,68 @@ func (_c *MockManagedServiceService_ListManagedServices_Call) Return(managedServ
 }
 
 func (_c *MockManagedServiceService_ListManagedServices_Call) RunAndReturn(run func(ctx context.Context) ([]domain.ManagedServiceState, error)) *MockManagedServiceService_ListManagedServices_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListSockudoApps provides a mock function for the type MockManagedServiceService
+func (_mock *MockManagedServiceService) ListSockudoApps(ctx context.Context) ([]domain.SockudoApp, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSockudoApps")
+	}
+
+	var r0 []domain.SockudoApp
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]domain.SockudoApp, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []domain.SockudoApp); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.SockudoApp)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockManagedServiceService_ListSockudoApps_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSockudoApps'
+type MockManagedServiceService_ListSockudoApps_Call struct {
+	*mock.Call
+}
+
+// ListSockudoApps is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockManagedServiceService_Expecter) ListSockudoApps(ctx any) *MockManagedServiceService_ListSockudoApps_Call {
+	return &MockManagedServiceService_ListSockudoApps_Call{Call: _e.mock.On("ListSockudoApps", ctx)}
+}
+
+func (_c *MockManagedServiceService_ListSockudoApps_Call) Run(run func(ctx context.Context)) *MockManagedServiceService_ListSockudoApps_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockManagedServiceService_ListSockudoApps_Call) Return(sockudoApps []domain.SockudoApp, err error) *MockManagedServiceService_ListSockudoApps_Call {
+	_c.Call.Return(sockudoApps, err)
+	return _c
+}
+
+func (_c *MockManagedServiceService_ListSockudoApps_Call) RunAndReturn(run func(ctx context.Context) ([]domain.SockudoApp, error)) *MockManagedServiceService_ListSockudoApps_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -510,6 +763,135 @@ func (_c *MockManagedServiceService_StopManagedService_Call) RunAndReturn(run fu
 	return _c
 }
 
+// TerminateSockudoUser provides a mock function for the type MockManagedServiceService
+func (_mock *MockManagedServiceService) TerminateSockudoUser(ctx context.Context, appID string, userID string) error {
+	ret := _mock.Called(ctx, appID, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TerminateSockudoUser")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, appID, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockManagedServiceService_TerminateSockudoUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TerminateSockudoUser'
+type MockManagedServiceService_TerminateSockudoUser_Call struct {
+	*mock.Call
+}
+
+// TerminateSockudoUser is a helper method to define mock.On call
+//   - ctx context.Context
+//   - appID string
+//   - userID string
+func (_e *MockManagedServiceService_Expecter) TerminateSockudoUser(ctx any, appID any, userID any) *MockManagedServiceService_TerminateSockudoUser_Call {
+	return &MockManagedServiceService_TerminateSockudoUser_Call{Call: _e.mock.On("TerminateSockudoUser", ctx, appID, userID)}
+}
+
+func (_c *MockManagedServiceService_TerminateSockudoUser_Call) Run(run func(ctx context.Context, appID string, userID string)) *MockManagedServiceService_TerminateSockudoUser_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockManagedServiceService_TerminateSockudoUser_Call) Return(err error) *MockManagedServiceService_TerminateSockudoUser_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockManagedServiceService_TerminateSockudoUser_Call) RunAndReturn(run func(ctx context.Context, appID string, userID string) error) *MockManagedServiceService_TerminateSockudoUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// TriggerSockudoEvent provides a mock function for the type MockManagedServiceService
+func (_mock *MockManagedServiceService) TriggerSockudoEvent(ctx context.Context, req domain.SockudoTriggerRequest) (domain.SockudoTriggerResult, error) {
+	ret := _mock.Called(ctx, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TriggerSockudoEvent")
+	}
+
+	var r0 domain.SockudoTriggerResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.SockudoTriggerRequest) (domain.SockudoTriggerResult, error)); ok {
+		return returnFunc(ctx, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.SockudoTriggerRequest) domain.SockudoTriggerResult); ok {
+		r0 = returnFunc(ctx, req)
+	} else {
+		r0 = ret.Get(0).(domain.SockudoTriggerResult)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.SockudoTriggerRequest) error); ok {
+		r1 = returnFunc(ctx, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockManagedServiceService_TriggerSockudoEvent_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TriggerSockudoEvent'
+type MockManagedServiceService_TriggerSockudoEvent_Call struct {
+	*mock.Call
+}
+
+// TriggerSockudoEvent is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req domain.SockudoTriggerRequest
+func (_e *MockManagedServiceService_Expecter) TriggerSockudoEvent(ctx any, req any) *MockManagedServiceService_TriggerSockudoEvent_Call {
+	return &MockManagedServiceService_TriggerSockudoEvent_Call{Call: _e.mock.On("TriggerSockudoEvent", ctx, req)}
+}
+
+func (_c *MockManagedServiceService_TriggerSockudoEvent_Call) Run(run func(ctx context.Context, req domain.SockudoTriggerRequest)) *MockManagedServiceService_TriggerSockudoEvent_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.SockudoTriggerRequest
+		if args[1] != nil {
+			arg1 = args[1].(domain.SockudoTriggerRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockManagedServiceService_TriggerSockudoEvent_Call) Return(sockudoTriggerResult domain.SockudoTriggerResult, err error) *MockManagedServiceService_TriggerSockudoEvent_Call {
+	_c.Call.Return(sockudoTriggerResult, err)
+	return _c
+}
+
+func (_c *MockManagedServiceService_TriggerSockudoEvent_Call) RunAndReturn(run func(ctx context.Context, req domain.SockudoTriggerRequest) (domain.SockudoTriggerResult, error)) *MockManagedServiceService_TriggerSockudoEvent_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateManagedServiceConfig provides a mock function for the type MockManagedServiceService
 func (_mock *MockManagedServiceService) UpdateManagedServiceConfig(ctx context.Context, cfg domain.ManagedServiceConfig) (*domain.ManagedServiceState, error) {
 	ret := _mock.Called(ctx, cfg)
@@ -574,6 +956,74 @@ func (_c *MockManagedServiceService_UpdateManagedServiceConfig_Call) Return(mana
 }
 
 func (_c *MockManagedServiceService_UpdateManagedServiceConfig_Call) RunAndReturn(run func(ctx context.Context, cfg domain.ManagedServiceConfig) (*domain.ManagedServiceState, error)) *MockManagedServiceService_UpdateManagedServiceConfig_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateSockudoApp provides a mock function for the type MockManagedServiceService
+func (_mock *MockManagedServiceService) UpdateSockudoApp(ctx context.Context, app domain.SockudoApp) (*domain.SockudoApp, error) {
+	ret := _mock.Called(ctx, app)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateSockudoApp")
+	}
+
+	var r0 *domain.SockudoApp
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.SockudoApp) (*domain.SockudoApp, error)); ok {
+		return returnFunc(ctx, app)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.SockudoApp) *domain.SockudoApp); ok {
+		r0 = returnFunc(ctx, app)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*domain.SockudoApp)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.SockudoApp) error); ok {
+		r1 = returnFunc(ctx, app)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockManagedServiceService_UpdateSockudoApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateSockudoApp'
+type MockManagedServiceService_UpdateSockudoApp_Call struct {
+	*mock.Call
+}
+
+// UpdateSockudoApp is a helper method to define mock.On call
+//   - ctx context.Context
+//   - app domain.SockudoApp
+func (_e *MockManagedServiceService_Expecter) UpdateSockudoApp(ctx any, app any) *MockManagedServiceService_UpdateSockudoApp_Call {
+	return &MockManagedServiceService_UpdateSockudoApp_Call{Call: _e.mock.On("UpdateSockudoApp", ctx, app)}
+}
+
+func (_c *MockManagedServiceService_UpdateSockudoApp_Call) Run(run func(ctx context.Context, app domain.SockudoApp)) *MockManagedServiceService_UpdateSockudoApp_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.SockudoApp
+		if args[1] != nil {
+			arg1 = args[1].(domain.SockudoApp)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockManagedServiceService_UpdateSockudoApp_Call) Return(sockudoApp *domain.SockudoApp, err error) *MockManagedServiceService_UpdateSockudoApp_Call {
+	_c.Call.Return(sockudoApp, err)
+	return _c
+}
+
+func (_c *MockManagedServiceService_UpdateSockudoApp_Call) RunAndReturn(run func(ctx context.Context, app domain.SockudoApp) (*domain.SockudoApp, error)) *MockManagedServiceService_UpdateSockudoApp_Call {
 	_c.Call.Return(run)
 	return _c
 }

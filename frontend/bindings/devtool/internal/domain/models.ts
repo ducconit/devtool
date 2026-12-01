@@ -308,6 +308,83 @@ export interface ServiceItem {
 }
 
 /**
+ * SockudoApp defines a Pusher-compatible application credential & policy entry in Sockudo's config.json.
+ */
+export interface SockudoApp {
+    "id": string;
+    "name": string;
+    "key": string;
+    "secret": string;
+    "enabled": boolean;
+    "max_connections": number;
+    "max_client_events_per_second": number;
+    "enable_client_messages": boolean;
+    "enable_user_authentication": boolean;
+    "allowed_origins": string[] | null;
+}
+
+/**
+ * SockudoChannelInfo describes an active channel returned by Sockudo's HTTP REST API.
+ */
+export interface SockudoChannelInfo {
+    "name": string;
+    "occupied": boolean;
+    "subscription_count"?: number;
+    "user_count"?: number;
+}
+
+/**
+ * SockudoMetricPoint captures a parsed Prometheus metric sample from Sockudo's metrics endpoint.
+ */
+export interface SockudoMetricPoint {
+    "name": string;
+    "value": number;
+    "labels"?: string;
+}
+
+/**
+ * SockudoSnapshot aggregates health, usage, channels, and Prometheus metrics from a local Sockudo node.
+ */
+export interface SockudoSnapshot {
+    "healthy": boolean;
+    "health_message": string;
+    "app_id": string;
+    "app_key": string;
+    "apps": SockudoApp[] | null;
+    "http_url": string;
+    "ws_url": string;
+    "metrics_url": string;
+    "active_connections": number;
+    "total_messages": number;
+    "total_http_requests": number;
+    "memory_mb": number;
+    "usage_raw"?: string;
+    "channels": SockudoChannelInfo[] | null;
+    "metrics": SockudoMetricPoint[] | null;
+    "fetched_at": string;
+}
+
+/**
+ * SockudoTriggerRequest defines parameters for dispatching a Pusher-compatible event via Sockudo HTTP API.
+ */
+export interface SockudoTriggerRequest {
+    "app_id"?: string;
+    "channel": string;
+    "event": string;
+    "data": string;
+    "socket_id"?: string;
+}
+
+/**
+ * SockudoTriggerResult holds HTTP response metadata from triggering a Sockudo event.
+ */
+export interface SockudoTriggerResult {
+    "status_code": number;
+    "response_body": string;
+    "duration_ms": number;
+}
+
+/**
  * SystemStats represents the host machine's local operational metrics.
  */
 export interface SystemStats {

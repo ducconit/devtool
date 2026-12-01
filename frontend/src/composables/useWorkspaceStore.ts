@@ -475,8 +475,8 @@ function createInitialGlobalServices(): GlobalServiceItem[] {
         { id: "sk-e4", key: "SOCKUDO_DEFAULT_APP_KEY", value: "app-key" },
         { id: "sk-e5", key: "SOCKUDO_DEFAULT_APP_SECRET", value: "app-secret", secret: true },
       ],
-      volumeHostPath: "",
-      volumeContainerPath: "",
+      volumeHostPath: "~/.devtool/volumes/sockudo/config",
+      volumeContainerPath: "/app/config",
       memoryLimitMb: 256,
       restartPolicy: "unless-stopped",
       autoStart: false,
@@ -509,6 +509,7 @@ function loadStoredGlobalServices(): GlobalServiceItem[] {
         if (!partial) return fallback;
         let normalizedImage = partial.image ?? fallback.image;
         let normalizedVersion = partial.version ?? fallback.version;
+        let normalizedVolumeHost = partial.volumeHostPath ?? fallback.volumeHostPath;
         let normalizedVolumeContainer = partial.volumeContainerPath ?? fallback.volumeContainerPath;
         if (partial.id === "global-otel" && partial.image === "jaegertracing/all-in-one:2.3") {
           normalizedImage = fallback.image;
@@ -524,11 +525,16 @@ function loadStoredGlobalServices(): GlobalServiceItem[] {
         ) {
           normalizedVolumeContainer = "/var/lib/postgresql";
         }
+        if (partial.id === "global-sockudo" && !normalizedVolumeHost && !normalizedVolumeContainer) {
+          normalizedVolumeHost = fallback.volumeHostPath;
+          normalizedVolumeContainer = fallback.volumeContainerPath;
+        }
         return {
           ...fallback,
           ...partial,
           version: normalizedVersion,
           image: normalizedImage,
+          volumeHostPath: normalizedVolumeHost,
           volumeContainerPath: normalizedVolumeContainer,
           ports: Array.isArray(partial.ports) && partial.ports.length > 0 ? partial.ports : fallback.ports,
           envVars: Array.isArray(partial.envVars) ? partial.envVars : fallback.envVars,

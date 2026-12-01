@@ -345,3 +345,47 @@ func (s *DevToolService) ExecManagedServiceCommand(id string, command string) (d
 	defer span.End()
 	return s.managedSvc.ExecManagedServiceCommand(ctx, id, command)
 }
+
+// --- Sockudo Realtime Control Deck ---
+
+func (s *DevToolService) ListSockudoApps() ([]domain.SockudoApp, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListSockudoApps")
+	defer span.End()
+	return s.managedSvc.ListSockudoApps(ctx)
+}
+
+func (s *DevToolService) CreateSockudoApp(app domain.SockudoApp) (*domain.SockudoApp, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CreateSockudoApp")
+	defer span.End()
+	return s.managedSvc.CreateSockudoApp(ctx, app)
+}
+
+func (s *DevToolService) UpdateSockudoApp(app domain.SockudoApp) (*domain.SockudoApp, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "UpdateSockudoApp")
+	defer span.End()
+	return s.managedSvc.UpdateSockudoApp(ctx, app)
+}
+
+func (s *DevToolService) DeleteSockudoApp(appID string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteSockudoApp")
+	defer span.End()
+	return s.managedSvc.DeleteSockudoApp(ctx, appID)
+}
+
+func (s *DevToolService) GetSockudoSnapshot(appID string) (domain.SockudoSnapshot, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetSockudoSnapshot")
+	defer span.End()
+	return s.managedSvc.GetSockudoSnapshot(ctx, appID)
+}
+
+func (s *DevToolService) TriggerSockudoEvent(req domain.SockudoTriggerRequest) (domain.SockudoTriggerResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "TriggerSockudoEvent")
+	defer span.End()
+	return s.managedSvc.TriggerSockudoEvent(ctx, req)
+}
+
+func (s *DevToolService) TerminateSockudoUser(appID string, userID string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "TerminateSockudoUser")
+	defer span.End()
+	return s.managedSvc.TerminateSockudoUser(ctx, appID, userID)
+}

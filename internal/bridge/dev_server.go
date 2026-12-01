@@ -23,12 +23,14 @@ const (
 	MethodCreateDomain               uint32 = 341630226
 	MethodCreateServer               uint32 = 521071081
 	MethodCreateService              uint32 = 2995843045
+	MethodCreateSockudoApp           uint32 = 3980136811
 	MethodDeleteAgent                uint32 = 1535327110
 	MethodDeleteDSN                  uint32 = 2724264138
 	MethodDeleteDomain               uint32 = 867893329
 	MethodDeleteNotification         uint32 = 2905792422
 	MethodDeleteServer               uint32 = 298616626
 	MethodDeleteService              uint32 = 749978948
+	MethodDeleteSockudoApp           uint32 = 1700972392
 	MethodExecManagedServiceCommand  uint32 = 2704796100
 	MethodGetAllSettings             uint32 = 1723319160
 	MethodGetContainerEngineInfo     uint32 = 3183772655
@@ -36,6 +38,7 @@ const (
 	MethodGetManagedServiceLogs      uint32 = 3162614205
 	MethodGetNotificationSettings    uint32 = 1731335392
 	MethodGetSetting                 uint32 = 2558214722
+	MethodGetSockudoSnapshot         uint32 = 3027723244
 	MethodGetSystemFonts             uint32 = 2052497975
 	MethodGetSystemStats             uint32 = 3867802874
 	MethodGetTelemetryInfo           uint32 = 1565620029
@@ -47,6 +50,7 @@ const (
 	MethodListNotifications          uint32 = 749241674
 	MethodListServers                uint32 = 1543698918
 	MethodListServices               uint32 = 3521638938
+	MethodListSockudoApps            uint32 = 1031327024
 	MethodMarkAllNotificationsAsRead uint32 = 3926394830
 	MethodMarkNotificationAsRead     uint32 = 3357808448
 	MethodPingServer                 uint32 = 39678949
@@ -60,9 +64,12 @@ const (
 	MethodStartManagedService        uint32 = 1189940434
 	MethodStopAgent                  uint32 = 9885207
 	MethodStopManagedService         uint32 = 70534482
+	MethodTerminateSockudoUser       uint32 = 3341726766
 	MethodToggleService              uint32 = 1817275897
+	MethodTriggerSockudoEvent        uint32 = 3855286428
 	MethodUpdateManagedServiceConfig uint32 = 2229628273
 	MethodUpdateNotificationSettings uint32 = 352277105
+	MethodUpdateSockudoApp           uint32 = 2164450466
 )
 
 // DevBridgeServer exposes an HTTP bridge on localhost for web browsers to access real Go data
@@ -465,6 +472,50 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 		var id, command string
 		if err = parseArgs(argsRaw, &id, &command); err == nil {
 			resp, err = s.bridge.ExecManagedServiceCommand(id, command)
+		}
+
+	// 9. Sockudo Realtime Control Deck & Multi-App CRUD
+	case MethodListSockudoApps:
+		resp, err = s.bridge.ListSockudoApps()
+
+	case MethodCreateSockudoApp:
+		var app domain.SockudoApp
+		if err = parseArgs(argsRaw, &app); err == nil {
+			resp, err = s.bridge.CreateSockudoApp(app)
+		}
+
+	case MethodUpdateSockudoApp:
+		var app domain.SockudoApp
+		if err = parseArgs(argsRaw, &app); err == nil {
+			resp, err = s.bridge.UpdateSockudoApp(app)
+		}
+
+	case MethodDeleteSockudoApp:
+		var appID string
+		if err = parseArgs(argsRaw, &appID); err == nil {
+			err = s.bridge.DeleteSockudoApp(appID)
+		}
+
+	case MethodGetSockudoSnapshot:
+		var appID string
+		trimmedArgs := bytes.TrimSpace(argsRaw)
+		if len(trimmedArgs) > 0 && !bytes.Equal(trimmedArgs, []byte("null")) && !bytes.Equal(trimmedArgs, []byte("[]")) {
+			err = parseArgs(argsRaw, &appID)
+		}
+		if err == nil {
+			resp, err = s.bridge.GetSockudoSnapshot(appID)
+		}
+
+	case MethodTriggerSockudoEvent:
+		var req domain.SockudoTriggerRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.TriggerSockudoEvent(req)
+		}
+
+	case MethodTerminateSockudoUser:
+		var appID, userID string
+		if err = parseArgs(argsRaw, &appID, &userID); err == nil {
+			err = s.bridge.TerminateSockudoUser(appID, userID)
 		}
 
 	default:

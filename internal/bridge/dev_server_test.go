@@ -70,6 +70,56 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		Endpoint: ":7700",
 	}, nil).Once()
 
+	mockManagedSvc.On("GetSockudoSnapshot", mock.Anything, "").Return(domain.SockudoSnapshot{
+		Healthy:           true,
+		HealthMessage:     "OK",
+		AppID:             "app-id",
+		AppKey:            "app-key",
+		ActiveConnections: 3,
+	}, nil).Once()
+
+	mockManagedSvc.On("ListSockudoApps", mock.Anything).Return([]domain.SockudoApp{
+		{
+			ID:      "app-id",
+			Name:    "Default App",
+			Key:     "app-key",
+			Secret:  "app-secret",
+			Enabled: true,
+		},
+	}, nil).Once()
+
+	mockManagedSvc.On("CreateSockudoApp", mock.Anything, mock.MatchedBy(func(a domain.SockudoApp) bool {
+		return a.ID == "shop-rt" && a.Key == "shop-key-01"
+	})).Return(&domain.SockudoApp{
+		ID:      "shop-rt",
+		Name:    "Shop RT",
+		Key:     "shop-key-01",
+		Secret:  "shop-secret-01",
+		Enabled: true,
+	}, nil).Once()
+
+	mockManagedSvc.On("UpdateSockudoApp", mock.Anything, mock.MatchedBy(func(a domain.SockudoApp) bool {
+		return a.ID == "shop-rt" && a.Name == "Shop Edited"
+	})).Return(&domain.SockudoApp{
+		ID:      "shop-rt",
+		Name:    "Shop Edited",
+		Key:     "shop-key-01",
+		Secret:  "shop-secret-01",
+		Enabled: true,
+	}, nil).Once()
+
+	mockManagedSvc.On("DeleteSockudoApp", mock.Anything, "shop-rt").Return(nil).Once()
+
+	mockManagedSvc.On("TriggerSockudoEvent", mock.Anything, domain.SockudoTriggerRequest{
+		Channel: "orders.live",
+		Event:   "order.created",
+		Data:    `{"id":1}`,
+	}).Return(domain.SockudoTriggerResult{
+		StatusCode:   http.StatusOK,
+		ResponseBody: "{}",
+		DurationMs:   4,
+	}, nil).Once()
+
 	b := NewDevToolService(
 		mockAgentSvc,
 		mockDevOpsSvc,
@@ -206,6 +256,91 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	server.ServeHTTP(recStartManaged, reqStartManaged)
 	if recStartManaged.Code != http.StatusOK {
 		t.Fatalf("expected status 200 for StartManagedService, got %d: %s", recStartManaged.Code, recStartManaged.Body.String())
+	}
+
+	// 7. Test /wails/runtime with MethodGetSockudoSnapshot
+	rpcBody.Args.CallID = "test-5"
+	rpcBody.Args.MethodID = MethodGetSockudoSnapshot
+	rpcBody.Args.Args = json.RawMessage("[]")
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqSockudoSnap := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqSockudoSnap.Host = "127.0.0.1:9246"
+	reqSockudoSnap.Header.Set("Content-Type", "application/json")
+	recSockudoSnap := httptest.NewRecorder()
+	server.ServeHTTP(recSockudoSnap, reqSockudoSnap)
+	if recSockudoSnap.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for GetSockudoSnapshot, got %d: %s", recSockudoSnap.Code, recSockudoSnap.Body.String())
+	}
+	var resSnap domain.SockudoSnapshot
+	if err := json.Unmarshal(recSockudoSnap.Body.Bytes(), &resSnap); err != nil || !resSnap.Healthy || resSnap.ActiveConnections != 3 {
+		t.Fatalf("unexpected GetSockudoSnapshot response: %+v err=%v", resSnap, err)
+	}
+
+	// 8. Test /wails/runtime with MethodTriggerSockudoEvent
+	rpcBody.Args.CallID = "test-6"
+	rpcBody.Args.MethodID = MethodTriggerSockudoEvent
+	rpcBody.Args.Args = json.RawMessage(`[{"channel":"orders.live","event":"order.created","data":"{\"id\":1}"}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqTrigger := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqTrigger.Host = "127.0.0.1:9246"
+	reqTrigger.Header.Set("Content-Type", "application/json")
+	recTrigger := httptest.NewRecorder()
+	server.ServeHTTP(recTrigger, reqTrigger)
+	if recTrigger.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for TriggerSockudoEvent, got %d: %s", recTrigger.Code, recTrigger.Body.String())
+	}
+
+	// 9. Test /wails/runtime with Sockudo App CRUD methods
+	rpcBody.Args.CallID = "test-7"
+	rpcBody.Args.MethodID = MethodListSockudoApps
+	rpcBody.Args.Args = json.RawMessage("[]")
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqListApps := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqListApps.Host = "127.0.0.1:9246"
+	reqListApps.Header.Set("Content-Type", "application/json")
+	recListApps := httptest.NewRecorder()
+	server.ServeHTTP(recListApps, reqListApps)
+	if recListApps.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for ListSockudoApps, got %d: %s", recListApps.Code, recListApps.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-8"
+	rpcBody.Args.MethodID = MethodCreateSockudoApp
+	rpcBody.Args.Args = json.RawMessage(`[{"id":"shop-rt","name":"Shop RT","key":"shop-key-01","secret":"shop-secret-01","enabled":true}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqCreateApp := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqCreateApp.Host = "127.0.0.1:9246"
+	reqCreateApp.Header.Set("Content-Type", "application/json")
+	recCreateApp := httptest.NewRecorder()
+	server.ServeHTTP(recCreateApp, reqCreateApp)
+	if recCreateApp.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for CreateSockudoApp, got %d: %s", recCreateApp.Code, recCreateApp.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-9"
+	rpcBody.Args.MethodID = MethodUpdateSockudoApp
+	rpcBody.Args.Args = json.RawMessage(`[{"id":"shop-rt","name":"Shop Edited","key":"shop-key-01","secret":"shop-secret-01","enabled":true}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqUpdateApp := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqUpdateApp.Host = "127.0.0.1:9246"
+	reqUpdateApp.Header.Set("Content-Type", "application/json")
+	recUpdateApp := httptest.NewRecorder()
+	server.ServeHTTP(recUpdateApp, reqUpdateApp)
+	if recUpdateApp.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for UpdateSockudoApp, got %d: %s", recUpdateApp.Code, recUpdateApp.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-10"
+	rpcBody.Args.MethodID = MethodDeleteSockudoApp
+	rpcBody.Args.Args = json.RawMessage(`["shop-rt"]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqDeleteApp := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqDeleteApp.Host = "127.0.0.1:9246"
+	reqDeleteApp.Header.Set("Content-Type", "application/json")
+	recDeleteApp := httptest.NewRecorder()
+	server.ServeHTTP(recDeleteApp, reqDeleteApp)
+	if recDeleteApp.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for DeleteSockudoApp, got %d: %s", recDeleteApp.Code, recDeleteApp.Body.String())
 	}
 }
 
