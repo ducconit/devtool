@@ -1,7 +1,13 @@
 # DevTool
 
 <div align="center">
-  <img src="./build/appicon.png" width="128" height="128" alt="DevTool Logo" />
+  <img src="./docs/og-image.png" alt="DevTool — Cross-Platform CLI &amp; Desktop Workstation Control Center" width="100%" />
+</div>
+
+<br />
+
+<div align="center">
+  <img src="./build/appicon.png" width="96" height="96" alt="DevTool Logo" />
   <h3>Cross-Platform CLI &amp; Desktop Workstation Control Center for Developers</h3>
 </div>
 
