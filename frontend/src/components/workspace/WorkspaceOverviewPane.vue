@@ -18,17 +18,20 @@ import {
   ShieldCheck,
   ArrowUpRight,
   Code2,
+  Pencil,
 } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useWorkspaceStore } from "@/composables/useWorkspaceStore";
+import { useWorkspaceStore, type ProjectWorkspace } from "@/composables/useWorkspaceStore";
 import { InspectProjectDirectory } from "../../../bindings/devtool/internal/bridge/devtoolservice";
 
 const emit = defineEmits<{
   (e: "open-add-project"): void;
+  (e: "edit-project", project: ProjectWorkspace): void;
+  (e: "delete-project", project: ProjectWorkspace): void;
   (e: "open-add-database"): void;
 }>();
 
@@ -39,7 +42,6 @@ const {
   serviceActionLoading,
   setToolTab,
   updateProject,
-  deleteProject,
   toggleProjectLinkedDatabase,
   toggleProjectLinkedService,
   toggleGlobalService,
@@ -48,7 +50,6 @@ const {
 } = useWorkspaceStore();
 
 const rescanning = ref(false);
-const confirmDelete = ref(false);
 
 const linkedDatabases = computed(() => {
   const proj = activeProject.value;
@@ -210,22 +211,6 @@ async function handleRescanDirectory() {
     rescanning.value = false;
   }
 }
-
-function handleDeleteActiveProject() {
-  const proj = activeProject.value;
-  if (!proj) return;
-  if (!confirmDelete.value) {
-    confirmDelete.value = true;
-    setTimeout(() => {
-      confirmDelete.value = false;
-    }, 4000);
-    return;
-  }
-  const deletedName = proj.name;
-  confirmDelete.value = false;
-  deleteProject(proj.id);
-  toast.success(`Removed project "${deletedName}"`);
-}
 </script>
 
 <template>
@@ -377,17 +362,23 @@ function handleDeleteActiveProject() {
                   type="button"
                   size="sm"
                   variant="outline"
+                  data-testid="project-edit-btn"
+                  class="h-7 px-2.5 text-[11px] font-mono border-border hover:border-primary/40 hover:text-primary cursor-pointer"
+                  @click="emit('edit-project', activeProject)"
+                >
+                  <Pencil class="w-3 h-3 mr-1" />
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
                   data-testid="project-delete-btn"
-                  :class="[
-                    'h-7 px-2.5 text-[11px] font-mono cursor-pointer',
-                    confirmDelete
-                      ? 'border-rose-500 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
-                      : 'border-border text-muted-foreground hover:border-rose-500/40 hover:text-rose-300'
-                  ]"
-                  @click="handleDeleteActiveProject"
+                  class="h-7 px-2.5 text-[11px] font-mono border-border text-muted-foreground hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
+                  @click="emit('delete-project', activeProject)"
                 >
                   <Trash2 class="w-3 h-3 mr-1" />
-                  {{ confirmDelete ? "Confirm Delete" : "Delete" }}
+                  Delete
                 </Button>
               </div>
             </CardHeader>

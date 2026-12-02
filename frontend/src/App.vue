@@ -14,10 +14,26 @@ import {
   ScrollText,
   Code2,
   Lock,
+  Trash2,
 } from "lucide-vue-next";
 import { Toaster, toast } from "vue-sonner";
 import { Window, Events } from "@wailsio/runtime";
-import { useWorkspaceStore, type WorkspaceToolTab } from "@/composables/useWorkspaceStore";
+import { Button } from "@/components/ui/button";
+import {
+  useWorkspaceStore,
+  type AddProjectInput,
+  type ProjectWorkspace,
+  type WorkspaceToolTab,
+} from "@/composables/useWorkspaceStore";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import ProjectRail from "./components/workspace/ProjectRail.vue";
 import AddProjectDialog from "./components/workspace/AddProjectDialog.vue";
 import WorkspaceOverviewPane from "./components/workspace/WorkspaceOverviewPane.vue";
@@ -60,6 +76,8 @@ const {
   openGlobalService,
   toggleGlobalService,
   addProject,
+  updateProject,
+  deleteProject,
   hydrateSystemStats,
   hydrateManagedServices,
   hydrateDatabaseConnections,
@@ -71,6 +89,8 @@ const {
 const rightOpen = ref(false);
 const searchOpen = ref(false);
 const addProjectOpen = ref(false);
+const editingProject = ref<ProjectWorkspace | null>(null);
+const deletingProject = ref<ProjectWorkspace | null>(null);
 const dbDialogOpen = ref(false);
 const editingDbConn = ref<DatabaseConnection | null>(null);
 
@@ -137,12 +157,46 @@ function handleSearchAction(actionId: string) {
       rightOpen.value = !rightOpen.value;
       break;
     case "add-project":
-      addProjectOpen.value = true;
+      handleOpenAddProject();
       break;
     case "open-settings":
       setToolTab("settings");
       break;
   }
+}
+
+function handleOpenAddProject() {
+  editingProject.value = null;
+  addProjectOpen.value = true;
+}
+
+function handleEditProject(proj: ProjectWorkspace) {
+  editingProject.value = proj;
+  addProjectOpen.value = true;
+}
+
+function handleCreateProject(payload: AddProjectInput) {
+  const created = addProject(payload);
+  toast.success(`Đã tạo dự án "${created.name}"`);
+}
+
+function handleUpdateProject(payload: { id: string; patch: Partial<Omit<ProjectWorkspace, "id">> }) {
+  const updated = updateProject(payload.id, payload.patch);
+  if (updated) {
+    toast.success(`Đã cập nhật dự án "${updated.name}"`);
+  }
+}
+
+function handleRequestDeleteProject(proj: ProjectWorkspace) {
+  deletingProject.value = proj;
+}
+
+function handleConfirmDeleteProject() {
+  if (!deletingProject.value) return;
+  const target = deletingProject.value;
+  deletingProject.value = null;
+  deleteProject(target.id);
+  toast.success(`Đã xóa dự án "${target.name}"`);
 }
 
 async function handleToggleGlobalService(serviceId: string) {
@@ -306,7 +360,9 @@ function handleClose() {
         :width="sidebarWidth"
         @select-project="selectProject"
         @toggle-pin="togglePinProject"
-        @open-add-project="addProjectOpen = true"
+        @open-add-project="handleOpenAddProject"
+        @edit-project="handleEditProject"
+        @delete-project="handleRequestDeleteProject"
         @toggle-sidebar="toggleSidebar"
         @resize-width="setSidebarWidth"
         @reset-width="resetSidebarWidth"
@@ -561,7 +617,9 @@ function handleClose() {
               :is="activeViewComponent"
               :key="activeToolTab === 'service-detail' ? `svc:${activeGlobalServiceId}` : activeToolTab === 'database-studio' ? `db:${activeDatabaseId}` : `${activeProjectId}:${activeToolTab}`"
               @edit-connection="handleEditDatabase"
-              @open-add-project="addProjectOpen = true"
+              @open-add-project="handleOpenAddProject"
+              @edit-project="handleEditProject"
+              @delete-project="handleRequestDeleteProject"
               @open-add-database="handleOpenAddDatabase"
             />
           </main>
@@ -597,11 +655,59 @@ function handleClose() {
 
     <!-- Modals & Notifications -->
     <AddProjectDialog
-      v-model:open="addProjectOpen"
+      :open="addProjectOpen"
+      :editing-project="editingProject"
       :databases="databaseConnections"
       :global-services="globalServices"
-      @create="addProject"
+      @update:open="(v) => { addProjectOpen = v; if (!v) editingProject = null; }"
+      @create="handleCreateProject"
+      @update="handleUpdateProject"
     />
+
+    <AlertDialog :open="Boolean(deletingProject)" @update:open="(v) => { if (!v) deletingProject = null; }">
+      <AlertDialogContent
+        data-testid="delete-project-confirm-dialog"
+        class="bg-card border-border text-foreground sm:max-w-[440px]"
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle class="flex items-center gap-2 text-base text-foreground">
+            <Trash2 class="w-4 h-4 text-rose-400 shrink-0" />
+            <span>Xóa dự án khỏi DevTool?</span>
+          </AlertDialogTitle>
+          <AlertDialogDescription class="text-xs text-muted-foreground space-y-2 pt-1 text-left">
+            <p>
+              Bạn có chắc muốn xóa dự án
+              <span class="font-semibold text-foreground">{{ deletingProject?.name }}</span>?
+            </p>
+            <div
+              v-if="deletingProject?.path"
+              class="px-2.5 py-1.5 rounded-md bg-[#060A14] border border-border/80 font-mono text-[11px] text-slate-300 truncate"
+            >
+              {{ deletingProject.path }}
+            </div>
+            <p>
+              Thao tác này chỉ xóa dự án khỏi danh sách quản lý của DevTool và không xóa thư mục mã nguồn trên ổ đĩa.
+            </p>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel
+            data-testid="delete-project-cancel-btn"
+            class="bg-transparent border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer"
+          >
+            Hủy
+          </AlertDialogCancel>
+          <Button
+            type="button"
+            data-testid="delete-project-confirm-btn"
+            class="bg-rose-600 text-white hover:bg-rose-500 border border-rose-500/60 cursor-pointer"
+            @click="handleConfirmDeleteProject"
+          >
+            Xóa dự án
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <DatabaseConnectionDialog
       v-model:open="dbDialogOpen"

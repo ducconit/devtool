@@ -61,6 +61,8 @@ const emit = defineEmits<{
   (e: "select-project", projectId: string): void;
   (e: "toggle-pin", projectId: string): void;
   (e: "open-add-project"): void;
+  (e: "edit-project", project: ProjectWorkspace): void;
+  (e: "delete-project", project: ProjectWorkspace): void;
   (e: "toggle-sidebar"): void;
   (e: "resize-width", width: number): void;
   (e: "reset-width"): void;
@@ -498,7 +500,10 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
                 type="button"
                 :data-testid="`project-pill-${proj.id}`"
                 :title="proj.hasGit && proj.branch ? `${proj.name} (${proj.branch}) — ${proj.domain}` : `${proj.name} — ${proj.domain}`"
-                class="flex-1 min-w-0 px-2 py-2 flex items-center gap-2.5 text-left cursor-pointer"
+                :class="[
+                  'flex-1 min-w-0 px-2 py-2 flex items-center gap-2.5 text-left cursor-pointer',
+                  proj.pinned && 'pr-8'
+                ]"
                 @click="emit('select-project', proj.id)"
               >
                 <div
@@ -543,21 +548,45 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
                 </div>
               </button>
 
-              <button
-                type="button"
-                :data-testid="`pin-project-${proj.id}`"
-                :title="proj.pinned ? 'Unpin project' : 'Pin project'"
-                :class="[
-                  'mr-1.5 w-6 h-6 rounded-md flex items-center justify-center transition-all cursor-pointer shrink-0',
-                  proj.pinned
-                    ? 'text-primary bg-primary/10 opacity-100 hover:bg-primary/20'
-                    : 'text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-primary hover:bg-secondary/60'
-                ]"
-                @click.stop="emit('toggle-pin', proj.id)"
+              <div
+                class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 rounded-md transition-all group-hover:bg-[#0B1120]/95 group-hover:border group-hover:border-border/80 group-hover:px-0.5 group-hover:py-0.5 group-hover:shadow-sm group-focus-within:bg-[#0B1120]/95 group-focus-within:border group-focus-within:border-border/80 group-focus-within:px-0.5 group-focus-within:py-0.5"
               >
-                <PinOff v-if="proj.pinned" class="w-3 h-3" />
-                <Pin v-else class="w-3 h-3" />
-              </button>
+                <button
+                  type="button"
+                  :data-testid="`pin-project-${proj.id}`"
+                  :title="proj.pinned ? 'Unpin project' : 'Pin project'"
+                  :class="[
+                    'w-5 h-5 rounded items-center justify-center transition-colors cursor-pointer shrink-0',
+                    proj.pinned
+                      ? 'flex text-primary bg-primary/10 hover:bg-primary/20'
+                      : 'hidden group-hover:flex group-focus-within:flex text-muted-foreground hover:text-primary hover:bg-secondary/60'
+                  ]"
+                  @click.stop="emit('toggle-pin', proj.id)"
+                >
+                  <PinOff v-if="proj.pinned" class="w-3 h-3" />
+                  <Pin v-else class="w-3 h-3" />
+                </button>
+
+                <button
+                  type="button"
+                  :data-testid="`edit-project-${proj.id}`"
+                  :title="`Chỉnh sửa ${proj.name}`"
+                  class="hidden group-hover:flex group-focus-within:flex w-5 h-5 rounded items-center justify-center text-muted-foreground hover:text-primary hover:bg-secondary/60 transition-colors cursor-pointer shrink-0"
+                  @click.stop="emit('edit-project', proj)"
+                >
+                  <Pencil class="w-3 h-3" />
+                </button>
+
+                <button
+                  type="button"
+                  :data-testid="`delete-project-${proj.id}`"
+                  :title="`Xóa ${proj.name}`"
+                  class="hidden group-hover:flex group-focus-within:flex w-5 h-5 rounded items-center justify-center text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                  @click.stop="emit('delete-project', proj)"
+                >
+                  <Trash2 class="w-3 h-3" />
+                </button>
+              </div>
             </div>
           </div>
           </section>

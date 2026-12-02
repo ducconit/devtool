@@ -81,10 +81,12 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await redisToggle.click();
     await expect(redisToggle).toHaveAttribute("aria-checked", "true");
 
-    // 2-click delete confirmation removes project cleanly back to empty state
+    // Delete button opens confirmation AlertDialog -> Confirm deletes project cleanly back to empty state
     await page.getByTestId("project-delete-btn").click();
-    await expect(page.getByTestId("project-delete-btn")).toContainText("Confirm Delete");
-    await page.getByTestId("project-delete-btn").click();
+    const deleteDialog = page.getByTestId("delete-project-confirm-dialog");
+    await expect(deleteDialog).toBeVisible();
+    await expect(deleteDialog).toContainText("core-api");
+    await page.getByTestId("delete-project-confirm-btn").click();
     await expect(page.getByTestId("workspace-empty-state")).toBeVisible();
   });
 
@@ -1443,5 +1445,75 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("project-pill-quick-app").click();
     await expect(page.getByTestId("project-info-card")).toBeVisible();
     await expect(page.getByTestId("active-project-name")).toHaveText("quick-app");
+  });
+
+  test("18. Edit and delete projects from Sidebar and Project Details with confirmation dialog, persistence, and audit log", async ({ page }) => {
+    // Create alpha-shop and beta-api
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("alpha-shop");
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await page.getByTestId("add-project-btn").click();
+    await page.getByTestId("new-project-name-input").fill("beta-api");
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await expect(page.getByTestId("active-project-name")).toHaveText("beta-api");
+
+    // Edit beta-api from Project Details card
+    await page.getByTestId("project-edit-btn").click();
+    await expect(page.getByTestId("project-dialog-title")).toContainText("Chỉnh sửa dự án");
+    await page.getByTestId("new-project-name-input").fill("beta-platform");
+    await page.getByTestId("new-project-code-input").fill("BP");
+    await page.getByTestId("new-project-domain-input").fill("beta-platform.local");
+    await page.getByTestId("new-project-https-switch").click();
+    await page.getByTestId("project-link-svc-global-postgres").click();
+    await page.getByTestId("create-project-submit-btn").click();
+
+    await expect(page.getByTestId("active-project-name")).toHaveText("beta-platform");
+    await expect(page.getByTestId("project-info-card")).toContainText("https://beta-platform.local");
+    await expect(page.getByTestId("project-info-card")).toContainText("HTTPS");
+    await expect(page.getByTestId("project-pill-beta-api")).toContainText("BP");
+    await expect(page.getByTestId("project-pill-beta-api")).toContainText("beta-platform");
+    await expect(page.getByTestId("project-service-row-global-postgres")).toBeVisible();
+
+    // Persist edited metadata across reload
+    await page.reload();
+    await expect(page.getByTestId("project-pill-beta-api")).toContainText("BP");
+    await expect(page.getByTestId("project-pill-beta-api")).toContainText("beta-platform");
+    await page.getByTestId("project-pill-beta-api").click();
+    await expect(page.getByTestId("active-project-name")).toHaveText("beta-platform");
+    await expect(page.getByTestId("project-info-card")).toContainText("https://beta-platform.local");
+    await expect(page.getByTestId("project-service-row-global-postgres")).toBeVisible();
+
+    // Edit alpha-shop from Sidebar hover button
+    await page.getByTestId("project-row-alpha-shop").hover();
+    await page.getByTestId("edit-project-alpha-shop").click();
+    await expect(page.getByTestId("project-dialog-title")).toContainText("Chỉnh sửa dự án");
+    await page.getByTestId("new-project-name-input").fill("alpha-commerce");
+    await page.getByTestId("create-project-submit-btn").click();
+    await expect(page.getByTestId("project-pill-alpha-shop")).toContainText("alpha-commerce");
+
+    // Cancel delete from Sidebar confirmation dialog keeps project intact
+    await page.getByTestId("project-row-alpha-shop").hover();
+    await page.getByTestId("delete-project-alpha-shop").click();
+    const deleteDialog = page.getByTestId("delete-project-confirm-dialog");
+    await expect(deleteDialog).toBeVisible();
+    await expect(deleteDialog).toContainText("alpha-commerce");
+    await page.getByTestId("delete-project-cancel-btn").click();
+    await expect(page.getByTestId("project-row-alpha-shop")).toBeVisible();
+
+    // Confirm delete removes alpha-shop while keeping beta-platform
+    await page.getByTestId("project-row-alpha-shop").hover();
+    await page.getByTestId("delete-project-alpha-shop").click();
+    await expect(deleteDialog).toBeVisible();
+    await page.getByTestId("delete-project-confirm-btn").click();
+    await expect(page.getByTestId("project-row-alpha-shop")).toHaveCount(0);
+    await expect(page.getByTestId("project-pill-beta-api")).toContainText("beta-platform");
+
+    // Verify project.update and project.delete appear in Activity Log
+    await page.getByTestId("tool-tab-logs").click();
+    const auditList = page.getByTestId("audit-log-list");
+    await expect(auditList).toContainText("project.update");
+    await expect(auditList).toContainText("project.delete");
   });
 });

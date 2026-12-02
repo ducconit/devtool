@@ -1534,15 +1534,81 @@ export function useWorkspaceStore() {
   ): ProjectWorkspace | undefined {
     const proj = projects.value.find((p) => p.id === projectId);
     if (!proj) return undefined;
-    Object.assign(proj, patch, { updatedAt: Date.now() });
+
+    const normalized: Partial<Omit<ProjectWorkspace, "id">> = { ...patch };
+
+    if (patch.name !== undefined) {
+      const trimmedName = patch.name.trim();
+      if (trimmedName) {
+        normalized.name = trimmedName;
+      } else {
+        delete normalized.name;
+      }
+    }
+
+    if (patch.code !== undefined) {
+      const cleanCode = patch.code.trim().toUpperCase().slice(0, 3);
+      normalized.code = cleanCode || proj.code;
+    }
+
+    const nextUseHttps = patch.useHttps !== undefined ? Boolean(patch.useHttps) : proj.useHttps;
+    if (patch.useHttps !== undefined) {
+      normalized.useHttps = nextUseHttps;
+    }
+
+    if (patch.domain !== undefined || patch.useHttps !== undefined) {
+      const rawHost = (patch.domain ?? proj.domain).trim().replace(/^https?:\/\//i, "");
+      normalized.domain = `${nextUseHttps ? "https://" : "http://"}${rawHost || `${proj.id}.test`}`;
+    }
+
+    if (patch.path !== undefined) {
+      const trimmedPath = patch.path.trim();
+      normalized.path = trimmedPath || proj.path;
+    }
+
+    if (patch.hasGit !== undefined) {
+      const nextHasGit = Boolean(patch.hasGit);
+      normalized.hasGit = nextHasGit;
+      if (!nextHasGit) {
+        normalized.branch = "";
+      }
+    }
+
+    if (patch.branch !== undefined && normalized.hasGit !== false) {
+      normalized.branch = patch.branch.trim();
+    }
+
+    if (patch.runtime !== undefined) {
+      normalized.runtime = patch.runtime.trim();
+    }
+
+    if (patch.languages !== undefined) {
+      normalized.languages = Array.from(
+        new Set(patch.languages.map((l) => l.trim()).filter(Boolean)),
+      );
+    }
+
+    if (patch.linkedDatabaseIds !== undefined) {
+      normalized.linkedDatabaseIds = Array.from(
+        new Set(patch.linkedDatabaseIds.filter(Boolean)),
+      );
+    }
+
+    if (patch.linkedServiceIds !== undefined) {
+      normalized.linkedServiceIds = Array.from(
+        new Set(patch.linkedServiceIds.filter(Boolean)),
+      );
+    }
+
+    Object.assign(proj, normalized, { updatedAt: Date.now() });
     persistProjects();
     recordAuditLog({
       category: "project",
       severity: "info",
       action: "project.update",
       target: proj.name,
-      summary: "Updated project metadata",
-      detail: proj.languages.length > 0 ? `Languages: ${proj.languages.join(", ")}` : proj.path,
+      summary: "Updated project workspace",
+      detail: `${proj.domain} • ${proj.path}`,
       projectId: proj.id,
     });
     return proj;
@@ -1554,6 +1620,12 @@ export function useWorkspaceStore() {
     projects.value = projects.value.filter((p) => p.id !== projectId);
     if (activeProjectId.value === projectId) {
       activeProjectId.value = projects.value[0]?.id ?? "";
+    }
+    if (
+      projects.value.length === 0 &&
+      (activeToolTab.value === "vps" || activeToolTab.value === "services" || activeToolTab.value === "dsn")
+    ) {
+      activeToolTab.value = "workspace";
     }
     persistProjects();
     recordAuditLog({
