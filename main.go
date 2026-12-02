@@ -64,6 +64,15 @@ func (w *wailsNotificationBroadcaster) BroadcastUpdateStatus(status domain.Updat
 	}
 }
 
+func (w *wailsNotificationBroadcaster) BroadcastSSHOutput(chunk domain.SSHTerminalOutputChunk) {
+	w.mu.Lock()
+	app := w.app
+	w.mu.Unlock()
+	if app != nil {
+		app.Event.Emit("ssh:output", chunk)
+	}
+}
+
 func main() {
 	// 1. Initialize Telemetry (OpenTelemetry tracing, Pyroscope profiling, net/http/pprof)
 	// By default, ALL telemetry is DISABLED (Privacy by default).
@@ -111,6 +120,7 @@ func main() {
 	desktopNotifier := service.NewOSDesktopNotifier(iconPath)
 	notifSvc := service.NewNotificationService(repo, repo, desktopNotifier, broadcaster)
 	updateSvc := service.NewUpdateService(repo, notifSvc, broadcaster)
+	sshTermSvc := service.NewSSHTerminalService(repo, broadcaster)
 
 	devToolBridge := bridge.NewDevToolService(
 		agentSvc,
@@ -124,6 +134,7 @@ func main() {
 		managedSvc,
 		dbClientSvc,
 		updateSvc,
+		sshTermSvc,
 	)
 
 	// Start Dev Bridge Server on 127.0.0.1:9246 so that browsers opening http://localhost:9245
@@ -167,6 +178,7 @@ func main() {
 			defer cancel()
 			_ = managedSvc.ShutdownProxies(shutdownCtx)
 			_ = dbClientSvc.CloseAll(shutdownCtx)
+			_ = sshTermSvc.CloseAll(shutdownCtx)
 			if devBridge != nil {
 				_ = devBridge.Shutdown(shutdownCtx)
 			}

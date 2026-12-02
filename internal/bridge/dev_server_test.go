@@ -26,6 +26,7 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	mockManagedSvc := mocksvc.NewMockManagedServiceService(t)
 	mockDBClientSvc := mocksvc.NewMockDatabaseClientService(t)
 	mockUpdateSvc := mocksvc.NewMockUpdateService(t)
+	mockSSHTermSvc := mocksvc.NewMockSSHTerminalService(t)
 
 	// Mock expectations
 	expectedEngine := domain.ContainerEngineInfo{
@@ -224,6 +225,30 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		HasPassword: true,
 	}, nil).Once()
 	mockServerSvc.On("RevealServerPassword", mock.Anything, "srv_pw_1").Return("s3cr3t-pw", nil).Once()
+
+	mockSSHTermSvc.On("OpenSession", mock.Anything, mock.MatchedBy(func(r domain.SSHTerminalOpenRequest) bool {
+		return r.ServerID == "srv_pw_1" && r.Cols == 120 && r.Rows == 32
+	})).Return(domain.SSHTerminalOpenResult{
+		SessionID:  "term_1",
+		ServerID:   "srv_pw_1",
+		ServerName: "pw-vps",
+		Host:       "203.0.113.50",
+		Port:       22,
+		User:       "root",
+		Status:     domain.SSHTerminalStatusConnected,
+	}, nil).Once()
+	mockSSHTermSvc.On("WriteSession", mock.Anything, "term_1", "bHMK").Return(nil).Once()
+	mockSSHTermSvc.On("ResizeSession", mock.Anything, "term_1", 140, 40).Return(nil).Once()
+	mockSSHTermSvc.On("PollSessionOutput", mock.Anything, "term_1", uint64(0)).Return(domain.SSHTerminalPollResult{
+		SessionID: "term_1",
+		Status:    domain.SSHTerminalStatusConnected,
+		Chunks:    []domain.SSHTerminalOutputChunk{{SessionID: "term_1", Seq: 1, DataBase64: "b2sK"}},
+		NextSeq:   1,
+	}, nil).Once()
+	mockSSHTermSvc.On("ListSessions", mock.Anything).Return([]domain.SSHTerminalSessionInfo{
+		{SessionID: "term_1", ServerID: "srv_pw_1", ServerName: "pw-vps", Status: domain.SSHTerminalStatusConnected},
+	}, nil).Once()
+	mockSSHTermSvc.On("CloseSession", mock.Anything, "term_1").Return(nil).Once()
 	mockServerSvc.On("ExportServers", mock.Anything, mock.MatchedBy(func(r domain.ServerExportRequest) bool {
 		return r.Format == domain.ServerImportFormatSSHConfig
 	})).Return(domain.ServerExportResult{
@@ -246,6 +271,7 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		mockManagedSvc,
 		mockDBClientSvc,
 		mockUpdateSvc,
+		mockSSHTermSvc,
 	)
 
 	server := NewDevBridgeServer(b)
@@ -670,6 +696,34 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	server.ServeHTTP(recReveal, reqReveal)
 	if recReveal.Code != http.StatusOK || !bytes.Contains(recReveal.Body.Bytes(), []byte(`"s3cr3t-pw"`)) {
 		t.Fatalf("expected status 200 for RevealServerPassword, got %d: %s", recReveal.Code, recReveal.Body.String())
+	}
+
+	// Test Interactive SSH Terminal RPCs via DevBridgeServer
+	for _, tc := range []struct {
+		callID   string
+		methodID uint32
+		args     string
+		wantSub  string
+	}{
+		{"test-27", MethodOpenSSHTerminalSession, `[{"server_id":"srv_pw_1","cols":120,"rows":32}]`, `"session_id":"term_1"`},
+		{"test-28", MethodWriteSSHTerminalSession, `["term_1","bHMK"]`, "null"},
+		{"test-29", MethodResizeSSHTerminalSession, `["term_1",140,40]`, "null"},
+		{"test-30", MethodPollSSHTerminalOutput, `["term_1",0]`, `"seq":1`},
+		{"test-31", MethodListSSHTerminalSessions, `[]`, `"term_1"`},
+		{"test-32", MethodCloseSSHTerminalSession, `["term_1"]`, "null"},
+	} {
+		rpcBody.Args.CallID = tc.callID
+		rpcBody.Args.MethodID = tc.methodID
+		rpcBody.Args.Args = json.RawMessage(tc.args)
+		bodyBytes, _ = json.Marshal(rpcBody)
+		reqTerm := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+		reqTerm.Host = "127.0.0.1:9246"
+		reqTerm.Header.Set("Content-Type", "application/json")
+		recTerm := httptest.NewRecorder()
+		server.ServeHTTP(recTerm, reqTerm)
+		if recTerm.Code != http.StatusOK || !bytes.Contains(recTerm.Body.Bytes(), []byte(tc.wantSub)) {
+			t.Fatalf("expected 200 containing %s for %s, got %d: %s", tc.wantSub, tc.callID, recTerm.Code, recTerm.Body.String())
+		}
 	}
 }
 

@@ -247,3 +247,19 @@ type UpdateService interface {
 	StartBackgroundChecker(ctx context.Context)
 	StopBackgroundChecker()
 }
+
+// SSHTerminalBroadcaster abstracts pushing real-time interactive SSH output chunks to the frontend.
+type SSHTerminalBroadcaster interface {
+	BroadcastSSHOutput(chunk domain.SSHTerminalOutputChunk)
+}
+
+// SSHTerminalService manages interactive SSH PTY shell sessions for saved servers.
+type SSHTerminalService interface {
+	OpenSession(ctx context.Context, req domain.SSHTerminalOpenRequest) (domain.SSHTerminalOpenResult, error)
+	WriteSession(ctx context.Context, sessionID string, dataBase64 string) error
+	ResizeSession(ctx context.Context, sessionID string, cols int, rows int) error
+	PollSessionOutput(ctx context.Context, sessionID string, afterSeq uint64) (domain.SSHTerminalPollResult, error)
+	CloseSession(ctx context.Context, sessionID string) error
+	ListSessions(ctx context.Context) ([]domain.SSHTerminalSessionInfo, error)
+	CloseAll(ctx context.Context) error
+}

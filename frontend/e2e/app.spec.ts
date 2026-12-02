@@ -1916,4 +1916,179 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(auditLog).toContainText("vps.export");
     await expect(auditLog).not.toContainText("s3cr3t-vps-pw");
   });
+
+  test("21. VPS / SSH Terminal: multi-tab, horizontal & vertical split panes, interactive shell I/O, and host key trust", async ({ page }) => {
+    const servers = [
+      {
+        id: "srv-term-1",
+        name: "prod-web",
+        host: "203.0.113.20",
+        port: 22,
+        user: "ubuntu",
+        auth_type: "ssh_key",
+        key_path: "~/.ssh/id_ed25519",
+        has_password: false,
+        status: "online",
+        tags: "production",
+        created_at: "2026-12-02T00:00:00Z",
+        updated_at: "2026-12-02T00:00:00Z",
+      },
+      {
+        id: "srv-term-2",
+        name: "db-replica",
+        host: "198.51.100.44",
+        port: 2222,
+        user: "postgres",
+        auth_type: "password",
+        key_path: "",
+        has_password: true,
+        status: "online",
+        tags: "database",
+        created_at: "2026-12-02T00:00:00Z",
+        updated_at: "2026-12-02T00:00:00Z",
+      },
+    ];
+
+    let sessionCounter = 0;
+    let hostKeyTrusted = false;
+    const closedSessions: string[] = [];
+
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        args?: { methodID?: number; args?: unknown[] };
+      };
+      const methodID = payload?.args?.methodID;
+
+      // ListServers
+      if (methodID === 1543698918) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(servers),
+        });
+      }
+      // OpenSSHTerminalSession
+      if (methodID === 3772072540) {
+        const req = (payload?.args?.args?.[0] ?? {}) as { server_id?: string };
+        const srv = servers.find((s) => s.id === req.server_id) ?? servers[0];
+        if (srv.id === "srv-term-1" && !hostKeyTrusted) {
+          return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              session_id: "",
+              server_id: srv.id,
+              server_name: srv.name,
+              host: srv.host,
+              port: srv.port,
+              user: srv.user,
+              status: "host_key_required",
+              host_key_prompt: {
+                host: "[203.0.113.20]:22",
+                key_type: "ssh-ed25519",
+                fingerprint: "SHA256:MockHostKeyFp999",
+                public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMockKey",
+                known_hosts_path: "~/.ssh/known_hosts",
+                mismatch: false,
+              },
+            }),
+          });
+        }
+        sessionCounter += 1;
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            session_id: `term_${sessionCounter}`,
+            server_id: srv.id,
+            server_name: srv.name,
+            host: srv.host,
+            port: srv.port,
+            user: srv.user,
+            status: "connected",
+          }),
+        });
+      }
+      // TrustSSHHostKey
+      if (methodID === 2177744659) {
+        hostKeyTrusted = true;
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      }
+      // PollSSHTerminalOutput
+      if (methodID === 807729298) {
+        const sessionID = String(payload?.args?.args?.[0] ?? "");
+        const afterSeq = Number(payload?.args?.args?.[1] ?? 0);
+        const promptText = "ubuntu@prod-web:~$ ";
+        const b64 = Buffer.from(promptText, "utf8").toString("base64");
+        const chunks =
+          afterSeq === 0
+            ? [{ session_id: sessionID, seq: 1, data_base64: b64, closed: false }]
+            : [];
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            session_id: sessionID,
+            status: "connected",
+            chunks,
+            next_seq: 1,
+            closed: false,
+          }),
+        });
+      }
+      // WriteSSHTerminalSession / ResizeSSHTerminalSession
+      if (methodID === 3036977399 || methodID === 624112808) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      }
+      // CloseSSHTerminalSession
+      if (methodID === 3406594960) {
+        closedSessions.push(String(payload?.args?.args?.[0] ?? ""));
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      }
+
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+    await page.getByTestId("tool-tab-vps").click();
+    await expect(page.getByTestId("project-vps-view")).toBeVisible();
+
+    // 1. Connect SSH on prod-web -> triggers first-time host_key_required overlay -> Trust & Connect -> shell connects
+    await page.getByTestId("vps-connect-btn-srv-term-1").click();
+    const workspace = page.getByTestId("ssh-terminal-workspace");
+    await expect(workspace).toBeVisible();
+
+    const firstOverlay = workspace.locator('[data-testid^="terminal-hostkey-overlay-"]').first();
+    await expect(firstOverlay).toContainText("SHA256:MockHostKeyFp999");
+    await workspace.locator('[data-testid^="terminal-trust-hostkey-"]').first().click();
+    await expect(firstOverlay).toHaveCount(0);
+
+    await expect(workspace).toContainText("ubuntu@prod-web:~$");
+
+    // 2. Split Right (2 panes) and Split Down (3 panes) inside Tab 1
+    await page.getByTestId("ssh-terminal-toolbar-split-h").click();
+    await expect(workspace.locator('[data-testid^="ssh-terminal-pane-"]')).toHaveCount(2);
+    await expect(page.getByTestId("ssh-terminal-tabbar")).toContainText("2 panes");
+
+    await page.getByTestId("ssh-terminal-toolbar-split-v").click();
+    await expect(workspace.locator('[data-testid^="ssh-terminal-pane-"]')).toHaveCount(3);
+    await expect(page.getByTestId("ssh-terminal-tabbar")).toContainText("3 panes");
+
+    // 3. Open second tab via + New Tab -> switches active tab to db-replica
+    await page.getByTestId("ssh-terminal-new-tab-btn").click();
+    await page.getByTestId("terminal-new-tab-server-srv-term-2").click();
+    await expect(workspace.locator('[data-testid^="ssh-terminal-close-tab-"]')).toHaveCount(2);
+    await expect(page.getByTestId("ssh-terminal-tabbar")).toContainText("db-replica");
+
+    // 4. Switch back to Tab 1 and close one split pane -> drops from 3 panes to 2 panes
+    await workspace.locator('[data-testid^="ssh-terminal-tab-"]').filter({ hasText: "prod-web" }).first().click();
+    await expect(workspace.locator('[data-testid^="ssh-terminal-pane-"]')).toHaveCount(3);
+    await workspace.locator('[data-testid^="terminal-close-pane-"]').last().click();
+    await expect(workspace.locator('[data-testid^="ssh-terminal-pane-"]')).toHaveCount(2);
+    expect(closedSessions.length).toBeGreaterThanOrEqual(1);
+
+    // 5. Verify Activity Log recorded vps.ssh_connect
+    await page.getByTestId("tool-tab-logs").click();
+    await expect(page.getByTestId("audit-log-list")).toContainText("vps.ssh_connect");
+  });
 });

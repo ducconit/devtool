@@ -27,6 +27,10 @@ export function ClearAllNotifications(): $CancellablePromise<void> {
     return $Call.ByID(2032426986);
 }
 
+export function CloseSSHTerminalSession(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(3406594960, sessionID);
+}
+
 export function CreateAgent(agent: domain$0.Agent): $CancellablePromise<domain$0.Agent | null> {
     return $Call.ByID(28843867, agent);
 }
@@ -211,6 +215,10 @@ export function ListNotifications(limit: number, unreadOnly: boolean): $Cancella
     return $Call.ByID(749241674, limit, unreadOnly);
 }
 
+export function ListSSHTerminalSessions(): $CancellablePromise<domain$0.SSHTerminalSessionInfo[] | null> {
+    return $Call.ByID(3410701609);
+}
+
 export function ListServers(): $CancellablePromise<domain$0.ServerItem[] | null> {
     return $Call.ByID(1543698918);
 }
@@ -235,6 +243,10 @@ export function MarkNotificationAsRead(id: string): $CancellablePromise<void> {
     return $Call.ByID(3357808448, id);
 }
 
+export function OpenSSHTerminalSession(req: domain$0.SSHTerminalOpenRequest): $CancellablePromise<domain$0.SSHTerminalOpenResult> {
+    return $Call.ByID(3772072540, req);
+}
+
 export function PickProjectDirectory(): $CancellablePromise<string> {
     return $Call.ByID(2999458843);
 }
@@ -243,12 +255,20 @@ export function PingServer(id: string): $CancellablePromise<string> {
     return $Call.ByID(39678949, id);
 }
 
+export function PollSSHTerminalOutput(sessionID: string, afterSeq: number): $CancellablePromise<domain$0.SSHTerminalPollResult> {
+    return $Call.ByID(807729298, sessionID, afterSeq);
+}
+
 export function PreviewImportServers(req: domain$0.ServerImportPreviewRequest): $CancellablePromise<domain$0.ServerImportPreviewResult> {
     return $Call.ByID(3448106609, req);
 }
 
 export function ResetManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
     return $Call.ByID(3228329653, id);
+}
+
+export function ResizeSSHTerminalSession(sessionID: string, cols: number, rows: number): $CancellablePromise<void> {
+    return $Call.ByID(624112808, sessionID, cols, rows);
 }
 
 export function RestartManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
@@ -341,4 +361,8 @@ export function UpdateTableRow(req: domain$0.DatabaseRowMutationRequest): $Cance
 
 export function UpdateUpdateSettings(cfg: domain$0.UpdateSettings): $CancellablePromise<domain$0.UpdateSettings> {
     return $Call.ByID(3356418679, cfg);
+}
+
+export function WriteSSHTerminalSession(sessionID: string, dataBase64: string): $CancellablePromise<void> {
+    return $Call.ByID(3036977399, sessionID, dataBase64);
 }

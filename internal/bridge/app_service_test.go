@@ -40,6 +40,8 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 	mockNotifier := service.NewMockDesktopNotifier()
 	notifSvc := service.NewNotificationService(repo, repo, mockNotifier, nil)
 	updateSvc := service.NewUpdateService(repo, notifSvc, nil)
+	sshTermSvc := service.NewSSHTerminalService(repo, nil)
+	defer func() { _ = sshTermSvc.CloseAll(context.Background()) }()
 
 	bridgeSvc := bridge.NewDevToolService(
 		agentSvc,
@@ -53,6 +55,7 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 		managedSvc,
 		dbClientSvc,
 		updateSvc,
+		sshTermSvc,
 	)
 
 	// 1. Agents RPC

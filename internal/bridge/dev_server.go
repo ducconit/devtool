@@ -20,6 +20,7 @@ const (
 	MethodApplyUpdate                uint32 = 1755795371
 	MethodCheckForUpdates            uint32 = 2399158705
 	MethodClearAllNotifications      uint32 = 2032426986
+	MethodCloseSSHTerminalSession    uint32 = 3406594960
 	MethodCreateAgent                uint32 = 28843867
 	MethodCreateDSN                  uint32 = 4013933755
 	MethodCreateDomain               uint32 = 341630226
@@ -66,16 +67,20 @@ const (
 	MethodListDomains                uint32 = 848711499
 	MethodListManagedServices        uint32 = 3504107039
 	MethodListNotifications          uint32 = 749241674
+	MethodListSSHTerminalSessions    uint32 = 3410701609
 	MethodListServers                uint32 = 1543698918
 	MethodListServices               uint32 = 3521638938
 	MethodListSockudoApps            uint32 = 1031327024
 	MethodListTables                 uint32 = 2850161179
 	MethodMarkAllNotificationsAsRead uint32 = 3926394830
 	MethodMarkNotificationAsRead     uint32 = 3357808448
+	MethodOpenSSHTerminalSession     uint32 = 3772072540
 	MethodPickProjectDirectory       uint32 = 2999458843
 	MethodPingServer                 uint32 = 39678949
+	MethodPollSSHTerminalOutput      uint32 = 807729298
 	MethodPreviewImportServers       uint32 = 3448106609
 	MethodResetManagedService        uint32 = 3228329653
+	MethodResizeSSHTerminalSession   uint32 = 624112808
 	MethodRestartManagedService      uint32 = 2808305317
 	MethodRevealServerPassword       uint32 = 2157562805
 	MethodSaveDatabaseConnection     uint32 = 2245683478
@@ -99,6 +104,7 @@ const (
 	MethodUpdateSockudoApp           uint32 = 2164450466
 	MethodUpdateTableRow             uint32 = 428660299
 	MethodUpdateUpdateSettings       uint32 = 3356418679
+	MethodWriteSSHTerminalSession    uint32 = 3036977399
 )
 
 // DevBridgeServer exposes an HTTP bridge on localhost for web browsers to access real Go data
@@ -703,6 +709,41 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 		if err = parseArgs(argsRaw, &id); err == nil {
 			resp, err = s.bridge.RevealServerPassword(id)
 		}
+
+	case MethodOpenSSHTerminalSession:
+		var req domain.SSHTerminalOpenRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.OpenSSHTerminalSession(req)
+		}
+
+	case MethodWriteSSHTerminalSession:
+		var sessionID, dataBase64 string
+		if err = parseArgs(argsRaw, &sessionID, &dataBase64); err == nil {
+			err = s.bridge.WriteSSHTerminalSession(sessionID, dataBase64)
+		}
+
+	case MethodResizeSSHTerminalSession:
+		var sessionID string
+		var cols, rows float64
+		if err = parseArgs(argsRaw, &sessionID, &cols, &rows); err == nil {
+			err = s.bridge.ResizeSSHTerminalSession(sessionID, int(cols), int(rows))
+		}
+
+	case MethodPollSSHTerminalOutput:
+		var sessionID string
+		var afterSeq float64
+		if err = parseArgs(argsRaw, &sessionID, &afterSeq); err == nil {
+			resp, err = s.bridge.PollSSHTerminalOutput(sessionID, uint64(afterSeq))
+		}
+
+	case MethodCloseSSHTerminalSession:
+		var sessionID string
+		if err = parseArgs(argsRaw, &sessionID); err == nil {
+			err = s.bridge.CloseSSHTerminalSession(sessionID)
+		}
+
+	case MethodListSSHTerminalSessions:
+		resp, err = s.bridge.ListSSHTerminalSessions()
 
 	default:
 		http.Error(w, fmt.Sprintf("unsupported methodID %d", methodID), http.StatusBadRequest)

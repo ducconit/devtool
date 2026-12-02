@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { Copy, Server, Terminal, Plus, Trash2, Activity, Loader2, Upload, Download, KeyRound, Lock } from "lucide-vue-next";
+import { Copy, Server, Terminal, TerminalSquare, Plus, Trash2, Activity, Loader2, Upload, Download, KeyRound, Lock } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,8 +14,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useWorkspaceStore } from "@/composables/useWorkspaceStore";
+import { useSshTerminalStore } from "@/composables/useSshTerminalStore";
 import ImportServersDialog from "./ImportServersDialog.vue";
 import ExportServersDialog from "./ExportServersDialog.vue";
+import SshTerminalWorkspace from "./SshTerminalWorkspace.vue";
 import {
   ListServers,
   CreateServer,
@@ -26,6 +28,7 @@ import {
 import type { ServerExportResult, ServerImportResult, ServerItem } from "../../../bindings/devtool/internal/domain/models";
 
 const { activeProject, recordAuditLog } = useWorkspaceStore();
+const terminalStore = useSshTerminalStore();
 
 const servers = ref<ServerItem[]>([]);
 const loading = ref(false);
@@ -237,7 +240,49 @@ onMounted(() => {
           </CardDescription>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <!-- Hosts / Terminal Segmented Switcher -->
+          <div class="inline-flex items-center rounded-lg border border-border bg-[#060A14] p-0.5 mr-1">
+            <button
+              type="button"
+              data-testid="vps-mode-hosts"
+              :class="[
+                'h-7 px-2.5 rounded-md text-xs font-mono transition-colors cursor-pointer',
+                terminalStore.viewMode.value === 'hosts'
+                  ? 'bg-primary text-primary-foreground font-semibold'
+                  : 'text-muted-foreground hover:text-foreground'
+              ]"
+              @click="terminalStore.setViewMode('hosts')"
+            >
+              Hosts
+            </button>
+            <button
+              type="button"
+              data-testid="vps-mode-terminal"
+              :class="[
+                'h-7 px-2.5 rounded-md text-xs font-mono inline-flex items-center gap-1.5 transition-colors cursor-pointer',
+                terminalStore.viewMode.value === 'terminal'
+                  ? 'bg-primary text-primary-foreground font-semibold'
+                  : 'text-muted-foreground hover:text-foreground'
+              ]"
+              @click="terminalStore.setViewMode('terminal')"
+            >
+              <TerminalSquare class="w-3.5 h-3.5" />
+              <span>Terminal</span>
+              <span
+                v-if="terminalStore.totalPaneCount.value > 0"
+                :class="[
+                  'px-1 rounded text-[10px]',
+                  terminalStore.viewMode.value === 'terminal'
+                    ? 'bg-black/20 text-primary-foreground'
+                    : 'bg-primary/15 text-primary'
+                ]"
+              >
+                {{ terminalStore.totalPaneCount.value }}
+              </span>
+            </button>
+          </div>
+
           <Button
             type="button"
             size="sm"
@@ -267,7 +312,7 @@ onMounted(() => {
             variant="outline"
             data-testid="vps-add-btn"
             class="h-8 px-3 text-xs font-mono border-primary/40 text-primary hover:bg-primary/15 cursor-pointer"
-            @click="showAddForm = !showAddForm"
+            @click="showAddForm = !showAddForm; terminalStore.setViewMode('hosts')"
           >
             <Plus class="w-3.5 h-3.5 mr-1" />
             {{ showAddForm ? "Cancel" : "Add SSH Host" }}
@@ -275,7 +320,11 @@ onMounted(() => {
         </div>
       </CardHeader>
 
-      <CardContent class="p-5 space-y-3">
+      <CardContent v-if="terminalStore.viewMode.value === 'terminal'" class="p-4">
+        <SshTerminalWorkspace :servers="servers" />
+      </CardContent>
+
+      <CardContent v-else class="p-5 space-y-3">
         <!-- Add Server Form -->
         <form
           v-if="showAddForm"
@@ -443,7 +492,18 @@ onMounted(() => {
             </div>
           </div>
 
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="default"
+              :data-testid="`vps-connect-btn-${srv.id}`"
+              class="h-8 px-3 text-xs font-mono bg-primary text-primary-foreground hover:bg-primary/90 font-semibold cursor-pointer"
+              @click="terminalStore.openServerInNewTab(srv)"
+            >
+              <TerminalSquare class="w-3.5 h-3.5 mr-1.5" />
+              Connect SSH
+            </Button>
             <Button
               type="button"
               size="sm"

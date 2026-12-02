@@ -24,6 +24,7 @@ type DevToolService struct {
 	managedSvc  service.ManagedServiceService
 	dbClientSvc service.DatabaseClientService
 	updateSvc   service.UpdateService
+	sshTermSvc  service.SSHTerminalService
 }
 
 // NewDevToolService creates a new instance of DevToolService with injected service interfaces.
@@ -39,6 +40,7 @@ func NewDevToolService(
 	managedSvc service.ManagedServiceService,
 	dbClientSvc service.DatabaseClientService,
 	updateSvc service.UpdateService,
+	sshTermSvc service.SSHTerminalService,
 ) *DevToolService {
 	return &DevToolService{
 		agentSvc:    agentSvc,
@@ -52,6 +54,7 @@ func NewDevToolService(
 		managedSvc:  managedSvc,
 		dbClientSvc: dbClientSvc,
 		updateSvc:   updateSvc,
+		sshTermSvc:  sshTermSvc,
 	}
 }
 
@@ -583,4 +586,42 @@ func (s *DevToolService) ApplyUpdate() (domain.UpdateApplyResult, error) {
 	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ApplyUpdate")
 	defer span.End()
 	return s.updateSvc.ApplyUpdate(ctx)
+}
+
+// --- Interactive SSH Terminal ---
+
+func (s *DevToolService) OpenSSHTerminalSession(req domain.SSHTerminalOpenRequest) (domain.SSHTerminalOpenResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "OpenSSHTerminalSession")
+	defer span.End()
+	return s.sshTermSvc.OpenSession(ctx, req)
+}
+
+func (s *DevToolService) WriteSSHTerminalSession(sessionID string, dataBase64 string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "WriteSSHTerminalSession")
+	defer span.End()
+	return s.sshTermSvc.WriteSession(ctx, sessionID, dataBase64)
+}
+
+func (s *DevToolService) ResizeSSHTerminalSession(sessionID string, cols int, rows int) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ResizeSSHTerminalSession")
+	defer span.End()
+	return s.sshTermSvc.ResizeSession(ctx, sessionID, cols, rows)
+}
+
+func (s *DevToolService) PollSSHTerminalOutput(sessionID string, afterSeq uint64) (domain.SSHTerminalPollResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "PollSSHTerminalOutput")
+	defer span.End()
+	return s.sshTermSvc.PollSessionOutput(ctx, sessionID, afterSeq)
+}
+
+func (s *DevToolService) CloseSSHTerminalSession(sessionID string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CloseSSHTerminalSession")
+	defer span.End()
+	return s.sshTermSvc.CloseSession(ctx, sessionID)
+}
+
+func (s *DevToolService) ListSSHTerminalSessions() ([]domain.SSHTerminalSessionInfo, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListSSHTerminalSessions")
+	defer span.End()
+	return s.sshTermSvc.ListSessions(ctx)
 }

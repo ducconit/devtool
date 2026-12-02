@@ -524,6 +524,72 @@ export interface SSHHostKeyPrompt {
 }
 
 /**
+ * SSHTerminalOpenRequest requests opening an interactive PTY SSH session against a saved server.
+ */
+export interface SSHTerminalOpenRequest {
+    "server_id": string;
+    "cols": number;
+    "rows": number;
+    "password"?: string;
+    "passphrase"?: string;
+    "strict_host_key"?: boolean | null;
+}
+
+/**
+ * SSHTerminalOpenResult summarizes the opened interactive SSH session or a host-key verification prompt.
+ */
+export interface SSHTerminalOpenResult {
+    "session_id": string;
+    "server_id": string;
+    "server_name": string;
+    "host": string;
+    "port": number;
+    "user": string;
+    "status": string;
+    "host_key_prompt"?: SSHHostKeyPrompt | null;
+    "error"?: string;
+}
+
+/**
+ * SSHTerminalOutputChunk carries a sequenced base64-encoded stdout/stderr slice or close signal.
+ */
+export interface SSHTerminalOutputChunk {
+    "session_id": string;
+    "seq": number;
+    "data_base64": string;
+    "closed": boolean;
+    "exit_error"?: string;
+}
+
+/**
+ * SSHTerminalPollResult returns buffered terminal output chunks since afterSeq.
+ */
+export interface SSHTerminalPollResult {
+    "session_id": string;
+    "status": string;
+    "chunks": SSHTerminalOutputChunk[] | null;
+    "next_seq": number;
+    "closed": boolean;
+    "exit_error"?: string;
+}
+
+/**
+ * SSHTerminalSessionInfo describes an active interactive SSH terminal session.
+ */
+export interface SSHTerminalSessionInfo {
+    "session_id": string;
+    "server_id": string;
+    "server_name": string;
+    "host": string;
+    "port": number;
+    "user": string;
+    "status": string;
+    "cols": number;
+    "rows": number;
+    "created_at": string;
+}
+
+/**
  * ServerExportRequest specifies the export format and optional subset of server IDs.
  */
 export interface ServerExportRequest {
