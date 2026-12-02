@@ -21,8 +21,10 @@ type ProjectDirectoryInspection struct {
 	Code           string   `json:"code"`
 	Domain         string   `json:"domain"`
 	UseHTTPS       bool     `json:"use_https"`
+	HasGit         bool     `json:"has_git"`
 	Branch         string   `json:"branch"`
 	Runtime        string   `json:"runtime"`
+	Languages      []string `json:"languages"`
 	DatabaseRefs   []string `json:"database_refs"`
 	ServiceRefs    []string `json:"service_refs"`
 	HasConfigFile  bool     `json:"has_config_file"`

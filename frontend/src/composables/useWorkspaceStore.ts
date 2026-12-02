@@ -31,10 +31,12 @@ export interface ProjectWorkspace {
   code: string;
   name: string;
   path: string;
+  hasGit?: boolean;
   branch: string;
   domain: string;
   useHttps: boolean;
   runtime: string;
+  languages: string[];
   pinned: boolean;
   updatedAt: number;
   linkedDatabaseIds: string[];
@@ -121,8 +123,10 @@ export interface AddProjectInput {
   domain: string;
   useHttps?: boolean;
   path: string;
+  hasGit?: boolean;
   branch: string;
   runtime: string;
+  languages?: string[];
   linkedDatabaseIds?: string[];
   linkedServiceIds?: string[];
   configSource?: string;
@@ -744,10 +748,12 @@ function loadStoredProjects(): ProjectWorkspace[] {
           code: typeof rec.code === "string" ? rec.code : "PR",
           name: typeof rec.name === "string" ? rec.name : "project",
           path: typeof rec.path === "string" ? rec.path : "",
-          branch: typeof rec.branch === "string" ? rec.branch : "main",
+          hasGit: Boolean(rec.hasGit),
+          branch: rec.hasGit && typeof rec.branch === "string" ? rec.branch : "",
           domain,
           useHttps: typeof rec.useHttps === "boolean" ? rec.useHttps : /^https:\/\//i.test(domain),
-          runtime: typeof rec.runtime === "string" ? rec.runtime : "Go 1.27",
+          runtime: typeof rec.runtime === "string" ? rec.runtime : "",
+          languages: Array.isArray(rec.languages) ? rec.languages.filter((l): l is string => typeof l === "string") : [],
           pinned: Boolean(rec.pinned),
           updatedAt: typeof rec.updatedAt === "number" ? rec.updatedAt : baseNow - (idx + 1) * 60_000,
           linkedDatabaseIds: Array.isArray(rec.linkedDatabaseIds) ? rec.linkedDatabaseIds.filter((id): id is string => typeof id === "string") : [],
@@ -1276,8 +1282,10 @@ export function useWorkspaceStore() {
     const strippedDomain = input.domain.trim().replace(/^https?:\/\//i, "");
     const domain = `${scheme}${strippedDomain || `${uniqueId}.test`}`;
 
-    const branch = input.branch.trim() || "main";
-    const runtime = input.runtime.trim() || "Go 1.27";
+    const hasGit = Boolean(input.hasGit);
+    const branch = hasGit ? input.branch.trim() : "";
+    const runtime = input.runtime.trim();
+    const languages = Array.from(new Set((input.languages ?? []).map((l) => l.trim()).filter(Boolean)));
     const path = input.path.trim() || `~/workspace/${uniqueId}`;
 
     const linkedDatabaseIds = Array.from(new Set((input.linkedDatabaseIds ?? []).filter(Boolean)));
@@ -1288,10 +1296,12 @@ export function useWorkspaceStore() {
       code: cleanCode,
       name: input.name.trim(),
       path,
+      hasGit,
       branch,
       domain,
       useHttps,
       runtime,
+      languages,
       pinned: false,
       updatedAt: Date.now(),
       linkedDatabaseIds,

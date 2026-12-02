@@ -43,7 +43,8 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("create-project-submit-btn").click();
 
     await expect(page.getByTestId("active-project-name")).toHaveText("shop-api");
-    await expect(page.getByTestId("active-project-domain")).toHaveText("http://shop-api.test");
+    await expect(page.getByTestId("active-project-domain")).toHaveCount(0);
+    await expect(page.getByTestId("project-info-card")).toContainText("http://shop-api.test");
     await expect(page.getByTestId("project-linked-services-card")).toContainText("PostgreSQL");
 
     // Create second project with linked Redis and no PostgreSQL
@@ -152,6 +153,7 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
 
     const settingsView = page.getByTestId("settings-view");
     await expect(settingsView).toBeVisible();
+    await expect(page.getByTestId("header-settings-title")).toBeVisible();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 
     // General Settings
@@ -745,6 +747,7 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("service-start-from-empty-btn").click();
 
     await expect(page.getByTestId("service-engine-badge")).toContainText("podman");
+    await expect(page.getByTestId("header-service-name")).toContainText("Meilisearch");
     const iframe = page.getByTestId("service-webui-iframe");
     await expect(iframe).toBeAttached();
     await expect(iframe).toHaveAttribute("src", "http://127.0.0.1:45123");
@@ -1325,8 +1328,10 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
             code: "AW",
             domain: "awesome-shop.test",
             use_https: false,
+            has_git: true,
             branch: "feat/v2",
             runtime: "Go + Vite",
+            languages: ["Go", "TypeScript", "Vue"],
             database_refs: ["db-shop-pg"],
             service_refs: ["postgres", "redis", "sockudo"],
             has_config_file: true,
@@ -1358,7 +1363,13 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
 
     await expect(page.getByTestId("active-project-name")).toHaveText("quick-app");
     await expect(page.getByTestId("project-pill-quick-app")).toContainText("QK");
-    await expect(page.getByTestId("active-project-domain")).toHaveText("http://quick-app.test");
+    await expect(page.getByTestId("active-project-domain")).toHaveCount(0);
+    await expect(page.getByTestId("project-info-card")).toContainText("http://quick-app.test");
+    await expect(page.getByTestId("active-project-branch")).toHaveCount(0);
+    await expect(page.getByTestId("active-project-languages")).toHaveCount(0);
+    await expect(page.getByTestId("project-detail-git-branch")).toHaveCount(0);
+    await expect(page.getByTestId("project-languages-list")).toBeVisible();
+    await expect(page.getByTestId("project-info-card")).not.toContainText("Runtime & Branch");
     expect(createDirArgs).toEqual(["~/workspace/quick-app"]);
     await expect(page.getByTestId("project-info-card")).toContainText("/home/dev/workspace/quick-app");
 
@@ -1377,7 +1388,18 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
 
     await expect(page.getByTestId("active-project-name")).toHaveText("awesome-shop");
     await expect(page.getByTestId("active-project-branch")).toHaveText("feat/v2");
-    await expect(page.getByTestId("active-project-domain")).toHaveText("http://awesome-shop.test");
+    await expect(page.getByTestId("project-detail-git-branch")).toHaveText("feat/v2");
+    await expect(page.getByTestId("active-project-domain")).toHaveCount(0);
+    await expect(page.getByTestId("project-info-card")).toContainText("http://awesome-shop.test");
+    const headerLanguages = page.getByTestId("active-project-languages");
+    await expect(headerLanguages).toContainText("Go");
+    await expect(headerLanguages).toContainText("TypeScript");
+    await expect(headerLanguages).toContainText("+1");
+    const langList = page.getByTestId("project-languages-list");
+    for (const lang of ["Go", "TypeScript", "Vue"]) {
+      await expect(langList).toContainText(lang);
+    }
+    await expect(page.getByTestId("project-info-card")).not.toContainText("Runtime & Branch");
 
     const linkedCard = page.getByTestId("workspace-linked-resources");
     await expect(linkedCard).toBeVisible();
@@ -1388,5 +1410,6 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     // Clicking linked DB chip opens Database Studio
     await page.getByTestId("linked-db-chip-db-shop-pg").click();
     await expect(page.getByTestId("database-studio-view")).toBeVisible();
+    await expect(page.getByTestId("header-database-name")).toContainText("Shop PostgreSQL");
   });
 });

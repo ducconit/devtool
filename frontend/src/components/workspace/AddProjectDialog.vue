@@ -55,8 +55,10 @@ const code = ref("");
 const domainHost = ref("");
 const useHttps = ref(false);
 const path = ref("");
-const branch = ref("main");
-const runtime = ref("Go 1.27");
+const hasGit = ref(false);
+const branch = ref("");
+const runtime = ref("");
+const languages = ref<string[]>([]);
 const linkedDatabaseIds = ref<string[]>([]);
 const linkedServiceIds = ref<string[]>([]);
 const configDetected = ref(false);
@@ -107,8 +109,10 @@ watch(
       domainHost.value = "";
       useHttps.value = false;
       path.value = "";
-      branch.value = "main";
-      runtime.value = "Go 1.27";
+      hasGit.value = false;
+      branch.value = "";
+      runtime.value = "";
+      languages.value = [];
       linkedDatabaseIds.value = [];
       linkedServiceIds.value = [];
       configDetected.value = false;
@@ -207,8 +211,10 @@ async function inspectDirectory(targetDir: string) {
       domainManuallyEdited.value = true;
     }
     useHttps.value = Boolean(info.use_https);
-    if (info.branch) branch.value = info.branch;
-    if (info.runtime) runtime.value = info.runtime;
+    hasGit.value = Boolean(info.has_git);
+    branch.value = info.has_git ? (info.branch || "") : "";
+    runtime.value = info.runtime || "";
+    languages.value = Array.isArray(info.languages) ? info.languages : [];
 
     configDetected.value = Boolean(info.has_config_file);
     configSource.value = info.has_config_file ? "devtool.yml" : "";
@@ -317,8 +323,10 @@ async function handleSubmit() {
     domain: resolvedVirtualDomain.value,
     useHttps: useHttps.value,
     path: resolvedPath,
-    branch: branch.value.trim(),
+    hasGit: mode.value === "existing" ? hasGit.value : false,
+    branch: mode.value === "existing" && hasGit.value ? branch.value.trim() : "",
     runtime: runtime.value.trim(),
+    languages: mode.value === "existing" ? languages.value : [],
     linkedDatabaseIds: linkedDatabaseIds.value,
     linkedServiceIds: linkedServiceIds.value,
     configSource: configSource.value || undefined,

@@ -61,7 +61,7 @@ async function handleToggleGlobalService(serviceId: string) {
             Linked Project Services — {{ activeProject.name }}
           </CardTitle>
           <CardDescription class="text-xs font-mono">
-            {{ activeProject.path }} • {{ activeProject.runtime }}
+            {{ activeProject.path }}
           </CardDescription>
         </div>
 

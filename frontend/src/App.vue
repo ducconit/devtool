@@ -14,6 +14,8 @@ import {
   Database,
   Server,
   ScrollText,
+  Code2,
+  Lock,
 } from "lucide-vue-next";
 import { Toaster, toast } from "vue-sonner";
 import { Window, Events } from "@wailsio/runtime";
@@ -83,6 +85,14 @@ const toolTabs: { id: Exclude<WorkspaceToolTab, "settings" | "service-detail" | 
   { id: "vps", label: "VPS / SSH", icon: Server },
   { id: "logs", label: "Logs", icon: ScrollText },
 ];
+
+const headerService = computed(() =>
+  globalServices.value.find((s) => s.id === activeGlobalServiceId.value),
+);
+const headerDatabase = computed(() =>
+  databaseConnections.value.find((d) => d.id === activeDatabaseId.value),
+);
+const headerProjectLanguages = computed(() => activeProject.value?.languages ?? []);
 
 const activeViewComponent = computed(() => {
   switch (activeToolTab.value) {
@@ -336,33 +346,101 @@ function handleClose() {
               <div class="h-4 w-px bg-border/80 hidden sm:block shrink-0"></div>
             </template>
 
-            <span
-              data-testid="active-project-name"
-              class="text-sm font-bold tracking-tight text-foreground truncate"
-            >
-              {{ activeProject?.name || "No Project Selected" }}
-            </span>
+            <template v-if="activeToolTab === 'service-detail'">
+              <span
+                data-testid="header-context-badge"
+                class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-primary/15 border border-primary/30 font-mono text-[10px] uppercase tracking-wider text-primary shrink-0"
+              >
+                Service
+              </span>
+              <span
+                data-testid="header-service-name"
+                class="text-sm font-bold tracking-tight text-foreground truncate"
+              >
+                {{ headerService?.name || "Service" }}
+              </span>
+              <span
+                v-if="headerService?.endpoint"
+                class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-secondary/70 border border-border font-mono text-[11px] text-foreground shrink-0"
+              >
+                <span
+                  :class="[
+                    'w-1.5 h-1.5 rounded-full',
+                    headerService.enabled ? 'bg-emerald-400' : 'bg-slate-500',
+                  ]"
+                ></span>
+                {{ headerService.endpoint }}
+              </span>
+            </template>
 
-            <span
-              v-if="activeProject?.branch"
-              data-testid="active-project-branch"
-              class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-secondary/70 border border-border font-mono text-[11px] text-primary shrink-0"
-            >
-              <GitBranch class="w-3 h-3" />
-              {{ activeProject.branch }}
-            </span>
+            <template v-else-if="activeToolTab === 'database-studio'">
+              <span
+                data-testid="header-context-badge"
+                class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-primary/15 border border-primary/30 font-mono text-[10px] uppercase tracking-wider text-primary shrink-0"
+              >
+                Database
+              </span>
+              <span
+                data-testid="header-database-name"
+                class="text-sm font-bold tracking-tight text-foreground truncate"
+              >
+                {{ headerDatabase?.name || "Database Studio" }}
+              </span>
+              <span
+                v-if="headerDatabase?.driver"
+                class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-secondary/70 border border-border font-mono text-[10px] uppercase text-muted-foreground shrink-0"
+              >
+                {{ headerDatabase.driver }}
+              </span>
+              <span
+                v-if="headerDatabase?.ssh_enabled"
+                class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 font-mono text-[10px] text-amber-300 shrink-0"
+              >
+                <Lock class="w-2.5 h-2.5" />
+                SSH
+              </span>
+            </template>
 
-            <button
-              v-if="activeProject?.domain"
-              type="button"
-              data-testid="active-project-domain"
-              class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 font-mono text-[11px] text-emerald-400 hover:bg-emerald-500/15 transition-colors cursor-pointer shrink-0"
-              title="Click to copy local URL"
-              @click="copyDomain"
-            >
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              {{ activeProject.domain }}
-            </button>
+            <template v-else-if="activeToolTab === 'settings'">
+              <Settings class="w-3.5 h-3.5 text-primary shrink-0" />
+              <span
+                data-testid="header-settings-title"
+                class="text-sm font-bold tracking-tight text-foreground truncate"
+              >
+                System Settings
+              </span>
+            </template>
+
+            <template v-else>
+              <span
+                data-testid="active-project-name"
+                class="text-sm font-bold tracking-tight text-foreground truncate"
+              >
+                {{ activeProject?.name || "No Project Selected" }}
+              </span>
+
+              <span
+                v-if="activeProject?.hasGit && activeProject?.branch"
+                data-testid="active-project-branch"
+                class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-secondary/70 border border-border font-mono text-[11px] text-primary shrink-0"
+              >
+                <GitBranch class="w-3 h-3" />
+                {{ activeProject.branch }}
+              </span>
+
+              <span
+                v-if="activeProject && headerProjectLanguages.length > 0"
+                data-testid="active-project-languages"
+                class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/25 font-mono text-[11px] text-primary shrink-0"
+                :title="headerProjectLanguages.join(', ')"
+              >
+                <Code2 class="w-3 h-3 text-primary/80 shrink-0" />
+                <span>{{ headerProjectLanguages.slice(0, 2).join(", ") }}</span>
+                <span v-if="headerProjectLanguages.length > 2" class="text-[10px] text-primary/80">
+                  +{{ headerProjectLanguages.length - 2 }}
+                </span>
+              </span>
+            </template>
           </div>
 
           <!-- Center: Recessed Segmented Project Tool Mode Tabs -->

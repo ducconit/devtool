@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"devtool/internal/domain"
@@ -60,27 +62,199 @@ func deriveProjectCode(name string) string {
 	return string(letters)
 }
 
-func detectGitBranch(dir string) string {
-	headPath := filepath.Join(dir, ".git", "HEAD")
+func detectGitInfo(dir string) (bool, string) {
+	gitDotPath := filepath.Join(dir, ".git")
+	info, err := os.Stat(gitDotPath)
+	if err != nil {
+		return false, ""
+	}
+
+	var headPath string
+	if info.IsDir() {
+		headPath = filepath.Join(gitDotPath, "HEAD")
+	} else {
+		f, openErr := os.Open(gitDotPath)
+		if openErr != nil {
+			return false, ""
+		}
+		raw, readErr := io.ReadAll(io.LimitReader(f, 1024))
+		_ = f.Close()
+		if readErr != nil {
+			return false, ""
+		}
+		line := strings.TrimSpace(string(raw))
+		if len(line) < 7 || !strings.EqualFold(line[:7], "gitdir:") {
+			return false, ""
+		}
+		target := strings.TrimSpace(line[7:])
+		if target == "" {
+			return false, ""
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(dir, target)
+		}
+		headPath = filepath.Join(filepath.Clean(target), "HEAD")
+	}
+
 	f, err := os.Open(headPath)
 	if err != nil {
-		return "main"
+		return false, ""
 	}
 	defer f.Close()
 
 	data, err := io.ReadAll(io.LimitReader(f, 256))
 	if err != nil {
-		return "main"
+		return true, "HEAD"
 	}
 	trimmed := strings.TrimSpace(string(data))
 	const prefix = "ref: refs/heads/"
 	if strings.HasPrefix(trimmed, prefix) {
 		branch := strings.TrimSpace(strings.TrimPrefix(trimmed, prefix))
 		if branch != "" {
-			return branch
+			return true, branch
 		}
 	}
-	return "main"
+	if len(trimmed) >= 7 {
+		return true, trimmed[:7]
+	}
+	return true, "HEAD"
+}
+
+var skipLanguageScanDirs = map[string]bool{
+	".git":         true,
+	"node_modules": true,
+	"vendor":       true,
+	"dist":         true,
+	"build":        true,
+	"target":       true,
+	".next":        true,
+	".nuxt":        true,
+	".venv":        true,
+	"venv":         true,
+	"__pycache__":  true,
+	"bin":          true,
+	"coverage":     true,
+	".cache":       true,
+	".idea":        true,
+	".vscode":      true,
+}
+
+var manifestLanguageWeights = map[string]string{
+	"go.mod":              "Go",
+	"tsconfig.json":       "TypeScript",
+	"pyproject.toml":      "Python",
+	"requirements.txt":    "Python",
+	"pipfile":             "Python",
+	"composer.json":       "PHP",
+	"cargo.toml":          "Rust",
+	"pom.xml":             "Java",
+	"build.gradle":        "Java",
+	"build.gradle.kts":    "Kotlin",
+	"gemfile":             "Ruby",
+	"pubspec.yaml":        "Dart",
+	"package.swift":       "Swift",
+	"dockerfile":          "Docker",
+	"docker-compose.yml":  "Docker",
+	"docker-compose.yaml": "Docker",
+	"compose.yml":         "Docker",
+}
+
+var extLanguageWeights = map[string]string{
+	".go":     "Go",
+	".ts":     "TypeScript",
+	".tsx":    "TypeScript",
+	".mts":    "TypeScript",
+	".cts":    "TypeScript",
+	".js":     "JavaScript",
+	".jsx":    "JavaScript",
+	".mjs":    "JavaScript",
+	".cjs":    "JavaScript",
+	".vue":    "Vue",
+	".svelte": "Svelte",
+	".html":   "HTML",
+	".htm":    "HTML",
+	".css":    "CSS",
+	".scss":   "CSS",
+	".sass":   "CSS",
+	".less":   "CSS",
+	".py":     "Python",
+	".php":    "PHP",
+	".rs":     "Rust",
+	".java":   "Java",
+	".kt":     "Kotlin",
+	".kts":    "Kotlin",
+	".cs":     "C#",
+	".csproj": "C#",
+	".c":      "C / C++",
+	".h":      "C / C++",
+	".cpp":    "C / C++",
+	".cc":     "C / C++",
+	".hpp":    "C / C++",
+	".rb":     "Ruby",
+	".dart":   "Dart",
+	".swift":  "Swift",
+	".sql":    "SQL",
+	".sh":     "Shell",
+	".bash":   "Shell",
+	".zsh":    "Shell",
+}
+
+func detectProjectLanguages(dir string) []string {
+	scores := make(map[string]int)
+	visited := 0
+	const maxEntries = 2000
+
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return nil
+		}
+		visited++
+		if visited > maxEntries {
+			return fs.SkipAll
+		}
+
+		rel, relErr := filepath.Rel(dir, p)
+		if relErr != nil {
+			return nil
+		}
+		if rel == "." {
+			return nil
+		}
+
+		depth := strings.Count(filepath.ToSlash(rel), "/") + 1
+		name := d.Name()
+		if d.IsDir() {
+			if skipLanguageScanDirs[name] || strings.HasPrefix(name, ".") || depth > 3 {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if depth > 4 {
+			return nil
+		}
+
+		lowerName := strings.ToLower(name)
+		if lang, ok := manifestLanguageWeights[lowerName]; ok {
+			scores[lang] += 3
+		}
+		ext := strings.ToLower(filepath.Ext(lowerName))
+		if lang, ok := extLanguageWeights[ext]; ok {
+			scores[lang] += 1
+		}
+		return nil
+	})
+
+	langs := make([]string, 0, len(scores))
+	for lang := range scores {
+		langs = append(langs, lang)
+	}
+	sort.Slice(langs, func(i, j int) bool {
+		if scores[langs[i]] != scores[langs[j]] {
+			return scores[langs[i]] > scores[langs[j]]
+		}
+		return langs[i] < langs[j]
+	})
+	return langs
 }
 
 func detectProjectRuntime(dir string) string {
@@ -136,6 +310,7 @@ func (s *systemService) InspectProjectDirectory(_ context.Context, dirPath strin
 
 	folderName := filepath.Base(expanded)
 	slug := slugifyProjectName(folderName)
+	hasGit, branch := detectGitInfo(expanded)
 	out := domain.ProjectDirectoryInspection{
 		Path:         expanded,
 		FolderName:   folderName,
@@ -143,8 +318,10 @@ func (s *systemService) InspectProjectDirectory(_ context.Context, dirPath strin
 		Code:         deriveProjectCode(folderName),
 		Domain:       slug + ".test",
 		UseHTTPS:     false,
-		Branch:       detectGitBranch(expanded),
+		HasGit:       hasGit,
+		Branch:       branch,
 		Runtime:      detectProjectRuntime(expanded),
+		Languages:    detectProjectLanguages(expanded),
 		DatabaseRefs: []string{},
 		ServiceRefs:  []string{},
 	}

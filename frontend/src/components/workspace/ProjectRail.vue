@@ -488,7 +488,7 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
               <button
                 type="button"
                 :data-testid="`project-pill-${proj.id}`"
-                :title="`${proj.name} (${proj.branch}) — ${proj.domain}`"
+                :title="proj.hasGit && proj.branch ? `${proj.name} (${proj.branch}) — ${proj.domain}` : `${proj.name} — ${proj.domain}`"
                 class="flex-1 min-w-0 px-2 py-2 flex items-center gap-2.5 text-left cursor-pointer"
                 @click="emit('select-project', proj.id)"
               >
@@ -518,9 +518,18 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
                       {{ linkedRunningServiceCount(proj) }}/{{ proj.linkedServiceIds?.length ?? 0 }}
                     </span>
                   </div>
-                  <div class="flex items-center gap-1 font-mono text-[10px] text-muted-foreground truncate mt-0.5">
+                  <div
+                    v-if="proj.hasGit && proj.branch"
+                    class="flex items-center gap-1 font-mono text-[10px] text-muted-foreground truncate mt-0.5"
+                  >
                     <GitBranch class="w-2.5 h-2.5 text-primary/80 shrink-0" />
                     <span class="truncate">{{ proj.branch }}</span>
+                  </div>
+                  <div
+                    v-else
+                    class="font-mono text-[10px] text-muted-foreground truncate mt-0.5"
+                  >
+                    {{ proj.domain.replace(/^https?:\/\//i, "") }}
                   </div>
                 </div>
               </button>
