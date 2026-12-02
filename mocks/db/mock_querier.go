@@ -2145,6 +2145,63 @@ func (_c *MockQuerier_UpdateDomainStatus_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// UpdateServerPassword provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) UpdateServerPassword(ctx context.Context, arg db.UpdateServerPasswordParams) error {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateServerPassword")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateServerPasswordParams) error); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockQuerier_UpdateServerPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateServerPassword'
+type MockQuerier_UpdateServerPassword_Call struct {
+	*mock.Call
+}
+
+// UpdateServerPassword is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.UpdateServerPasswordParams
+func (_e *MockQuerier_Expecter) UpdateServerPassword(ctx any, arg any) *MockQuerier_UpdateServerPassword_Call {
+	return &MockQuerier_UpdateServerPassword_Call{Call: _e.mock.On("UpdateServerPassword", ctx, arg)}
+}
+
+func (_c *MockQuerier_UpdateServerPassword_Call) Run(run func(ctx context.Context, arg db.UpdateServerPasswordParams)) *MockQuerier_UpdateServerPassword_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.UpdateServerPasswordParams
+		if args[1] != nil {
+			arg1 = args[1].(db.UpdateServerPasswordParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_UpdateServerPassword_Call) Return(err error) *MockQuerier_UpdateServerPassword_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockQuerier_UpdateServerPassword_Call) RunAndReturn(run func(ctx context.Context, arg db.UpdateServerPasswordParams) error) *MockQuerier_UpdateServerPassword_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateServerStatus provides a mock function for the type MockQuerier
 func (_mock *MockQuerier) UpdateServerStatus(ctx context.Context, arg db.UpdateServerStatusParams) error {
 	ret := _mock.Called(ctx, arg)

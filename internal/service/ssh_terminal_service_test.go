@@ -67,6 +67,17 @@ func (r *inMemoryServerRepo) UpdateServerStatus(_ context.Context, id string, st
 	return nil
 }
 
+func (r *inMemoryServerRepo) UpdateServerPassword(_ context.Context, id string, passwordEnc string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if v, ok := r.items[id]; ok {
+		v.PasswordEnc = passwordEnc
+		v.HasPassword = passwordEnc != ""
+		r.items[id] = v
+	}
+	return nil
+}
+
 func (r *inMemoryServerRepo) DeleteServer(_ context.Context, id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -339,5 +350,91 @@ func TestSSHTerminalService_HostKeyTrust_EncryptedPassword_IO_Resize_And_Close(t
 	afterList, err := termSvc.ListSessions(ctx)
 	if err != nil || len(afterList) != 0 {
 		t.Fatalf("expected 0 sessions after CloseSession, got %+v err=%v", afterList, err)
+	}
+}
+
+func TestSSHTerminalService_SavePasswordOnConnect(t *testing.T) {
+	repo := &inMemoryServerRepo{}
+	ctx := context.Background()
+
+	const (
+		sshUser = "ops"
+		sshPass = "s3cr3t!"
+	)
+	host, port, _ := startInProcessSSHServer(t, sshUser, sshPass)
+
+	cipher := newLocalSecretCipher(filepath.Join(t.TempDir(), "vault.key"))
+	srvSvc := NewServerServiceWithCipher(repo, cipher)
+	savedSrv, err := srvSvc.CreateServer(ctx, domain.ServerItem{
+		Name:     "save-pw-ssh",
+		Host:     host,
+		Port:     port,
+		User:     sshUser,
+		AuthType: string(domain.ServerAuthPassword),
+	})
+	if err != nil {
+		t.Fatalf("CreateServer failed: %v", err)
+	}
+	if savedSrv.HasPassword {
+		t.Fatalf("expected server initially without saved password")
+	}
+
+	knownHostsPath := filepath.Join(t.TempDir(), "known_hosts")
+	termSvc := NewSSHTerminalServiceWithOptions(repo, cipher, &recordingSSHBroadcaster{}, knownHostsPath)
+	defer func() { _ = termSvc.CloseAll(context.Background()) }()
+
+	strictFalse := false
+
+	// 1. Wrong password with SavePassword: true must fail auth and MUST NOT persist password
+	if _, err := termSvc.OpenSession(ctx, domain.SSHTerminalOpenRequest{
+		ServerID:      savedSrv.ID,
+		Password:      "wrong-pass",
+		SavePassword:  true,
+		StrictHostKey: &strictFalse,
+	}); err == nil {
+		t.Fatalf("expected authentication error for wrong password")
+	}
+	storedAfterFail, err := repo.GetServerByID(ctx, savedSrv.ID)
+	if err != nil || storedAfterFail == nil {
+		t.Fatalf("GetServerByID failed: %v", err)
+	}
+	if storedAfterFail.PasswordEnc != "" || storedAfterFail.HasPassword {
+		t.Fatalf("wrong password must not be persisted: %+v", storedAfterFail)
+	}
+
+	// 2. Correct password with SavePassword: true persists encrypted password and reports PasswordSaved=true
+	openRes, err := termSvc.OpenSession(ctx, domain.SSHTerminalOpenRequest{
+		ServerID:      savedSrv.ID,
+		Password:      sshPass,
+		SavePassword:  true,
+		StrictHostKey: &strictFalse,
+	})
+	if err != nil {
+		t.Fatalf("OpenSession with SavePassword failed: %v", err)
+	}
+	if !openRes.PasswordSaved || openRes.Status != domain.SSHTerminalStatusConnected {
+		t.Fatalf("expected connected with PasswordSaved=true, got %+v", openRes)
+	}
+	storedAfterSave, err := repo.GetServerByID(ctx, savedSrv.ID)
+	if err != nil || storedAfterSave == nil {
+		t.Fatalf("GetServerByID failed: %v", err)
+	}
+	if storedAfterSave.PasswordEnc == "" || storedAfterSave.PasswordEnc == sshPass || !storedAfterSave.HasPassword {
+		t.Fatalf("expected encrypted non-plaintext PasswordEnc and HasPassword=true, got %+v", storedAfterSave)
+	}
+	if err := termSvc.CloseSession(ctx, openRes.SessionID); err != nil {
+		t.Fatalf("CloseSession failed: %v", err)
+	}
+
+	// 3. Subsequent connect with empty Password reuses stored decrypted password
+	openRes2, err := termSvc.OpenSession(ctx, domain.SSHTerminalOpenRequest{
+		ServerID:      savedSrv.ID,
+		StrictHostKey: &strictFalse,
+	})
+	if err != nil {
+		t.Fatalf("second OpenSession using saved password failed: %v", err)
+	}
+	if openRes2.PasswordSaved || openRes2.Status != domain.SSHTerminalStatusConnected {
+		t.Fatalf("expected connected with PasswordSaved=false, got %+v", openRes2)
 	}
 }

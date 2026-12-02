@@ -190,8 +190,18 @@ func TestSQLiteRepository_ServersCRUD(t *testing.T) {
 		t.Fatalf("failed to update server status: %v", err)
 	}
 
+	err = repo.UpdateServerPassword(ctx, srv.ID, "enc_val")
+	if err != nil {
+		t.Fatalf("failed to update server password: %v", err)
+	}
+
+	gotSrv, err := repo.GetServerByID(ctx, srv.ID)
+	if err != nil || gotSrv == nil || gotSrv.PasswordEnc != "enc_val" || !gotSrv.HasPassword {
+		t.Fatalf("expected updated PasswordEnc and HasPassword=true, got %+v err=%v", gotSrv, err)
+	}
+
 	list, err := repo.ListServers(ctx)
-	if err != nil || len(list) != 1 || list[0].Status != "online" {
+	if err != nil || len(list) != 1 || list[0].Status != "online" || !list[0].HasPassword {
 		t.Fatalf("unexpected servers: %+v", list)
 	}
 

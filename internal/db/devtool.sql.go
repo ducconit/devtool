@@ -841,6 +841,22 @@ func (q *Queries) UpdateDomainStatus(ctx context.Context, arg UpdateDomainStatus
 	return err
 }
 
+const updateServerPassword = `-- name: UpdateServerPassword :exec
+UPDATE servers
+SET password_enc = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?
+`
+
+type UpdateServerPasswordParams struct {
+	PasswordEnc string `json:"password_enc"`
+	ID          string `json:"id"`
+}
+
+func (q *Queries) UpdateServerPassword(ctx context.Context, arg UpdateServerPasswordParams) error {
+	_, err := q.db.ExecContext(ctx, updateServerPassword, arg.PasswordEnc, arg.ID)
+	return err
+}
+
 const updateServerStatus = `-- name: UpdateServerStatus :exec
 UPDATE servers
 SET status = ?, updated_at = CURRENT_TIMESTAMP

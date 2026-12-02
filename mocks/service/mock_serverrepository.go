@@ -302,6 +302,69 @@ func (_c *MockServerRepository_ListServers_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// UpdateServerPassword provides a mock function for the type MockServerRepository
+func (_mock *MockServerRepository) UpdateServerPassword(ctx context.Context, id string, passwordEnc string) error {
+	ret := _mock.Called(ctx, id, passwordEnc)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateServerPassword")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, id, passwordEnc)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockServerRepository_UpdateServerPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateServerPassword'
+type MockServerRepository_UpdateServerPassword_Call struct {
+	*mock.Call
+}
+
+// UpdateServerPassword is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+//   - passwordEnc string
+func (_e *MockServerRepository_Expecter) UpdateServerPassword(ctx any, id any, passwordEnc any) *MockServerRepository_UpdateServerPassword_Call {
+	return &MockServerRepository_UpdateServerPassword_Call{Call: _e.mock.On("UpdateServerPassword", ctx, id, passwordEnc)}
+}
+
+func (_c *MockServerRepository_UpdateServerPassword_Call) Run(run func(ctx context.Context, id string, passwordEnc string)) *MockServerRepository_UpdateServerPassword_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockServerRepository_UpdateServerPassword_Call) Return(err error) *MockServerRepository_UpdateServerPassword_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockServerRepository_UpdateServerPassword_Call) RunAndReturn(run func(ctx context.Context, id string, passwordEnc string) error) *MockServerRepository_UpdateServerPassword_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateServerStatus provides a mock function for the type MockServerRepository
 func (_mock *MockServerRepository) UpdateServerStatus(ctx context.Context, id string, status string) error {
 	ret := _mock.Called(ctx, id, status)

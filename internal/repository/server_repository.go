@@ -78,6 +78,13 @@ func (r *SQLiteRepository) UpdateServerStatus(ctx context.Context, id string, st
 	})
 }
 
+func (r *SQLiteRepository) UpdateServerPassword(ctx context.Context, id string, passwordEnc string) error {
+	return r.q.UpdateServerPassword(ctx, db.UpdateServerPasswordParams{
+		PasswordEnc: passwordEnc,
+		ID:          id,
+	})
+}
+
 func (r *SQLiteRepository) DeleteServer(ctx context.Context, id string) error {
 	return r.q.DeleteServer(ctx, id)
 }

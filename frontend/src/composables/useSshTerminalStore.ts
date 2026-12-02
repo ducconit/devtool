@@ -1,7 +1,10 @@
 import { ref, computed } from "vue";
+import { toast } from "vue-sonner";
 import { useWorkspaceStore } from "./useWorkspaceStore";
+import { encodeBase64Utf8 } from "@/lib/base64";
 import {
   OpenSSHTerminalSession,
+  WriteSSHTerminalSession,
   CloseSSHTerminalSession,
   TrustSSHHostKey,
 } from "../../bindings/devtool/internal/bridge/devtoolservice";
@@ -145,6 +148,9 @@ const activeTabId = ref<string>("");
 const panes = ref<Record<string, TerminalPaneState>>({});
 const maximized = ref(false);
 const viewMode = ref<"hosts" | "terminal">("hosts");
+const snippetsOpen = ref(true);
+const passwordSavedRevision = ref(0);
+const pendingCredentials = new Map<string, { password: string; savePassword: boolean }>();
 
 export function useSshTerminalStore() {
   const { recordAuditLog } = useWorkspaceStore();
@@ -160,6 +166,22 @@ export function useSshTerminalStore() {
 
   function toggleMaximized() {
     maximized.value = !maximized.value;
+  }
+
+  function setSnippetsOpen(open: boolean) {
+    snippetsOpen.value = open;
+  }
+
+  function toggleSnippets() {
+    snippetsOpen.value = !snippetsOpen.value;
+  }
+
+  function openSnippetsForPane(paneId?: string) {
+    if (paneId) {
+      focusPane(paneId);
+    }
+    viewMode.value = "terminal";
+    snippetsOpen.value = true;
   }
 
   function selectTab(tabId: string) {
@@ -204,7 +226,7 @@ export function useSshTerminalStore() {
 
   async function openPaneSession(
     paneId: string,
-    opts?: { password?: string; passphrase?: string; strictHostKey?: boolean },
+    opts?: { password?: string; savePassword?: boolean; passphrase?: string; strictHostKey?: boolean },
   ) {
     const cur = panes.value[paneId];
     if (!cur) return;
@@ -235,12 +257,14 @@ export function useSshTerminalStore() {
         cols: latest.cols || 120,
         rows: latest.rows || 32,
         password: opts?.password,
+        save_password: opts?.savePassword,
         passphrase: opts?.passphrase,
         strict_host_key: opts?.strictHostKey,
       });
 
       const after = panes.value[paneId];
       if (!after) {
+        pendingCredentials.delete(paneId);
         if (res?.session_id) {
           void CloseSSHTerminalSession(res.session_id);
         }
@@ -248,6 +272,12 @@ export function useSshTerminalStore() {
       }
 
       if (res?.status === "host_key_required" && res.host_key_prompt) {
+        if (opts?.password) {
+          pendingCredentials.set(paneId, {
+            password: opts.password,
+            savePassword: Boolean(opts.savePassword),
+          });
+        }
         panes.value[paneId] = {
           ...after,
           status: "host_key_required",
@@ -257,6 +287,8 @@ export function useSshTerminalStore() {
         return;
       }
 
+      pendingCredentials.delete(paneId);
+
       panes.value[paneId] = {
         ...after,
         sessionId: res.session_id,
@@ -264,6 +296,18 @@ export function useSshTerminalStore() {
         errorMessage: "",
         hostKeyPrompt: null,
       };
+
+      if (res.password_saved) {
+        passwordSavedRevision.value++;
+        toast.success(`Đã mã hóa và lưu mật khẩu SSH cho "${after.serverName}"`);
+        recordAuditLog({
+          category: "vps",
+          severity: "success",
+          action: "vps.password_save",
+          target: after.serverName,
+          summary: `Saved encrypted SSH password for ${after.user}@${after.host}:${after.port}`,
+        });
+      }
 
       recordAuditLog({
         category: "vps",
@@ -273,11 +317,16 @@ export function useSshTerminalStore() {
         summary: `Opened SSH shell ${after.user}@${after.host}:${after.port}`,
       });
     } catch (err) {
+      pendingCredentials.delete(paneId);
       const msg = err instanceof Error ? err.message : String(err);
       const after = panes.value[paneId];
       if (!after) return;
 
-      if (msg.toLowerCase().includes("password is required")) {
+      const lower = msg.toLowerCase();
+      if (
+        lower.includes("password is required") ||
+        (after.authType === "password" && lower.includes("unable to authenticate"))
+      ) {
         panes.value[paneId] = {
           ...after,
           status: "password_required",
@@ -297,9 +346,15 @@ export function useSshTerminalStore() {
   async function trustHostKeyAndReconnect(paneId: string) {
     const pane = panes.value[paneId];
     if (!pane || !pane.hostKeyPrompt) return;
+    const pending = pendingCredentials.get(paneId);
+    pendingCredentials.delete(paneId);
     try {
       await TrustSSHHostKey(pane.hostKeyPrompt.host, pane.hostKeyPrompt.public_key);
-      await openPaneSession(paneId, { strictHostKey: true });
+      await openPaneSession(paneId, {
+        strictHostKey: true,
+        password: pending?.password,
+        savePassword: pending?.savePassword,
+      });
     } catch (err) {
       const cur = panes.value[paneId];
       if (cur) {
@@ -397,6 +452,7 @@ export function useSshTerminalStore() {
   }
 
   async function closePane(paneId: string) {
+    pendingCredentials.delete(paneId);
     const pane = panes.value[paneId];
     if (!pane) return;
 
@@ -447,8 +503,45 @@ export function useSshTerminalStore() {
     if (!tab) return;
     const ids = collectPaneIds(tab.root);
     for (const pid of ids) {
+      pendingCredentials.delete(pid);
       await closePane(pid);
     }
+  }
+
+  async function sendCommandToPane(
+    paneId: string,
+    command: string,
+    execute = true,
+  ): Promise<boolean> {
+    const pane = panes.value[paneId];
+    if (!pane || pane.status !== "connected" || !pane.sessionId) {
+      return false;
+    }
+    const trimmed = command.replace(/\r?\n$/, "");
+    if (!trimmed) return false;
+    const payload = execute ? `${trimmed}\n` : trimmed;
+    await WriteSSHTerminalSession(pane.sessionId, encodeBase64Utf8(payload));
+    return true;
+  }
+
+  async function sendCommandToActiveTab(
+    command: string,
+    execute = true,
+  ): Promise<number> {
+    const curTab = activeTab.value;
+    if (!curTab) return 0;
+    const paneIds = collectPaneIds(curTab.root);
+    let sent = 0;
+    for (const pid of paneIds) {
+      try {
+        if (await sendCommandToPane(pid, command, execute)) {
+          sent += 1;
+        }
+      } catch {
+        // Continue delivering to remaining split panes
+      }
+    }
+    return sent;
   }
 
   return {
@@ -458,9 +551,14 @@ export function useSshTerminalStore() {
     panes,
     maximized,
     viewMode,
+    snippetsOpen,
+    passwordSavedRevision,
     totalPaneCount,
     setViewMode,
     toggleMaximized,
+    setSnippetsOpen,
+    toggleSnippets,
+    openSnippetsForPane,
     selectTab,
     focusPane,
     updateSplitRatio,
@@ -472,5 +570,7 @@ export function useSshTerminalStore() {
     markPaneDisconnected,
     closePane,
     closeTab,
+    sendCommandToPane,
+    sendCommandToActiveTab,
   };
 }

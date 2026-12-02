@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { Copy, Server, Terminal, TerminalSquare, Plus, Trash2, Activity, Loader2, Upload, Download, KeyRound, Lock } from "lucide-vue-next";
+import { ref, watch, onMounted } from "vue";
+import { Copy, Server, Terminal, TerminalSquare, Plus, Trash2, Activity, Loader2, Upload, Download, KeyRound, Lock, Zap } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -224,6 +224,13 @@ function handleExportedServers(result: ServerExportResult) {
 onMounted(() => {
   void loadServers();
 });
+
+watch(
+  () => terminalStore.passwordSavedRevision.value,
+  () => {
+    void loadServers();
+  },
+);
 </script>
 
 <template>
@@ -282,6 +289,19 @@ onMounted(() => {
               </span>
             </button>
           </div>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="vps-open-snippets-btn"
+            title="Mở bảng Snippets chèn lệnh nhanh & đo hiệu năng VPS"
+            class="h-8 px-2.5 text-xs font-mono border-primary/40 text-primary hover:bg-primary/10 cursor-pointer"
+            @click="terminalStore.openSnippetsForPane()"
+          >
+            <Zap class="w-3.5 h-3.5 mr-1.5" />
+            Snippets
+          </Button>
 
           <Button
             type="button"

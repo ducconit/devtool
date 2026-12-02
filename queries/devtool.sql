@@ -90,6 +90,11 @@ UPDATE servers
 SET status = ?, updated_at = CURRENT_TIMESTAMP
 WHERE id = ?;
 
+-- name: UpdateServerPassword :exec
+UPDATE servers
+SET password_enc = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?;
+
 -- name: DeleteServer :exec
 DELETE FROM servers WHERE id = ?;
 

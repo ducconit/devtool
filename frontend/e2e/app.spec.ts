@@ -2091,4 +2091,298 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("tool-tab-logs").click();
     await expect(page.getByTestId("audit-log-list")).toContainText("vps.ssh_connect");
   });
+
+  test("22. VPS / SSH Snippets: built-in bottleneck diagnostics, custom snippet CRUD, and 1-click execution", async ({ page }) => {
+    const servers = [
+      {
+        id: "srv-snip-1",
+        name: "prod-web",
+        host: "203.0.113.20",
+        port: 22,
+        user: "ubuntu",
+        auth_type: "ssh_key",
+        key_path: "~/.ssh/id_ed25519",
+        has_password: false,
+        status: "online",
+        tags: "production",
+        created_at: "2026-12-02T00:00:00Z",
+        updated_at: "2026-12-02T00:00:00Z",
+      },
+    ];
+
+    const writtenCommands: string[] = [];
+    let savedSnippetsJSON = "[]";
+
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        args?: { methodID?: number; args?: unknown[] };
+      };
+      const methodID = payload?.args?.methodID;
+
+      // ListServers
+      if (methodID === 1543698918) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(servers) });
+      }
+      // OpenSSHTerminalSession (strict_host_key test bypassed or already trusted)
+      if (methodID === 3772072540) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            session_id: "term_snip_1",
+            server_id: "srv-snip-1",
+            server_name: "prod-web",
+            host: "203.0.113.20",
+            port: 22,
+            user: "ubuntu",
+            status: "connected",
+          }),
+        });
+      }
+      // PollSSHTerminalOutput
+      if (methodID === 807729298) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            session_id: "term_snip_1",
+            status: "connected",
+            chunks: [],
+            next_seq: 1,
+            closed: false,
+          }),
+        });
+      }
+      // WriteSSHTerminalSession
+      if (methodID === 3036977399) {
+        const b64 = String(payload?.args?.args?.[1] ?? "");
+        writtenCommands.push(Buffer.from(b64, "base64").toString("utf8"));
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      }
+      // ResizeSSHTerminalSession
+      if (methodID === 624112808) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      }
+      // GetSetting
+      if (methodID === 2558214722) {
+        const key = String(payload?.args?.args?.[0] ?? "");
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(key === "ssh_terminal_snippets_v1" ? savedSnippetsJSON : ""),
+        });
+      }
+      // SetSetting
+      if (methodID === 3363738518) {
+        const key = String(payload?.args?.args?.[0] ?? "");
+        const val = String(payload?.args?.args?.[1] ?? "");
+        if (key === "ssh_terminal_snippets_v1") {
+          savedSnippetsJSON = val;
+        }
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      }
+
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+    await page.getByTestId("tool-tab-vps").click();
+    await expect(page.getByTestId("vps-open-snippets-btn")).toBeVisible();
+    await page.getByTestId("vps-connect-btn-srv-snip-1").click();
+    await expect(page.getByTestId("ssh-terminal-workspace")).toBeVisible();
+
+    // Snippets panel opens by default on Terminal -> verify toggle close & pane quick-open re-open
+    const panel = page.getByTestId("ssh-snippets-panel");
+    await expect(panel).toBeVisible();
+    await page.getByTestId("ssh-terminal-snippets-toggle").click();
+    await expect(panel).toBeHidden();
+    await page.locator('[data-testid^="terminal-pane-snippets-"]').first().click();
+    await expect(panel).toBeVisible();
+
+    await expect(page.getByTestId("ssh-snippet-card-builtin-bottleneck-all")).toBeVisible();
+    await expect(page.getByTestId("ssh-snippet-card-builtin-cpu-check")).toBeVisible();
+    await expect(page.getByTestId("ssh-snippet-card-builtin-disk-io")).toBeVisible();
+
+    // 1-click Run built-in bottleneck check -> writes command + trailing newline
+    await page.getByTestId("ssh-snippet-run-builtin-bottleneck-all").click();
+    expect(writtenCommands.length).toBeGreaterThanOrEqual(1);
+    expect(writtenCommands[0]).toContain("vmstat 1 3");
+    expect(writtenCommands[0]).toContain("free -h");
+    expect(writtenCommands[0].endsWith("\n")).toBe(true);
+
+    // 1-click Paste Disk I/O snippet -> writes command WITHOUT trailing newline
+    await page.getByTestId("ssh-snippet-paste-builtin-disk-io").click();
+    expect(writtenCommands[1]).toContain("df -hT");
+    expect(writtenCommands[1].endsWith("\n")).toBe(false);
+
+    // Create custom snippet -> run -> delete
+    await page.getByTestId("ssh-snippet-add-btn").click();
+    await page.getByTestId("ssh-snippet-name-input").fill("Tail Nginx");
+    await page.getByTestId("ssh-snippet-cmd-input").fill("tail -n 50 /var/log/nginx/error.log");
+    await page.getByTestId("ssh-snippet-save-btn").click();
+
+    const customCard = panel.locator('[data-testid^="ssh-snippet-card-custom_"]').first();
+    await expect(customCard).toContainText("Tail Nginx");
+    await customCard.locator('[data-testid^="ssh-snippet-run-custom_"]').click();
+    expect(writtenCommands[2]).toBe("tail -n 50 /var/log/nginx/error.log\n");
+
+    await customCard.locator('[data-testid^="ssh-snippet-delete-custom_"]').click();
+    await expect(panel.locator('[data-testid^="ssh-snippet-card-custom_"]')).toHaveCount(0);
+  });
+
+  test("23. VPS / SSH Terminal Password Prompt: Save & Connect persists password across host-key trust and updates host card", async ({ page }) => {
+    const servers = [
+      {
+        id: "srv-pw-1",
+        name: "pw-vps",
+        host: "203.0.113.30",
+        port: 22,
+        user: "ubuntu",
+        auth_type: "password",
+        key_path: "",
+        has_password: false,
+        status: "online",
+        tags: "staging",
+        created_at: "2026-12-02T00:00:00Z",
+        updated_at: "2026-12-02T00:00:00Z",
+      },
+    ];
+
+    let hostKeyTrusted = false;
+    const openRequests: Array<{ password?: string; save_password?: boolean; strict_host_key?: boolean }> = [];
+
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        args?: { methodID?: number; args?: unknown[] };
+      };
+      const methodID = payload?.args?.methodID;
+
+      // ListServers
+      if (methodID === 1543698918) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(servers) });
+      }
+      // OpenSSHTerminalSession
+      if (methodID === 3772072540) {
+        const reqArg = (payload?.args?.args?.[0] ?? {}) as {
+          password?: string;
+          save_password?: boolean;
+          strict_host_key?: boolean;
+        };
+        openRequests.push({
+          password: reqArg.password,
+          save_password: reqArg.save_password,
+          strict_host_key: reqArg.strict_host_key,
+        });
+
+        if (!reqArg.password && !servers[0].has_password) {
+          return route.fulfill({
+            status: 500,
+            contentType: "text/plain",
+            body: "invalid state: SSH password is required",
+          });
+        }
+
+        if (!hostKeyTrusted) {
+          return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              session_id: "",
+              server_id: "srv-pw-1",
+              server_name: "pw-vps",
+              host: "203.0.113.30",
+              port: 22,
+              user: "ubuntu",
+              status: "host_key_required",
+              host_key_prompt: {
+                host: "203.0.113.30:22",
+                key_type: "ssh-ed25519",
+                fingerprint: "SHA256:MockPasswordHostKey",
+                public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMockPwKey",
+                known_hosts_path: "~/.ssh/known_hosts",
+                mismatch: false,
+              },
+            }),
+          });
+        }
+
+        let passwordSaved = false;
+        if (reqArg.save_password && reqArg.password) {
+          servers[0].has_password = true;
+          passwordSaved = true;
+        }
+
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            session_id: "term_pw_1",
+            server_id: "srv-pw-1",
+            server_name: "pw-vps",
+            host: "203.0.113.30",
+            port: 22,
+            user: "ubuntu",
+            status: "connected",
+            password_saved: passwordSaved,
+          }),
+        });
+      }
+      // TrustSSHHostKey
+      if (methodID === 2177744659) {
+        hostKeyTrusted = true;
+        return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      }
+      // PollSSHTerminalOutput
+      if (methodID === 807729298) {
+        const afterSeq = Number(payload?.args?.args?.[1] ?? 0);
+        const promptText = "ubuntu@pw-vps:~$ ";
+        const b64 = Buffer.from(promptText, "utf8").toString("base64");
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            session_id: "term_pw_1",
+            status: "connected",
+            chunks: afterSeq === 0 ? [{ session_id: "term_pw_1", seq: 1, data_base64: b64, closed: false }] : [],
+            next_seq: 1,
+            closed: false,
+          }),
+        });
+      }
+      // WriteSSHTerminalSession / ResizeSSHTerminalSession / CloseSSHTerminalSession
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+    await page.getByTestId("tool-tab-vps").click();
+    await expect(page.getByTestId("vps-copy-password-btn-srv-pw-1")).toHaveCount(0);
+
+    // 1. Connect triggers password prompt with both Connect and Save & Connect
+    await page.getByTestId("vps-connect-btn-srv-pw-1").click();
+    const workspace = page.getByTestId("ssh-terminal-workspace");
+    await expect(workspace).toBeVisible();
+
+    const pwOverlay = workspace.locator('[data-testid^="terminal-password-overlay-"]').first();
+    await expect(pwOverlay).toBeVisible();
+    await expect(workspace.locator('[data-testid^="terminal-submit-password-"]').first()).toBeVisible();
+    const saveConnectBtn = workspace.locator('[data-testid^="terminal-save-connect-password-"]').first();
+    await expect(saveConnectBtn).toBeVisible();
+
+    // 2. Enter password and click Save & Connect -> host_key_required -> Trust & Connect preserves save_password
+    await workspace.locator('[data-testid^="terminal-password-input-"]').first().fill("my-super-secret");
+    await saveConnectBtn.click();
+
+    const hkOverlay = workspace.locator('[data-testid^="terminal-hostkey-overlay-"]').first();
+    await expect(hkOverlay).toBeVisible();
+    await workspace.locator('[data-testid^="terminal-trust-hostkey-"]').first().click();
+
+    await expect(workspace).toContainText("ubuntu@pw-vps:~$");
+    expect(openRequests).toHaveLength(3);
+    expect(openRequests[1]).toMatchObject({ password: "my-super-secret", save_password: true });
+    expect(openRequests[2]).toMatchObject({ password: "my-super-secret", save_password: true, strict_host_key: true });
+
+    // 3. Switch back to Hosts -> ListServers reloaded and Copy Pass button is now visible
+    await page.getByTestId("vps-mode-hosts").click();
+    await expect(page.getByTestId("vps-copy-password-btn-srv-pw-1")).toBeVisible();
+  });
 });

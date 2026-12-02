@@ -51,6 +51,7 @@ type ServerRepository interface {
 	GetServerByID(ctx context.Context, id string) (*domain.ServerItem, error)
 	CreateServer(ctx context.Context, srv domain.ServerItem) (*domain.ServerItem, error)
 	UpdateServerStatus(ctx context.Context, id string, status string) error
+	UpdateServerPassword(ctx context.Context, id string, passwordEnc string) error
 	DeleteServer(ctx context.Context, id string) error
 }
 

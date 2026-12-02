@@ -43,6 +43,7 @@ type Querier interface {
 	UpdateAgentStatus(ctx context.Context, arg UpdateAgentStatusParams) error
 	UpdateDSNRecord(ctx context.Context, arg UpdateDSNRecordParams) error
 	UpdateDomainStatus(ctx context.Context, arg UpdateDomainStatusParams) error
+	UpdateServerPassword(ctx context.Context, arg UpdateServerPasswordParams) error
 	UpdateServerStatus(ctx context.Context, arg UpdateServerStatusParams) error
 	UpdateServiceStatus(ctx context.Context, arg UpdateServiceStatusParams) error
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error

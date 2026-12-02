@@ -282,6 +282,31 @@ func (s *sshTerminalService) OpenSession(ctx context.Context, req domain.SSHTerm
 	_ = rawConn.SetDeadline(time.Time{})
 
 	client := ssh.NewClient(c, chans, reqs)
+
+	passwordSaved := false
+	if req.SavePassword && req.Password != "" && strings.TrimSpace(srv.AuthType) == string(domain.ServerAuthPassword) {
+		cipher := s.cipher
+		if cipher == nil {
+			cipher = newLocalSecretCipher("")
+		}
+		enc, err := cipher.Encrypt(req.Password)
+		if err != nil {
+			_ = client.Close()
+			if agentConn != nil {
+				_ = agentConn.Close()
+			}
+			return domain.SSHTerminalOpenResult{}, fmt.Errorf("encrypt server password: %w", err)
+		}
+		if err := s.repo.UpdateServerPassword(ctx, srv.ID, enc); err != nil {
+			_ = client.Close()
+			if agentConn != nil {
+				_ = agentConn.Close()
+			}
+			return domain.SSHTerminalOpenResult{}, fmt.Errorf("save server password: %w", err)
+		}
+		passwordSaved = true
+	}
+
 	sshSess, err := client.NewSession()
 	if err != nil {
 		_ = client.Close()
@@ -379,13 +404,14 @@ func (s *sshTerminalService) OpenSession(ctx context.Context, req domain.SSHTerm
 	go s.keepaliveLoop(sessCtx, sess)
 
 	return domain.SSHTerminalOpenResult{
-		SessionID:  sessionID,
-		ServerID:   srv.ID,
-		ServerName: srv.Name,
-		Host:       host,
-		Port:       port,
-		User:       authConnCfg.SSHUser,
-		Status:     domain.SSHTerminalStatusConnected,
+		SessionID:     sessionID,
+		ServerID:      srv.ID,
+		ServerName:    srv.Name,
+		Host:          host,
+		Port:          port,
+		User:          authConnCfg.SSHUser,
+		Status:        domain.SSHTerminalStatusConnected,
+		PasswordSaved: passwordSaved,
 	}, nil
 }
 

@@ -9,6 +9,7 @@ import {
   Minimize2,
   X,
   Server,
+  Zap,
 } from "lucide-vue-next";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,8 +21,10 @@ import {
 import {
   useSshTerminalStore,
   countLayoutPanes,
+  collectPaneIds,
 } from "@/composables/useSshTerminalStore";
 import SshTerminalSplitNode from "./SshTerminalSplitNode.vue";
+import SshSnippetsPanel from "./SshSnippetsPanel.vue";
 import type { ServerItem } from "../../../bindings/devtool/internal/domain/models";
 
 const props = defineProps<{
@@ -34,6 +37,13 @@ const splitHostPopoverOpen = ref(false);
 
 const activeTab = computed(() => store.activeTab.value);
 const focusedPaneId = computed(() => activeTab.value?.focusedPaneId ?? "");
+const activeTabPaneCount = computed(() => (activeTab.value ? countLayoutPanes(activeTab.value.root) : 0));
+const hasConnectedPane = computed(() => {
+  if (!activeTab.value) return false;
+  return collectPaneIds(activeTab.value.root).some(
+    (pid) => store.panes.value[pid]?.status === "connected",
+  );
+});
 
 async function launchNewTab(srv: ServerItem) {
   newTabPopoverOpen.value = false;
@@ -200,6 +210,24 @@ async function splitActiveWithServer(srv: ServerItem) {
         <Button
           type="button"
           size="sm"
+          :variant="store.snippetsOpen.value ? 'default' : 'outline'"
+          data-testid="ssh-terminal-snippets-toggle"
+          title="Quick SSH & Performance Snippets"
+          :class="[
+            'h-7 px-2.5 text-[11px] font-mono cursor-pointer',
+            store.snippetsOpen.value
+              ? 'bg-primary text-primary-foreground font-semibold'
+              : 'border-primary/40 text-primary hover:bg-primary/10'
+          ]"
+          @click="store.toggleSnippets()"
+        >
+          <Zap class="w-3.5 h-3.5 mr-1" />
+          Snippets
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
           variant="ghost"
           data-testid="ssh-terminal-maximize-btn"
           :title="store.maximized.value ? 'Restore' : 'Maximize'"
@@ -212,47 +240,57 @@ async function splitActiveWithServer(srv: ServerItem) {
       </div>
     </div>
 
-    <!-- Split Layout Body or Empty State -->
-    <div class="flex-1 min-h-0 p-2 bg-[#060A14]">
-      <SshTerminalSplitNode
-        v-if="activeTab"
-        :node="activeTab.root"
-        :tab-id="activeTab.id"
-        :focused-pane-id="activeTab.focusedPaneId"
-        :panes="store.panes.value"
-      />
+    <!-- Split Layout Body + Optional Right Snippets Drawer -->
+    <div class="flex-1 min-h-0 flex overflow-hidden bg-[#060A14]">
+      <div class="flex-1 min-w-0 min-h-0 p-2">
+        <SshTerminalSplitNode
+          v-if="activeTab"
+          :node="activeTab.root"
+          :tab-id="activeTab.id"
+          :focused-pane-id="activeTab.focusedPaneId"
+          :panes="store.panes.value"
+        />
 
-      <div
-        v-else
-        data-testid="ssh-terminal-empty"
-        class="w-full h-full flex flex-col items-center justify-center gap-4 text-center p-6"
-      >
-        <div class="w-11 h-11 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center">
-          <TerminalSquare class="w-5 h-5 text-primary" />
-        </div>
-        <div class="space-y-1 max-w-md">
-          <h3 class="text-sm font-semibold text-foreground">Multi-Tab &amp; Split SSH Terminal</h3>
-          <p class="text-xs text-muted-foreground">
-            Chọn nhanh một SSH host bên dưới hoặc nhấn <strong>New Tab</strong> để mở phiên terminal và chia cửa sổ ngang/dọc.
-          </p>
-        </div>
+        <div
+          v-else
+          data-testid="ssh-terminal-empty"
+          class="w-full h-full flex flex-col items-center justify-center gap-4 text-center p-6"
+        >
+          <div class="w-11 h-11 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center">
+            <TerminalSquare class="w-5 h-5 text-primary" />
+          </div>
+          <div class="space-y-1 max-w-md">
+            <h3 class="text-sm font-semibold text-foreground">Multi-Tab &amp; Split SSH Terminal</h3>
+            <p class="text-xs text-muted-foreground">
+              Chọn nhanh một SSH host bên dưới hoặc nhấn <strong>New Tab</strong> để mở phiên terminal và chia cửa sổ ngang/dọc.
+            </p>
+          </div>
 
-        <div v-if="props.servers.length > 0" class="flex flex-wrap justify-center gap-2 max-w-xl">
-          <Button
-            v-for="srv in props.servers.slice(0, 6)"
-            :key="srv.id"
-            type="button"
-            size="sm"
-            variant="outline"
-            :data-testid="`terminal-quick-connect-${srv.id}`"
-            class="h-8 px-3 text-xs font-mono border-primary/40 text-primary hover:bg-primary/10 cursor-pointer"
-            @click="store.openServerInNewTab(srv)"
-          >
-            <TerminalSquare class="w-3.5 h-3.5 mr-1.5" />
-            {{ srv.name }} ({{ srv.user }}@{{ srv.host }})
-          </Button>
+          <div v-if="props.servers.length > 0" class="flex flex-wrap justify-center gap-2 max-w-xl">
+            <Button
+              v-for="srv in props.servers.slice(0, 6)"
+              :key="srv.id"
+              type="button"
+              size="sm"
+              variant="outline"
+              :data-testid="`terminal-quick-connect-${srv.id}`"
+              class="h-8 px-3 text-xs font-mono border-primary/40 text-primary hover:bg-primary/10 cursor-pointer"
+              @click="store.openServerInNewTab(srv)"
+            >
+              <TerminalSquare class="w-3.5 h-3.5 mr-1.5" />
+              {{ srv.name }} ({{ srv.user }}@{{ srv.host }})
+            </Button>
+          </div>
         </div>
       </div>
+
+      <SshSnippetsPanel
+        v-if="store.snippetsOpen.value"
+        :focused-pane-id="focusedPaneId"
+        :has-multiple-panes="activeTabPaneCount > 1"
+        :has-connected-pane="hasConnectedPane"
+        @close="store.setSnippetsOpen(false)"
+      />
     </div>
   </div>
 </template>

@@ -17,6 +17,7 @@ type SSHTerminalOpenRequest struct {
 	Cols          int    `json:"cols"`
 	Rows          int    `json:"rows"`
 	Password      string `json:"password,omitempty"`
+	SavePassword  bool   `json:"save_password,omitempty"`
 	Passphrase    string `json:"passphrase,omitempty"`
 	StrictHostKey *bool  `json:"strict_host_key,omitempty"`
 }
@@ -30,6 +31,7 @@ type SSHTerminalOpenResult struct {
 	Port          int64             `json:"port"`
 	User          string            `json:"user"`
 	Status        string            `json:"status"`
+	PasswordSaved bool              `json:"password_saved,omitempty"`
 	HostKeyPrompt *SSHHostKeyPrompt `json:"host_key_prompt,omitempty"`
 	Error         string            `json:"error,omitempty"`
 }

@@ -11,6 +11,8 @@ import {
   X,
   ShieldAlert,
   KeyRound,
+  Zap,
+  Save,
 } from "lucide-vue-next";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/input";
@@ -18,6 +20,7 @@ import {
   useSshTerminalStore,
   type TerminalPaneState,
 } from "@/composables/useSshTerminalStore";
+import { encodeBase64Utf8, decodeBase64Bytes } from "@/lib/base64";
 import {
   WriteSSHTerminalSession,
   ResizeSSHTerminalSession,
@@ -43,26 +46,6 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 let unwatchOutputEvent: (() => void) | null = null;
 let lastSeq = 0;
 let pollingBusy = false;
-
-function encodeBase64Utf8(input: string): string {
-  const bytes = new TextEncoder().encode(input);
-  let binary = "";
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
-}
-
-function decodeBase64Bytes(b64: string): Uint8Array {
-  if (!b64) return new Uint8Array(0);
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
-}
 
 function applyChunk(chunk: SSHTerminalOutputChunk) {
   if (!chunk || chunk.session_id !== props.pane.sessionId) return;
@@ -151,11 +134,11 @@ function focusTerminal() {
   term?.focus();
 }
 
-function handleSubmitPassword() {
+function handleSubmitPassword(savePassword = false) {
   const pw = oneTimePassword.value;
   if (!pw) return;
   oneTimePassword.value = "";
-  void store.openPaneSession(props.pane.id, { password: pw });
+  void store.openPaneSession(props.pane.id, { password: pw, savePassword });
 }
 
 watch(
@@ -294,6 +277,15 @@ onBeforeUnmount(() => {
       <div class="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
+          :data-testid="`terminal-pane-snippets-${props.pane.id}`"
+          title="Chèn / Chạy Snippet"
+          class="w-5 h-5 inline-flex items-center justify-center rounded text-primary/80 hover:text-primary hover:bg-primary/10 cursor-pointer"
+          @click.stop="store.openSnippetsForPane(props.pane.id)"
+        >
+          <Zap class="w-3 h-3" />
+        </button>
+        <button
+          type="button"
           :data-testid="`terminal-split-horizontal-${props.pane.id}`"
           title="Split Right"
           class="w-5 h-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-primary hover:bg-white/5 cursor-pointer"
@@ -385,14 +377,22 @@ onBeforeUnmount(() => {
     >
       <form
         class="max-w-sm w-full rounded-xl border border-primary/40 bg-[#0B1120] p-4 space-y-3"
-        @submit.prevent="handleSubmitPassword"
+        @submit.prevent="handleSubmitPassword(false)"
       >
         <div class="flex items-center gap-2 text-primary text-xs font-semibold">
           <KeyRound class="w-4 h-4 shrink-0" />
           <span>Nhập mật khẩu SSH cho {{ props.pane.user }}@{{ props.pane.host }}</span>
         </div>
+        <div
+          v-if="props.pane.errorMessage && !props.pane.errorMessage.toLowerCase().includes('password is required')"
+          :data-testid="`terminal-password-error-${props.pane.id}`"
+          class="text-[11px] font-mono text-rose-300 bg-rose-950/50 border border-rose-500/30 rounded-md px-2.5 py-1.5 break-all"
+        >
+          {{ props.pane.errorMessage }}
+        </div>
         <PasswordInput
           v-model="oneTimePassword"
+          :data-testid="`terminal-password-input-${props.pane.id}`"
           autocomplete="current-password"
           placeholder="SSH password..."
         />
@@ -403,11 +403,23 @@ onBeforeUnmount(() => {
           <Button
             type="submit"
             size="sm"
+            variant="outline"
             :data-testid="`terminal-submit-password-${props.pane.id}`"
             :disabled="!oneTimePassword"
-            class="h-7 text-xs bg-primary text-primary-foreground font-semibold cursor-pointer"
+            class="h-7 text-xs border-border hover:border-primary/40 cursor-pointer"
           >
             Connect
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            :data-testid="`terminal-save-connect-password-${props.pane.id}`"
+            :disabled="!oneTimePassword"
+            class="h-7 text-xs bg-primary text-primary-foreground font-semibold cursor-pointer"
+            @click="handleSubmitPassword(true)"
+          >
+            <Save class="w-3.5 h-3.5 mr-1" />
+            Save &amp; Connect
           </Button>
         </div>
       </form>
