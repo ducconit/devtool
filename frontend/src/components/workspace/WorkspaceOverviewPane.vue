@@ -757,9 +757,9 @@ function handleDeleteActiveProject() {
               >
                 <div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <ScrollText class="w-3.5 h-3.5 text-primary" />
-                  <span>Logs</span>
+                  <span>Activity Log</span>
                 </div>
-                <div class="text-[10px] font-mono text-muted-foreground">Live container logs</div>
+                <div class="text-[10px] font-mono text-muted-foreground">Audit trail &amp; container logs</div>
               </button>
             </CardContent>
           </Card>

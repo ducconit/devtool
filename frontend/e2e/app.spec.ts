@@ -88,7 +88,7 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("workspace-empty-state")).toBeVisible();
   });
 
-  test("4. Tool mode navigation (Services, DB/DSN, VPS/SSH, Logs) renders honest empty/real views", async ({ page }) => {
+  test("4. Tool mode navigation (Workspace, VPS/SSH, Activity Log) hides Services/DB header tabs and records audit trail", async ({ page }) => {
     await page.getByTestId("add-project-btn").click();
     await page.getByTestId("new-project-name-input").fill("billing-core");
     await page.getByTestId("new-project-code-input").fill("BC");
@@ -97,18 +97,33 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("active-project-name")).toHaveText("billing-core");
     await expect(page.getByTestId("project-pill-billing-core")).toContainText("BC");
 
-    await page.getByTestId("tool-tab-services").click();
-    await expect(page.getByTestId("project-services-view")).toBeVisible();
-    await expect(page.getByTestId("global-services-card")).toBeVisible();
-
-    await page.getByTestId("tool-tab-dsn").click();
-    await expect(page.getByTestId("project-dsn-view")).toBeVisible();
+    // Services and DB/DSN tabs are removed from top header
+    await expect(page.getByTestId("tool-tab-services")).toHaveCount(0);
+    await expect(page.getByTestId("tool-tab-dsn")).toHaveCount(0);
 
     await page.getByTestId("tool-tab-vps").click();
     await expect(page.getByTestId("project-vps-view")).toBeVisible();
 
     await page.getByTestId("tool-tab-logs").click();
     await expect(page.getByTestId("project-logs-view")).toBeVisible();
+
+    const auditList = page.getByTestId("audit-log-list");
+    await expect(auditList).toBeVisible();
+    await expect(auditList).toContainText("project.create");
+    await expect(auditList).toContainText("billing-core");
+
+    // Search filter + sub-tab switch + clear
+    await page.getByTestId("audit-log-search-input").fill("billing-core");
+    await expect(auditList).toContainText("billing-core");
+    await page.getByTestId("audit-log-search-input").fill("non-matching-query");
+    await expect(auditList).toContainText("No audit entries match current filters.");
+    await page.getByTestId("audit-log-search-input").fill("");
+
+    await page.getByTestId("container-logs-tab").click();
+    await expect(page.getByTestId("project-logs-view")).toContainText("Container Logs — billing-core");
+    await page.getByTestId("audit-log-tab").click();
+    await page.getByTestId("audit-log-clear-btn").click();
+    await expect(auditList).toContainText("No activity recorded yet.");
 
     await page.getByTestId("tool-tab-workspace").click();
     await expect(page.getByTestId("project-info-card")).toBeVisible();
@@ -1411,5 +1426,22 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("linked-db-chip-db-shop-pg").click();
     await expect(page.getByTestId("database-studio-view")).toBeVisible();
     await expect(page.getByTestId("header-database-name")).toContainText("Shop PostgreSQL");
+
+    // Clicking a project from Database Studio navigates straight back to Project Details
+    await page.getByTestId("project-pill-awesome-shop").click();
+    await expect(page.getByTestId("project-info-card")).toBeVisible();
+    await expect(page.getByTestId("active-project-name")).toHaveText("awesome-shop");
+
+    // Clicking a service opens Service Detail, then clicking DB opens Database Studio, then clicking another project opens its details
+    await page.getByTestId("global-service-row-global-postgres").locator("button").first().click();
+    await expect(page.getByTestId("service-detail-header")).toBeVisible();
+    await expect(page.getByTestId("header-service-name")).toContainText("PostgreSQL");
+
+    await page.getByTestId("database-conn-row-db-shop-pg").locator("button").first().click();
+    await expect(page.getByTestId("database-studio-view")).toBeVisible();
+
+    await page.getByTestId("project-pill-quick-app").click();
+    await expect(page.getByTestId("project-info-card")).toBeVisible();
+    await expect(page.getByTestId("active-project-name")).toHaveText("quick-app");
   });
 });

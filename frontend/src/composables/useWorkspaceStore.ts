@@ -26,6 +26,22 @@ export type ServiceDetailTab = "ui" | "config" | "inspect";
 export type WorkspaceFilterMode = "all" | "running" | "pinned";
 export type WorkspaceSortMode = "recent" | "name-asc" | "name-desc" | "services";
 
+export type AuditLogCategory = "project" | "service" | "database" | "vps" | "system";
+export type AuditLogSeverity = "info" | "success" | "warn" | "error";
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  displayTime: string;
+  category: AuditLogCategory;
+  severity: AuditLogSeverity;
+  action: string;
+  target: string;
+  summary: string;
+  detail?: string;
+  projectId?: string;
+}
+
 export interface ProjectWorkspace {
   id: string;
   code: string;
@@ -137,6 +153,8 @@ const SIDEBAR_OPEN_STORAGE_KEY = "devtool_sidebar_open_v1";
 const SIDEBAR_WIDTH_STORAGE_KEY = "devtool_sidebar_width_v1";
 const GLOBAL_SERVICES_STORAGE_KEY = "devtool_global_services_v1";
 const DB_CONNECTIONS_STORAGE_KEY = "devtool_db_connections_v1";
+const AUDIT_LOG_STORAGE_KEY = "devtool_audit_logs_v1";
+const MAX_AUDIT_LOG_ENTRIES = 500;
 
 function clampSidebarWidth(width: number): number {
   if (!Number.isFinite(width)) return SIDEBAR_DEFAULT_WIDTH;
@@ -781,12 +799,30 @@ function loadStoredDatabaseConnections(): DatabaseConnection[] {
   return [];
 }
 
+function loadStoredAuditLogs(): AuditLogEntry[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(AUDIT_LOG_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed
+        .filter((item): item is AuditLogEntry => Boolean(item && typeof item === "object" && typeof item.action === "string"))
+        .slice(0, MAX_AUDIT_LOG_ENTRIES);
+    }
+  } catch {
+    // ignore corrupt storage
+  }
+  return [];
+}
+
 const projects = ref<ProjectWorkspace[]>(loadStoredProjects());
 const activeProjectId = ref<string>(projects.value[0]?.id ?? "");
 const activeToolTab = ref<WorkspaceToolTab>("workspace");
 const databaseConnections = ref<DatabaseConnection[]>(loadStoredDatabaseConnections());
 const activeDatabaseId = ref<string>(databaseConnections.value[0]?.id ?? "");
 const backendDatabasesReady = ref(false);
+const auditLogs = ref<AuditLogEntry[]>(loadStoredAuditLogs());
 const sidebarOpen = ref<boolean>(loadStoredSidebarOpen());
 const sidebarWidth = ref<number>(loadStoredSidebarWidth());
 const globalServices = ref<GlobalServiceItem[]>(loadStoredGlobalServices());
@@ -807,6 +843,58 @@ function setServiceLoading(serviceId: string, loading: boolean) {
     ...serviceActionLoading.value,
     [serviceId]: loading,
   };
+}
+
+function persistAuditLogs() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUDIT_LOG_STORAGE_KEY, JSON.stringify(auditLogs.value));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function formatAuditDisplayTime(date: Date): string {
+  return date.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+}
+
+function recordAuditLog(
+  input: Omit<AuditLogEntry, "id" | "timestamp" | "displayTime"> & {
+    id?: string;
+    timestamp?: string;
+    displayTime?: string;
+  },
+): AuditLogEntry {
+  if (input.id && auditLogs.value.some((e) => e.id === input.id)) {
+    return auditLogs.value.find((e) => e.id === input.id)!;
+  }
+  const parsedDate = input.timestamp ? new Date(input.timestamp) : new Date();
+  const validDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+  const entry: AuditLogEntry = {
+    id: input.id || `audit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    timestamp: input.timestamp || validDate.toISOString(),
+    displayTime: input.displayTime || formatAuditDisplayTime(validDate),
+    category: input.category,
+    severity: input.severity,
+    action: input.action,
+    target: input.target,
+    summary: input.summary,
+    detail: input.detail,
+    projectId: input.projectId,
+  };
+  auditLogs.value = [entry, ...auditLogs.value].slice(0, MAX_AUDIT_LOG_ENTRIES);
+  persistAuditLogs();
+  return entry;
+}
+
+function clearAuditLogs() {
+  auditLogs.value = [];
+  persistAuditLogs();
 }
 
 function mapCategory(raw: string): GlobalServiceCategory {
@@ -976,9 +1064,7 @@ export function useWorkspaceStore() {
   function selectProject(projectId: string) {
     if (projects.value.some((p) => p.id === projectId)) {
       activeProjectId.value = projectId;
-      if (activeToolTab.value === "settings" || activeToolTab.value === "service-detail") {
-        activeToolTab.value = "workspace";
-      }
+      activeToolTab.value = "workspace";
     }
   }
 
@@ -1042,19 +1128,37 @@ export function useWorkspaceStore() {
     if (!svc) return undefined;
 
     if (backendManagedServicesReady.value) {
+      const targetWasEnabled = svc.enabled;
       setServiceLoading(serviceId, true);
       try {
-        const state = svc.enabled
+        const state = targetWasEnabled
           ? await StopManagedService(serviceId)
           : await StartManagedService(serviceId);
         if (state) {
           const updated = applyManagedServiceState(state);
           await refreshGlobalServiceLogs(serviceId);
+          recordAuditLog({
+            category: "service",
+            severity: updated.enabled ? "success" : "info",
+            action: updated.enabled ? "service.start" : "service.stop",
+            target: updated.name,
+            summary: `${updated.enabled ? "Started" : "Stopped"} container ${updated.containerName}`,
+            detail: `${updated.image} (${updated.endpoint})`,
+          });
           return updated;
         }
         return svc;
       } catch (err) {
-        throw new Error(extractErrorMessage(err));
+        const msg = extractErrorMessage(err);
+        recordAuditLog({
+          category: "service",
+          severity: "error",
+          action: targetWasEnabled ? "service.stop" : "service.start",
+          target: svc.name,
+          summary: `Failed to ${targetWasEnabled ? "stop" : "start"} ${svc.containerName}`,
+          detail: msg,
+        });
+        throw new Error(msg);
       } finally {
         setServiceLoading(serviceId, false);
       }
@@ -1070,6 +1174,14 @@ export function useWorkspaceStore() {
         : `Container ${svc.containerName} stopped`,
     });
     persistGlobalServices();
+    recordAuditLog({
+      category: "service",
+      severity: svc.enabled ? "success" : "info",
+      action: svc.enabled ? "service.start" : "service.stop",
+      target: svc.name,
+      summary: `${svc.enabled ? "Started" : "Stopped"} ${svc.containerName}`,
+      detail: svc.endpoint,
+    });
     return svc;
   }
 
@@ -1084,11 +1196,28 @@ export function useWorkspaceStore() {
         if (state) {
           const updated = applyManagedServiceState(state);
           await refreshGlobalServiceLogs(serviceId);
+          recordAuditLog({
+            category: "service",
+            severity: "success",
+            action: "service.restart",
+            target: updated.name,
+            summary: `Restarted container ${updated.containerName}`,
+            detail: updated.endpoint,
+          });
           return updated;
         }
         return svc;
       } catch (err) {
-        throw new Error(extractErrorMessage(err));
+        const msg = extractErrorMessage(err);
+        recordAuditLog({
+          category: "service",
+          severity: "error",
+          action: "service.restart",
+          target: svc.name,
+          summary: `Failed to restart ${svc.containerName}`,
+          detail: msg,
+        });
+        throw new Error(msg);
       } finally {
         setServiceLoading(serviceId, false);
       }
@@ -1102,6 +1231,14 @@ export function useWorkspaceStore() {
       message: `Container ${svc.containerName} restarted cleanly (${svc.endpoint})`,
     });
     persistGlobalServices();
+    recordAuditLog({
+      category: "service",
+      severity: "success",
+      action: "service.restart",
+      target: svc.name,
+      summary: `Restarted ${svc.containerName}`,
+      detail: svc.endpoint,
+    });
     return svc;
   }
 
@@ -1116,11 +1253,28 @@ export function useWorkspaceStore() {
         if (state) {
           const updated = applyManagedServiceState(state);
           await refreshGlobalServiceLogs(serviceId);
+          recordAuditLog({
+            category: "service",
+            severity: "warn",
+            action: "service.reset",
+            target: updated.name,
+            summary: `Reset container & wiped volume for ${updated.containerName}`,
+            detail: updated.volumeHostPath || updated.endpoint,
+          });
           return updated;
         }
         return svc;
       } catch (err) {
-        throw new Error(extractErrorMessage(err));
+        const msg = extractErrorMessage(err);
+        recordAuditLog({
+          category: "service",
+          severity: "error",
+          action: "service.reset",
+          target: svc.name,
+          summary: `Failed to reset ${svc.containerName}`,
+          detail: msg,
+        });
+        throw new Error(msg);
       } finally {
         setServiceLoading(serviceId, false);
       }
@@ -1136,6 +1290,14 @@ export function useWorkspaceStore() {
       },
     ];
     persistGlobalServices();
+    recordAuditLog({
+      category: "service",
+      severity: "warn",
+      action: "service.reset",
+      target: svc.name,
+      summary: `Reset container & wiped volume for ${svc.containerName}`,
+      detail: svc.volumeHostPath || svc.endpoint,
+    });
     return svc;
   }
 
@@ -1154,11 +1316,28 @@ export function useWorkspaceStore() {
         if (state) {
           const updated = applyManagedServiceState(state);
           await refreshGlobalServiceLogs(serviceId);
+          recordAuditLog({
+            category: "service",
+            severity: "info",
+            action: "service.config_update",
+            target: updated.name,
+            summary: `Updated config for ${updated.containerName}`,
+            detail: `${updated.image} • ${updated.endpoint}`,
+          });
           return updated;
         }
         return svc;
       } catch (err) {
-        throw new Error(extractErrorMessage(err));
+        const msg = extractErrorMessage(err);
+        recordAuditLog({
+          category: "service",
+          severity: "error",
+          action: "service.config_update",
+          target: svc.name,
+          summary: `Failed to update config for ${svc.containerName}`,
+          detail: msg,
+        });
+        throw new Error(msg);
       } finally {
         setServiceLoading(serviceId, false);
       }
@@ -1192,6 +1371,14 @@ export function useWorkspaceStore() {
       message: `Recreated ${svc.containerName} (${svc.image}, ${svc.endpoint}, ${svc.envVars.length} env vars)`,
     });
     persistGlobalServices();
+    recordAuditLog({
+      category: "service",
+      severity: "info",
+      action: "service.config_update",
+      target: svc.name,
+      summary: `Updated config for ${svc.containerName}`,
+      detail: `${svc.image} • ${svc.endpoint}`,
+    });
     return svc;
   }
 
@@ -1238,6 +1425,14 @@ export function useWorkspaceStore() {
         svc.shellHistory.push(`[error] ${extractErrorMessage(err)}`);
       }
       persistGlobalServices();
+      recordAuditLog({
+        category: "service",
+        severity: "info",
+        action: "service.exec",
+        target: svc.name,
+        summary: `Executed command inside ${svc.containerName}`,
+        detail: `$ ${trimmed}`,
+      });
       return;
     }
 
@@ -1259,6 +1454,14 @@ export function useWorkspaceStore() {
       svc.shellHistory.push(`[${svc.containerName}] executed: ${trimmed}`);
     }
     persistGlobalServices();
+    recordAuditLog({
+      category: "service",
+      severity: "info",
+      action: "service.exec",
+      target: svc.name,
+      summary: `Executed command in ${svc.containerName}`,
+      detail: `$ ${trimmed}`,
+    });
   }
 
   function togglePinProject(projectId: string) {
@@ -1313,6 +1516,15 @@ export function useWorkspaceStore() {
     activeProjectId.value = newProject.id;
     activeToolTab.value = "workspace";
     persistProjects();
+    recordAuditLog({
+      category: "project",
+      severity: "success",
+      action: "project.create",
+      target: newProject.name,
+      summary: `Created project workspace (${newProject.path})`,
+      detail: newProject.domain,
+      projectId: newProject.id,
+    });
     return newProject;
   }
 
@@ -1324,17 +1536,34 @@ export function useWorkspaceStore() {
     if (!proj) return undefined;
     Object.assign(proj, patch, { updatedAt: Date.now() });
     persistProjects();
+    recordAuditLog({
+      category: "project",
+      severity: "info",
+      action: "project.update",
+      target: proj.name,
+      summary: "Updated project metadata",
+      detail: proj.languages.length > 0 ? `Languages: ${proj.languages.join(", ")}` : proj.path,
+      projectId: proj.id,
+    });
     return proj;
   }
 
   function deleteProject(projectId: string) {
-    const idx = projects.value.findIndex((p) => p.id === projectId);
-    if (idx === -1) return;
+    const existing = projects.value.find((p) => p.id === projectId);
+    if (!existing) return;
     projects.value = projects.value.filter((p) => p.id !== projectId);
     if (activeProjectId.value === projectId) {
       activeProjectId.value = projects.value[0]?.id ?? "";
     }
     persistProjects();
+    recordAuditLog({
+      category: "project",
+      severity: "warn",
+      action: "project.delete",
+      target: existing.name,
+      summary: `Removed project workspace (${existing.path})`,
+      projectId: existing.id,
+    });
   }
 
   function toggleProjectLinkedDatabase(projectId: string, dbId: string) {
@@ -1346,6 +1575,16 @@ export function useWorkspaceStore() {
       : [...proj.linkedDatabaseIds, dbId];
     proj.updatedAt = Date.now();
     persistProjects();
+    const dbName = databaseConnections.value.find((d) => d.id === dbId)?.name || dbId;
+    recordAuditLog({
+      category: "project",
+      severity: "info",
+      action: exists ? "project.unlink_database" : "project.link_database",
+      target: proj.name,
+      summary: `${exists ? "Unlinked" : "Linked"} database ${dbName}`,
+      detail: dbId,
+      projectId: proj.id,
+    });
   }
 
   function toggleProjectLinkedService(projectId: string, svcId: string) {
@@ -1357,6 +1596,16 @@ export function useWorkspaceStore() {
       : [...proj.linkedServiceIds, svcId];
     proj.updatedAt = Date.now();
     persistProjects();
+    const svcName = globalServices.value.find((s) => s.id === svcId)?.name || svcId;
+    recordAuditLog({
+      category: "project",
+      severity: "info",
+      action: exists ? "project.unlink_service" : "project.link_service",
+      target: proj.name,
+      summary: `${exists ? "Unlinked" : "Linked"} service ${svcName}`,
+      detail: svcId,
+      projectId: proj.id,
+    });
   }
 
   async function hydrateSystemStats() {
@@ -1412,11 +1661,23 @@ export function useWorkspaceStore() {
   }
 
   async function saveDatabaseConnection(conn: DatabaseConnection): Promise<DatabaseConnection> {
+    const targetSummary = conn.driver === "sqlite"
+      ? conn.file_path || "sqlite"
+      : `${conn.host}:${conn.port}/${conn.database}`;
+
     if (backendDatabasesReady.value) {
       const saved = await SaveDatabaseConnection(conn);
       await hydrateDatabaseConnections();
       if (saved) {
         activeDatabaseId.value = saved.id;
+        recordAuditLog({
+          category: "database",
+          severity: "success",
+          action: "database.save",
+          target: saved.name,
+          summary: `Saved ${saved.driver} connection`,
+          detail: targetSummary,
+        });
         return saved;
       }
       return conn;
@@ -1434,10 +1695,19 @@ export function useWorkspaceStore() {
     }
     activeDatabaseId.value = next.id;
     persistDatabaseConnections();
+    recordAuditLog({
+      category: "database",
+      severity: "success",
+      action: "database.save",
+      target: next.name,
+      summary: `Saved ${next.driver} connection`,
+      detail: targetSummary,
+    });
     return next;
   }
 
   async function deleteDatabaseConnection(connId: string) {
+    const existing = databaseConnections.value.find((c) => c.id === connId);
     if (backendDatabasesReady.value) {
       await DeleteDatabaseConnection(connId);
       await hydrateDatabaseConnections();
@@ -1451,6 +1721,13 @@ export function useWorkspaceStore() {
         activeToolTab.value = "workspace";
       }
     }
+    recordAuditLog({
+      category: "database",
+      severity: "warn",
+      action: "database.delete",
+      target: existing?.name || connId,
+      summary: `Deleted database connection ${existing?.name || connId}`,
+    });
   }
 
   return {
@@ -1467,9 +1744,12 @@ export function useWorkspaceStore() {
     databaseConnections,
     activeDatabaseId,
     backendDatabasesReady,
+    auditLogs,
     systemStats,
     backendManagedServicesReady,
     serviceActionLoading,
+    recordAuditLog,
+    clearAuditLogs,
     selectProject,
     setToolTab,
     setSidebarOpen,

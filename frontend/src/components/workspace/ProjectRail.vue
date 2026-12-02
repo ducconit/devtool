@@ -168,6 +168,15 @@ function isProjectRunning(proj: ProjectWorkspace): boolean {
   return linkedRunningServiceCount(proj) > 0;
 }
 
+function isProjectSelected(projId: string): boolean {
+  return (
+    props.activeProjectId === projId &&
+    props.activeToolTab !== "settings" &&
+    props.activeToolTab !== "service-detail" &&
+    props.activeToolTab !== "database-studio"
+  );
+}
+
 const visibleProjects = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   const filtered = props.projects.filter((proj) => {
@@ -475,13 +484,13 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
               :data-testid="`project-row-${proj.id}`"
               :class="[
                 'group relative flex items-center rounded-lg border transition-all',
-                props.activeProjectId === proj.id && props.activeToolTab !== 'settings' && props.activeToolTab !== 'service-detail'
+                isProjectSelected(proj.id)
                   ? 'bg-primary/10 text-foreground border-primary/40 shadow-[0_0_16px_rgba(147,197,253,0.1)]'
                   : 'bg-transparent text-muted-foreground border-transparent hover:bg-card/80 hover:text-foreground hover:border-border/80'
               ]"
             >
               <span
-                v-if="props.activeProjectId === proj.id && props.activeToolTab !== 'settings' && props.activeToolTab !== 'service-detail'"
+                v-if="isProjectSelected(proj.id)"
                 class="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-primary"
               ></span>
 
@@ -495,7 +504,7 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
                 <div
                   :class="[
                     'relative w-7 h-7 rounded-md flex items-center justify-center font-mono text-[11px] font-bold border shrink-0',
-                    props.activeProjectId === proj.id && props.activeToolTab !== 'settings' && props.activeToolTab !== 'service-detail'
+                    isProjectSelected(proj.id)
                       ? 'bg-primary/15 text-primary border-primary/50'
                       : 'bg-card text-muted-foreground border-border'
                   ]"

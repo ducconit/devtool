@@ -9,7 +9,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -20,21 +20,15 @@ export function ClearAllNotifications(): $CancellablePromise<void> {
 }
 
 export function CreateAgent(agent: domain$0.Agent): $CancellablePromise<domain$0.Agent | null> {
-    return $Call.ByID(28843867, agent).then(($result: any) => {
-        return $$createType1($result);
-    });
+    return $Call.ByID(28843867, agent);
 }
 
 export function CreateDSN(rec: domain$0.DSNRecord): $CancellablePromise<domain$0.DSNRecord | null> {
-    return $Call.ByID(4013933755, rec).then(($result: any) => {
-        return $$createType3($result);
-    });
+    return $Call.ByID(4013933755, rec);
 }
 
 export function CreateDomain(item: domain$0.DomainItem): $CancellablePromise<domain$0.DomainItem | null> {
-    return $Call.ByID(341630226, item).then(($result: any) => {
-        return $$createType5($result);
-    });
+    return $Call.ByID(341630226, item);
 }
 
 export function CreateProjectDirectory(dirPath: string): $CancellablePromise<string> {
@@ -42,21 +36,15 @@ export function CreateProjectDirectory(dirPath: string): $CancellablePromise<str
 }
 
 export function CreateServer(srv: domain$0.ServerItem): $CancellablePromise<domain$0.ServerItem | null> {
-    return $Call.ByID(521071081, srv).then(($result: any) => {
-        return $$createType7($result);
-    });
+    return $Call.ByID(521071081, srv);
 }
 
 export function CreateService(item: domain$0.ServiceItem): $CancellablePromise<domain$0.ServiceItem | null> {
-    return $Call.ByID(2995843045, item).then(($result: any) => {
-        return $$createType9($result);
-    });
+    return $Call.ByID(2995843045, item);
 }
 
 export function CreateSockudoApp(app: domain$0.SockudoApp): $CancellablePromise<domain$0.SockudoApp | null> {
-    return $Call.ByID(3980136811, app).then(($result: any) => {
-        return $$createType11($result);
-    });
+    return $Call.ByID(3980136811, app);
 }
 
 export function DeleteAgent(id: string): $CancellablePromise<void> {
@@ -96,57 +84,39 @@ export function DeleteTableRow(req: domain$0.DatabaseRowMutationRequest): $Cance
 }
 
 export function ExecManagedServiceCommand(id: string, command: string): $CancellablePromise<domain$0.ManagedServiceExecResult> {
-    return $Call.ByID(2704796100, id, command).then(($result: any) => {
-        return $$createType12($result);
-    });
+    return $Call.ByID(2704796100, id, command);
 }
 
 export function ExecuteQuery(req: domain$0.DatabaseQueryRequest): $CancellablePromise<domain$0.DatabaseQueryResult> {
-    return $Call.ByID(4292989999, req).then(($result: any) => {
-        return $$createType13($result);
-    });
+    return $Call.ByID(4292989999, req);
 }
 
 export function ExportDatabase(req: domain$0.DatabaseExportRequest): $CancellablePromise<domain$0.DatabaseExportResult> {
-    return $Call.ByID(1990554757, req).then(($result: any) => {
-        return $$createType14($result);
-    });
+    return $Call.ByID(1990554757, req);
 }
 
 export function FetchTableRecords(req: domain$0.DatabaseRecordsRequest): $CancellablePromise<domain$0.DatabaseQueryResult> {
-    return $Call.ByID(952767212, req).then(($result: any) => {
-        return $$createType13($result);
-    });
+    return $Call.ByID(952767212, req);
 }
 
-export function GetAllSettings(): $CancellablePromise<{ [_ in string]?: string }> {
-    return $Call.ByID(1723319160).then(($result: any) => {
-        return $$createType15($result);
-    });
+export function GetAllSettings(): $CancellablePromise<{ [_ in string]?: string } | null> {
+    return $Call.ByID(1723319160);
 }
 
 export function GetContainerEngineInfo(): $CancellablePromise<domain$0.ContainerEngineInfo> {
-    return $Call.ByID(3183772655).then(($result: any) => {
-        return $$createType16($result);
-    });
+    return $Call.ByID(3183772655);
 }
 
 export function GetGeneralSettings(): $CancellablePromise<domain$0.GeneralSettings> {
-    return $Call.ByID(2841700203).then(($result: any) => {
-        return $$createType17($result);
-    });
+    return $Call.ByID(2841700203);
 }
 
-export function GetManagedServiceLogs(id: string, tail: number): $CancellablePromise<domain$0.ManagedServiceLogLine[]> {
-    return $Call.ByID(3162614205, id, tail).then(($result: any) => {
-        return $$createType19($result);
-    });
+export function GetManagedServiceLogs(id: string, tail: number): $CancellablePromise<domain$0.ManagedServiceLogLine[] | null> {
+    return $Call.ByID(3162614205, id, tail);
 }
 
 export function GetNotificationSettings(): $CancellablePromise<domain$0.NotificationSettings> {
-    return $Call.ByID(1731335392).then(($result: any) => {
-        return $$createType20($result);
-    });
+    return $Call.ByID(1731335392);
 }
 
 export function GetSetting(key: string): $CancellablePromise<string> {
@@ -154,33 +124,23 @@ export function GetSetting(key: string): $CancellablePromise<string> {
 }
 
 export function GetSockudoSnapshot(appID: string): $CancellablePromise<domain$0.SockudoSnapshot> {
-    return $Call.ByID(3027723244, appID).then(($result: any) => {
-        return $$createType21($result);
-    });
+    return $Call.ByID(3027723244, appID);
 }
 
-export function GetSystemFonts(): $CancellablePromise<string[]> {
-    return $Call.ByID(2052497975).then(($result: any) => {
-        return $$createType22($result);
-    });
+export function GetSystemFonts(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2052497975);
 }
 
 export function GetSystemStats(): $CancellablePromise<domain$0.SystemStats> {
-    return $Call.ByID(3867802874).then(($result: any) => {
-        return $$createType23($result);
-    });
+    return $Call.ByID(3867802874);
 }
 
 export function GetTableSchema(connID: string, database: string, schema: string, table: string): $CancellablePromise<domain$0.DatabaseTableSchema> {
-    return $Call.ByID(3535749525, connID, database, schema, table).then(($result: any) => {
-        return $$createType24($result);
-    });
+    return $Call.ByID(3535749525, connID, database, schema, table);
 }
 
 export function GetTelemetryInfo(): $CancellablePromise<domain$0.TelemetryInfo> {
-    return $Call.ByID(1565620029).then(($result: any) => {
-        return $$createType25($result);
-    });
+    return $Call.ByID(1565620029);
 }
 
 export function GetUnreadNotificationCount(): $CancellablePromise<number> {
@@ -188,9 +148,7 @@ export function GetUnreadNotificationCount(): $CancellablePromise<number> {
 }
 
 export function ImportDatabase(req: domain$0.DatabaseImportRequest): $CancellablePromise<domain$0.DatabaseImportResult> {
-    return $Call.ByID(472789810, req).then(($result: any) => {
-        return $$createType26($result);
-    });
+    return $Call.ByID(472789810, req);
 }
 
 export function InsertTableRow(req: domain$0.DatabaseRowMutationRequest): $CancellablePromise<number> {
@@ -198,75 +156,51 @@ export function InsertTableRow(req: domain$0.DatabaseRowMutationRequest): $Cance
 }
 
 export function InspectProjectDirectory(dirPath: string): $CancellablePromise<domain$0.ProjectDirectoryInspection> {
-    return $Call.ByID(1868042070, dirPath).then(($result: any) => {
-        return $$createType27($result);
-    });
+    return $Call.ByID(1868042070, dirPath);
 }
 
-export function ListAgents(): $CancellablePromise<domain$0.Agent[]> {
-    return $Call.ByID(1012265264).then(($result: any) => {
-        return $$createType28($result);
-    });
+export function ListAgents(): $CancellablePromise<domain$0.Agent[] | null> {
+    return $Call.ByID(1012265264);
 }
 
-export function ListDSN(): $CancellablePromise<domain$0.DSNRecord[]> {
-    return $Call.ByID(260475811).then(($result: any) => {
-        return $$createType29($result);
-    });
+export function ListDSN(): $CancellablePromise<domain$0.DSNRecord[] | null> {
+    return $Call.ByID(260475811);
 }
 
-export function ListDatabaseConnections(): $CancellablePromise<domain$0.DatabaseConnection[]> {
-    return $Call.ByID(276908968).then(($result: any) => {
-        return $$createType31($result);
-    });
+export function ListDatabaseConnections(): $CancellablePromise<domain$0.DatabaseConnection[] | null> {
+    return $Call.ByID(276908968);
 }
 
-export function ListDatabases(connID: string): $CancellablePromise<string[]> {
-    return $Call.ByID(1560286776, connID).then(($result: any) => {
-        return $$createType22($result);
-    });
+export function ListDatabases(connID: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(1560286776, connID);
 }
 
-export function ListDomains(): $CancellablePromise<domain$0.DomainItem[]> {
-    return $Call.ByID(848711499).then(($result: any) => {
-        return $$createType32($result);
-    });
+export function ListDomains(): $CancellablePromise<domain$0.DomainItem[] | null> {
+    return $Call.ByID(848711499);
 }
 
-export function ListManagedServices(): $CancellablePromise<domain$0.ManagedServiceState[]> {
-    return $Call.ByID(3504107039).then(($result: any) => {
-        return $$createType34($result);
-    });
+export function ListManagedServices(): $CancellablePromise<domain$0.ManagedServiceState[] | null> {
+    return $Call.ByID(3504107039);
 }
 
-export function ListNotifications(limit: number, unreadOnly: boolean): $CancellablePromise<domain$0.Notification[]> {
-    return $Call.ByID(749241674, limit, unreadOnly).then(($result: any) => {
-        return $$createType36($result);
-    });
+export function ListNotifications(limit: number, unreadOnly: boolean): $CancellablePromise<domain$0.Notification[] | null> {
+    return $Call.ByID(749241674, limit, unreadOnly);
 }
 
-export function ListServers(): $CancellablePromise<domain$0.ServerItem[]> {
-    return $Call.ByID(1543698918).then(($result: any) => {
-        return $$createType37($result);
-    });
+export function ListServers(): $CancellablePromise<domain$0.ServerItem[] | null> {
+    return $Call.ByID(1543698918);
 }
 
-export function ListServices(): $CancellablePromise<domain$0.ServiceItem[]> {
-    return $Call.ByID(3521638938).then(($result: any) => {
-        return $$createType38($result);
-    });
+export function ListServices(): $CancellablePromise<domain$0.ServiceItem[] | null> {
+    return $Call.ByID(3521638938);
 }
 
-export function ListSockudoApps(): $CancellablePromise<domain$0.SockudoApp[]> {
-    return $Call.ByID(1031327024).then(($result: any) => {
-        return $$createType39($result);
-    });
+export function ListSockudoApps(): $CancellablePromise<domain$0.SockudoApp[] | null> {
+    return $Call.ByID(1031327024);
 }
 
-export function ListTables(connID: string, database: string): $CancellablePromise<domain$0.DatabaseTableSummary[]> {
-    return $Call.ByID(2850161179, connID, database).then(($result: any) => {
-        return $$createType41($result);
-    });
+export function ListTables(connID: string, database: string): $CancellablePromise<domain$0.DatabaseTableSummary[] | null> {
+    return $Call.ByID(2850161179, connID, database);
 }
 
 export function MarkAllNotificationsAsRead(): $CancellablePromise<void> {
@@ -286,27 +220,19 @@ export function PingServer(id: string): $CancellablePromise<string> {
 }
 
 export function ResetManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
-    return $Call.ByID(3228329653, id).then(($result: any) => {
-        return $$createType42($result);
-    });
+    return $Call.ByID(3228329653, id);
 }
 
 export function RestartManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
-    return $Call.ByID(2808305317, id).then(($result: any) => {
-        return $$createType42($result);
-    });
+    return $Call.ByID(2808305317, id);
 }
 
 export function SaveDatabaseConnection(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnection | null> {
-    return $Call.ByID(2245683478, conn).then(($result: any) => {
-        return $$createType43($result);
-    });
+    return $Call.ByID(2245683478, conn);
 }
 
 export function SendTestNotification(title: string, message: string, level: string, category: string): $CancellablePromise<domain$0.Notification | null> {
-    return $Call.ByID(1494842467, title, message, level, category).then(($result: any) => {
-        return $$createType44($result);
-    });
+    return $Call.ByID(1494842467, title, message, level, category);
 }
 
 export function SetAutostart(enabled: boolean): $CancellablePromise<void> {
@@ -330,9 +256,7 @@ export function StartAgent(id: string): $CancellablePromise<void> {
 }
 
 export function StartManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
-    return $Call.ByID(1189940434, id).then(($result: any) => {
-        return $$createType42($result);
-    });
+    return $Call.ByID(1189940434, id);
 }
 
 export function StopAgent(id: string): $CancellablePromise<void> {
@@ -340,9 +264,7 @@ export function StopAgent(id: string): $CancellablePromise<void> {
 }
 
 export function StopManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
-    return $Call.ByID(70534482, id).then(($result: any) => {
-        return $$createType42($result);
-    });
+    return $Call.ByID(70534482, id);
 }
 
 export function TerminateSockudoUser(appID: string, userID: string): $CancellablePromise<void> {
@@ -350,15 +272,11 @@ export function TerminateSockudoUser(appID: string, userID: string): $Cancellabl
 }
 
 export function TestDatabaseConnection(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnectionTestResult> {
-    return $Call.ByID(3945000447, conn).then(($result: any) => {
-        return $$createType45($result);
-    });
+    return $Call.ByID(3945000447, conn);
 }
 
 export function TestDatabaseSSHTunnel(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnectionTestResult> {
-    return $Call.ByID(2499116897, conn).then(($result: any) => {
-        return $$createType45($result);
-    });
+    return $Call.ByID(2499116897, conn);
 }
 
 export function ToggleService(id: string): $CancellablePromise<void> {
@@ -366,9 +284,7 @@ export function ToggleService(id: string): $CancellablePromise<void> {
 }
 
 export function TriggerSockudoEvent(req: domain$0.SockudoTriggerRequest): $CancellablePromise<domain$0.SockudoTriggerResult> {
-    return $Call.ByID(3855286428, req).then(($result: any) => {
-        return $$createType46($result);
-    });
+    return $Call.ByID(3855286428, req);
 }
 
 export function TrustSSHHostKey(host: string, publicKey: string): $CancellablePromise<void> {
@@ -376,9 +292,7 @@ export function TrustSSHHostKey(host: string, publicKey: string): $CancellablePr
 }
 
 export function UpdateManagedServiceConfig(cfg: domain$0.ManagedServiceConfig): $CancellablePromise<domain$0.ManagedServiceState | null> {
-    return $Call.ByID(2229628273, cfg).then(($result: any) => {
-        return $$createType42($result);
-    });
+    return $Call.ByID(2229628273, cfg);
 }
 
 export function UpdateNotificationSettings(settings: domain$0.NotificationSettings): $CancellablePromise<void> {
@@ -386,60 +300,9 @@ export function UpdateNotificationSettings(settings: domain$0.NotificationSettin
 }
 
 export function UpdateSockudoApp(app: domain$0.SockudoApp): $CancellablePromise<domain$0.SockudoApp | null> {
-    return $Call.ByID(2164450466, app).then(($result: any) => {
-        return $$createType11($result);
-    });
+    return $Call.ByID(2164450466, app);
 }
 
 export function UpdateTableRow(req: domain$0.DatabaseRowMutationRequest): $CancellablePromise<number> {
     return $Call.ByID(428660299, req);
 }
-
-// Private type creation functions
-const $$createType0 = domain$0.Agent.createFrom;
-const $$createType1 = $Create.Nullable($$createType0);
-const $$createType2 = domain$0.DSNRecord.createFrom;
-const $$createType3 = $Create.Nullable($$createType2);
-const $$createType4 = domain$0.DomainItem.createFrom;
-const $$createType5 = $Create.Nullable($$createType4);
-const $$createType6 = domain$0.ServerItem.createFrom;
-const $$createType7 = $Create.Nullable($$createType6);
-const $$createType8 = domain$0.ServiceItem.createFrom;
-const $$createType9 = $Create.Nullable($$createType8);
-const $$createType10 = domain$0.SockudoApp.createFrom;
-const $$createType11 = $Create.Nullable($$createType10);
-const $$createType12 = domain$0.ManagedServiceExecResult.createFrom;
-const $$createType13 = domain$0.DatabaseQueryResult.createFrom;
-const $$createType14 = domain$0.DatabaseExportResult.createFrom;
-const $$createType15 = $Create.Map($Create.Any, $Create.Any);
-const $$createType16 = domain$0.ContainerEngineInfo.createFrom;
-const $$createType17 = domain$0.GeneralSettings.createFrom;
-const $$createType18 = domain$0.ManagedServiceLogLine.createFrom;
-const $$createType19 = $Create.Array($$createType18);
-const $$createType20 = domain$0.NotificationSettings.createFrom;
-const $$createType21 = domain$0.SockudoSnapshot.createFrom;
-const $$createType22 = $Create.Array($Create.Any);
-const $$createType23 = domain$0.SystemStats.createFrom;
-const $$createType24 = domain$0.DatabaseTableSchema.createFrom;
-const $$createType25 = domain$0.TelemetryInfo.createFrom;
-const $$createType26 = domain$0.DatabaseImportResult.createFrom;
-const $$createType27 = domain$0.ProjectDirectoryInspection.createFrom;
-const $$createType28 = $Create.Array($$createType0);
-const $$createType29 = $Create.Array($$createType2);
-const $$createType30 = domain$0.DatabaseConnection.createFrom;
-const $$createType31 = $Create.Array($$createType30);
-const $$createType32 = $Create.Array($$createType4);
-const $$createType33 = domain$0.ManagedServiceState.createFrom;
-const $$createType34 = $Create.Array($$createType33);
-const $$createType35 = domain$0.Notification.createFrom;
-const $$createType36 = $Create.Array($$createType35);
-const $$createType37 = $Create.Array($$createType6);
-const $$createType38 = $Create.Array($$createType8);
-const $$createType39 = $Create.Array($$createType10);
-const $$createType40 = domain$0.DatabaseTableSummary.createFrom;
-const $$createType41 = $Create.Array($$createType40);
-const $$createType42 = $Create.Nullable($$createType33);
-const $$createType43 = $Create.Nullable($$createType30);
-const $$createType44 = $Create.Nullable($$createType35);
-const $$createType45 = domain$0.DatabaseConnectionTestResult.createFrom;
-const $$createType46 = domain$0.SockudoTriggerResult.createFrom;

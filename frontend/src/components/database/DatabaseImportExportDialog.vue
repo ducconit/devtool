@@ -42,7 +42,7 @@ const emit = defineEmits<{
   (e: "imported"): void;
 }>();
 
-const { backendDatabasesReady } = useWorkspaceStore();
+const { backendDatabasesReady, recordAuditLog } = useWorkspaceStore();
 
 // Export State
 const exportFormat = ref<"sql" | "csv" | "json">("sql");
@@ -128,6 +128,14 @@ async function handleRunExport() {
     });
     exportResult.value = res;
     toast.success(`Exported ${res.tables_count} table(s), ${res.rows_count} row(s)`);
+    recordAuditLog({
+      category: "database",
+      severity: "success",
+      action: "database.export",
+      target: props.database || props.connectionId,
+      summary: `Exported ${res.tables_count} table(s), ${res.rows_count} row(s)`,
+      detail: res.file_name,
+    });
   } catch (err) {
     toast.error(err instanceof Error ? err.message : "Database export failed");
   } finally {
@@ -180,6 +188,14 @@ async function handleRunImport() {
     });
     importResult.value = res;
     toast.success(res.message);
+    recordAuditLog({
+      category: "database",
+      severity: "success",
+      action: "database.import",
+      target: props.database || props.connectionId,
+      summary: res.message,
+      detail: `${res.statements_executed} statement(s)`,
+    });
     emit("imported");
   } catch (err) {
     toast.error(err instanceof Error ? err.message : "Database import failed");

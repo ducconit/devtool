@@ -10,8 +10,6 @@ import {
   PanelLeftOpen,
   PanelRight,
   Terminal,
-  Layers,
-  Database,
   Server,
   ScrollText,
   Code2,
@@ -67,6 +65,7 @@ const {
   hydrateDatabaseConnections,
   openDatabaseConnection,
   deleteDatabaseConnection,
+  recordAuditLog,
 } = useWorkspaceStore();
 
 const rightOpen = ref(false);
@@ -78,12 +77,10 @@ const editingDbConn = ref<DatabaseConnection | null>(null);
 const notifBellRef = ref<InstanceType<typeof NotificationBellPopover> | null>(null);
 let unwatchNotifEvent: (() => void) | null = null;
 
-const toolTabs: { id: Exclude<WorkspaceToolTab, "settings" | "service-detail" | "database-studio">; label: string; icon: any }[] = [
+const toolTabs: { id: Exclude<WorkspaceToolTab, "settings" | "service-detail" | "database-studio" | "services" | "dsn">; label: string; icon: any }[] = [
   { id: "workspace", label: "Workspace", icon: Terminal },
-  { id: "services", label: "Services", icon: Layers },
-  { id: "dsn", label: "DB / DSN", icon: Database },
   { id: "vps", label: "VPS / SSH", icon: Server },
-  { id: "logs", label: "Logs", icon: ScrollText },
+  { id: "logs", label: "Activity Log", icon: ScrollText },
 ];
 
 const headerService = computed(() =>
@@ -186,17 +183,6 @@ async function handleDeleteDatabase(connId: string) {
   }
 }
 
-async function copyDomain() {
-  const domain = activeProject.value?.domain;
-  if (!domain) return;
-  try {
-    await navigator.clipboard.writeText(domain);
-    toast.success(`Copied ${domain}`);
-  } catch {
-    toast.info(domain);
-  }
-}
-
 function handleGlobalKeyDown(e: KeyboardEvent) {
   const isCtrlOrCmd = e.ctrlKey || e.metaKey;
   if (!isCtrlOrCmd) return;
@@ -214,7 +200,7 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
   } else if (e.key === "," || e.key === "<") {
     e.preventDefault();
     setToolTab("settings");
-  } else if (key >= "1" && key <= "5") {
+  } else if (key >= "1" && key <= String(toolTabs.length)) {
     e.preventDefault();
     const target = toolTabs[Number(key) - 1];
     if (target) setToolTab(target.id);
@@ -247,6 +233,22 @@ onMounted(() => {
               break;
           }
           notifBellRef.value?.fetchUnreadCount();
+          recordAuditLog({
+            id: notif.id ? `notif-${notif.id}` : undefined,
+            timestamp: typeof notif.created_at === "string" && notif.created_at ? notif.created_at : undefined,
+            category: notif.category === "server" ? "vps" : "system",
+            severity:
+              notif.level === "error"
+                ? "error"
+                : notif.level === "warning"
+                  ? "warn"
+                  : notif.level === "success"
+                    ? "success"
+                    : "info",
+            action: `system.${notif.category || "notification"}`,
+            target: notif.title || "System",
+            summary: notif.message || notif.title || "System event",
+          });
         }
       });
     }

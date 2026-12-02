@@ -21,7 +21,7 @@ import {
 } from "../../../bindings/devtool/internal/bridge/devtoolservice";
 import type { ServerItem } from "../../../bindings/devtool/internal/domain/models";
 
-const { activeProject } = useWorkspaceStore();
+const { activeProject, recordAuditLog } = useWorkspaceStore();
 
 const servers = ref<ServerItem[]>([]);
 const loading = ref(false);
@@ -87,6 +87,14 @@ async function handleCreateServer() {
     } else {
       await loadServers();
     }
+    const createdHost = `${form.value.user.trim() || "root"}@${form.value.host.trim()}:${Number(form.value.port) || 22}`;
+    recordAuditLog({
+      category: "vps",
+      severity: "success",
+      action: "vps.create",
+      target: form.value.name.trim(),
+      summary: `Saved SSH host ${createdHost}`,
+    });
     form.value = { name: "", host: "", port: 22, user: "ubuntu", authType: "ssh_key", keyPath: "~/.ssh/id_ed25519", tags: "" };
     showAddForm.value = false;
     toast.success("Saved SSH host");
@@ -103,6 +111,14 @@ async function handlePing(srv: ServerItem) {
     const result = await PingServer(srv.id);
     pingMessages.value = { ...pingMessages.value, [srv.id]: result };
     toast.info(`${srv.name}: ${result}`);
+    recordAuditLog({
+      category: "vps",
+      severity: "info",
+      action: "vps.ping",
+      target: srv.name,
+      summary: result,
+      detail: `${srv.host}:${srv.port}`,
+    });
     await loadServers();
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Ping failed";
@@ -118,6 +134,13 @@ async function handleDelete(srv: ServerItem) {
     await DeleteServer(srv.id);
     servers.value = servers.value.filter((s) => s.id !== srv.id);
     toast.success(`Removed SSH host "${srv.name}"`);
+    recordAuditLog({
+      category: "vps",
+      severity: "warn",
+      action: "vps.delete",
+      target: srv.name,
+      summary: `Removed SSH host ${srv.host}:${srv.port}`,
+    });
   } catch (err) {
     toast.error(err instanceof Error ? err.message : "Failed to remove SSH host");
   }
