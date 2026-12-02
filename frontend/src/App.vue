@@ -9,11 +9,6 @@ import {
   X,
   PanelLeftOpen,
   PanelRight,
-  Terminal,
-  Server,
-  ScrollText,
-  Code2,
-  Box,
   Lock,
   Trash2,
 } from "lucide-vue-next";
@@ -98,10 +93,10 @@ const editingDbConn = ref<DatabaseConnection | null>(null);
 const notifBellRef = ref<InstanceType<typeof NotificationBellPopover> | null>(null);
 let unwatchNotifEvent: (() => void) | null = null;
 
-const toolTabs: { id: Exclude<WorkspaceToolTab, "settings" | "service-detail" | "database-studio" | "services" | "dsn">; label: string; icon: any }[] = [
-  { id: "workspace", label: "Workspace", icon: Terminal },
-  { id: "vps", label: "VPS / SSH", icon: Server },
-  { id: "logs", label: "Activity Log", icon: ScrollText },
+const toolTabs: { id: Exclude<WorkspaceToolTab, "settings" | "service-detail" | "database-studio" | "services" | "dsn">; label: string }[] = [
+  { id: "workspace", label: "Workspace" },
+  { id: "vps", label: "VPS / SSH" },
+  { id: "logs", label: "Activity Log" },
 ];
 
 const headerService = computed(() =>
@@ -110,8 +105,6 @@ const headerService = computed(() =>
 const headerDatabase = computed(() =>
   databaseConnections.value.find((d) => d.id === activeDatabaseId.value),
 );
-const headerProjectLanguages = computed(() => activeProject.value?.languages ?? []);
-const headerProjectFrameworks = computed(() => activeProject.value?.frameworks ?? []);
 
 const activeViewComponent = computed(() => {
   switch (activeToolTab.value) {
@@ -385,7 +378,7 @@ function handleClose() {
           style="--wails-draggable: drag;"
         >
           <!-- Left: Sidebar Toggle (only when collapsed), Brand (when collapsed), Active Project Identity -->
-          <div class="flex items-center gap-2 min-w-0" style="--wails-draggable: no-drag;">
+          <div class="flex items-center gap-2 min-w-0 flex-1" style="--wails-draggable: no-drag;">
             <template v-if="!sidebarOpen">
               <button
                 type="button"
@@ -474,6 +467,7 @@ function handleClose() {
             <template v-else>
               <span
                 data-testid="active-project-name"
+                :title="activeProject?.name || 'No Project Selected'"
                 class="text-sm font-bold tracking-tight text-foreground truncate"
               >
                 {{ activeProject?.name || "No Project Selected" }}
@@ -482,36 +476,11 @@ function handleClose() {
               <span
                 v-if="activeProject?.hasGit && activeProject?.branch"
                 data-testid="active-project-branch"
-                class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-secondary/70 border border-border font-mono text-[11px] text-primary shrink-0"
+                :title="activeProject.branch"
+                class="hidden sm:inline-flex items-center gap-1 max-w-[120px] px-2 py-0.5 rounded-md bg-secondary/70 border border-border font-mono text-[11px] text-primary shrink-0"
               >
-                <GitBranch class="w-3 h-3" />
-                {{ activeProject.branch }}
-              </span>
-
-              <span
-                v-if="activeProject && headerProjectLanguages.length > 0"
-                data-testid="active-project-languages"
-                class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/25 font-mono text-[11px] text-primary shrink-0"
-                :title="headerProjectLanguages.join(', ')"
-              >
-                <Code2 class="w-3 h-3 text-primary/80 shrink-0" />
-                <span>{{ headerProjectLanguages.slice(0, 2).join(", ") }}</span>
-                <span v-if="headerProjectLanguages.length > 2" class="text-[10px] text-primary/80">
-                  +{{ headerProjectLanguages.length - 2 }}
-                </span>
-              </span>
-
-              <span
-                v-if="activeProject && headerProjectFrameworks.length > 0"
-                data-testid="active-project-frameworks"
-                class="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 font-mono text-[11px] text-emerald-300 shrink-0"
-                :title="headerProjectFrameworks.join(', ')"
-              >
-                <Box class="w-3 h-3 text-emerald-400/80 shrink-0" />
-                <span>{{ headerProjectFrameworks.slice(0, 2).join(", ") }}</span>
-                <span v-if="headerProjectFrameworks.length > 2" class="text-[10px] text-emerald-300/80">
-                  +{{ headerProjectFrameworks.length - 2 }}
-                </span>
+                <GitBranch class="w-3 h-3 shrink-0" />
+                <span class="truncate">{{ activeProject.branch }}</span>
               </span>
             </template>
           </div>
@@ -519,7 +488,7 @@ function handleClose() {
           <!-- Center: Recessed Segmented Project Tool Mode Tabs -->
           <nav
             data-testid="tool-mode-tabs"
-            class="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#060A14] border border-border/80 overflow-x-auto no-scrollbar"
+            class="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#060A14] border border-border/80 shrink-0"
             style="--wails-draggable: no-drag;"
           >
             <button
@@ -528,14 +497,13 @@ function handleClose() {
               type="button"
               :data-testid="`tool-tab-${tab.id}`"
               :class="[
-                'px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer shrink-0 flex items-center gap-1.5',
+                'px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer shrink-0',
                 activeToolTab === tab.id
                   ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'
               ]"
               @click="setToolTab(tab.id)"
             >
-              <component :is="tab.icon" class="w-3.5 h-3.5 hidden xl:inline-block" />
               <span>{{ tab.label }}</span>
             </button>
           </nav>
@@ -550,7 +518,7 @@ function handleClose() {
               @click="searchOpen = true"
             >
               <Search class="w-3.5 h-3.5" />
-              <span class="hidden sm:inline">⌘K</span>
+              <span class="hidden md:inline">⌘K</span>
             </button>
 
             <button
@@ -740,13 +708,3 @@ function handleClose() {
     <Toaster position="bottom-right" richColors theme="dark" />
   </div>
 </template>
-
-<style scoped>
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-</style>

@@ -1412,15 +1412,14 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("active-project-branch")).toHaveText("feat/v2");
     await expect(page.getByTestId("project-detail-git-branch")).toHaveText("feat/v2");
     await expect(page.getByTestId("active-project-domain")).toHaveCount(0);
+    await expect(page.getByTestId("active-project-languages")).toHaveCount(0);
+    await expect(page.getByTestId("active-project-frameworks")).toHaveCount(0);
     await expect(page.getByTestId("project-info-card")).toContainText("http://awesome-shop.test");
-    const headerLanguages = page.getByTestId("active-project-languages");
-    await expect(headerLanguages).toContainText("Go");
-    await expect(headerLanguages).toContainText("TypeScript");
-    await expect(headerLanguages).toContainText("+1");
-    const headerFrameworks = page.getByTestId("active-project-frameworks");
-    await expect(headerFrameworks).toContainText("Wails");
-    await expect(headerFrameworks).toContainText("Vue.js");
-    await expect(headerFrameworks).toContainText("+1");
+    const tabsBox = await page.getByTestId("tool-mode-tabs").boundingBox();
+    const lastTabBox = await page.getByTestId("tool-tab-logs").boundingBox();
+    expect(tabsBox).not.toBeNull();
+    expect(lastTabBox).not.toBeNull();
+    expect(lastTabBox!.x + lastTabBox!.width).toBeLessThanOrEqual(tabsBox!.x + tabsBox!.width + 1);
     const langList = page.getByTestId("project-languages-list");
     for (const lang of ["Go", "TypeScript", "Vue"]) {
       await expect(langList).toContainText(lang);
