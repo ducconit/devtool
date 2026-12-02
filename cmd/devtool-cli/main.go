@@ -14,7 +14,7 @@ import (
 	"devtool/internal/service"
 )
 
-var version = "0.1.0"
+var version = "0.2.0"
 
 type statusReport struct {
 	Version  string `json:"version"`

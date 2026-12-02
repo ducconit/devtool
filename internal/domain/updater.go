@@ -2,7 +2,7 @@ package domain
 
 // AppVersion is the current application semantic version.
 // It can be overridden at build time via -ldflags "-X devtool/internal/domain.AppVersion=...".
-var AppVersion = "0.1.0"
+var AppVersion = "0.2.0"
 
 // Update defaults and settings keys persisted in the SQLite settings table.
 const (
