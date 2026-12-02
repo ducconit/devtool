@@ -28,6 +28,7 @@ func SetupTestDB(t *testing.T) (*sql.DB, *repository.SQLiteRepository, string) {
 	}
 	dbName := fmt.Sprintf("test_devtool_%s.db", hex.EncodeToString(randomBytes))
 	tempDir := t.TempDir()
+	t.Setenv("DEVTOOL_VAULT_KEY_PATH", filepath.Join(tempDir, "vault.key"))
 	dbPath := filepath.Join(tempDir, dbName)
 
 	sqlDB, err := database.InitDB(dbPath)

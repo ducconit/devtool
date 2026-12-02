@@ -197,6 +197,12 @@ func (s *DevToolService) ExportServers(req domain.ServerExportRequest) (domain.S
 	return s.serverSvc.ExportServers(ctx, req)
 }
 
+func (s *DevToolService) RevealServerPassword(id string) (string, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "RevealServerPassword")
+	defer span.End()
+	return s.serverSvc.RevealServerPassword(ctx, id)
+}
+
 // --- System Metrics ---
 
 func (s *DevToolService) GetSystemStats() (domain.SystemStats, error) {

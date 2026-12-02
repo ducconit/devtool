@@ -11,17 +11,19 @@ import (
 
 func toDomainServer(row db.Server) domain.ServerItem {
 	return domain.ServerItem{
-		ID:        row.ID,
-		Name:      row.Name,
-		Host:      row.Host,
-		Port:      row.Port,
-		User:      row.User,
-		AuthType:  row.AuthType,
-		KeyPath:   row.KeyPath,
-		Status:    row.Status,
-		Tags:      row.Tags,
-		CreatedAt: row.CreatedAt,
-		UpdatedAt: row.UpdatedAt,
+		ID:          row.ID,
+		Name:        row.Name,
+		Host:        row.Host,
+		Port:        row.Port,
+		User:        row.User,
+		AuthType:    row.AuthType,
+		KeyPath:     row.KeyPath,
+		PasswordEnc: row.PasswordEnc,
+		HasPassword: row.PasswordEnc != "",
+		Status:      row.Status,
+		Tags:        row.Tags,
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
 	}
 }
 
@@ -51,15 +53,16 @@ func (r *SQLiteRepository) GetServerByID(ctx context.Context, id string) (*domai
 
 func (r *SQLiteRepository) CreateServer(ctx context.Context, s domain.ServerItem) (*domain.ServerItem, error) {
 	row, err := r.q.CreateServer(ctx, db.CreateServerParams{
-		ID:       s.ID,
-		Name:     s.Name,
-		Host:     s.Host,
-		Port:     s.Port,
-		User:     s.User,
-		AuthType: s.AuthType,
-		KeyPath:  s.KeyPath,
-		Status:   s.Status,
-		Tags:     s.Tags,
+		ID:          s.ID,
+		Name:        s.Name,
+		Host:        s.Host,
+		Port:        s.Port,
+		User:        s.User,
+		AuthType:    s.AuthType,
+		KeyPath:     s.KeyPath,
+		PasswordEnc: s.PasswordEnc,
+		Status:      s.Status,
+		Tags:        s.Tags,
 	})
 	if err != nil {
 		return nil, err

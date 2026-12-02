@@ -212,6 +212,18 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 			{ID: "srv_1", Name: "edge-1", Host: "203.0.113.10", Port: 22, User: "ubuntu"},
 		},
 	}, nil).Once()
+	mockServerSvc.On("CreateServer", mock.Anything, mock.MatchedBy(func(s domain.ServerItem) bool {
+		return s.Name == "pw-vps" && s.AuthType == string(domain.ServerAuthPassword) && s.CreatedAt.IsZero()
+	})).Return(&domain.ServerItem{
+		ID:          "srv_pw_1",
+		Name:        "pw-vps",
+		Host:        "203.0.113.50",
+		Port:        22,
+		User:        "root",
+		AuthType:    string(domain.ServerAuthPassword),
+		HasPassword: true,
+	}, nil).Once()
+	mockServerSvc.On("RevealServerPassword", mock.Anything, "srv_pw_1").Return("s3cr3t-pw", nil).Once()
 	mockServerSvc.On("ExportServers", mock.Anything, mock.MatchedBy(func(r domain.ServerExportRequest) bool {
 		return r.Format == domain.ServerImportFormatSSHConfig
 	})).Return(domain.ServerExportResult{
@@ -632,6 +644,32 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	server.ServeHTTP(recExp, reqExp)
 	if recExp.Code != http.StatusOK || !bytes.Contains(recExp.Body.Bytes(), []byte(`"filename":"devtool-ssh-config.conf"`)) {
 		t.Fatalf("expected status 200 for ExportServers, got %d: %s", recExp.Code, recExp.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-25"
+	rpcBody.Args.MethodID = MethodCreateServer
+	rpcBody.Args.Args = json.RawMessage(`[{"id":"","name":"pw-vps","host":"203.0.113.50","port":22,"user":"root","auth_type":"password","key_path":"","status":"unknown","tags":"","created_at":"","updated_at":""}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqCreateSrv := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqCreateSrv.Host = "127.0.0.1:9246"
+	reqCreateSrv.Header.Set("Content-Type", "application/json")
+	recCreateSrv := httptest.NewRecorder()
+	server.ServeHTTP(recCreateSrv, reqCreateSrv)
+	if recCreateSrv.Code != http.StatusOK || !bytes.Contains(recCreateSrv.Body.Bytes(), []byte(`"id":"srv_pw_1"`)) {
+		t.Fatalf("expected status 200 for CreateServer with empty timestamps, got %d: %s", recCreateSrv.Code, recCreateSrv.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-26"
+	rpcBody.Args.MethodID = MethodRevealServerPassword
+	rpcBody.Args.Args = json.RawMessage(`["srv_pw_1"]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqReveal := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqReveal.Host = "127.0.0.1:9246"
+	reqReveal.Header.Set("Content-Type", "application/json")
+	recReveal := httptest.NewRecorder()
+	server.ServeHTTP(recReveal, reqReveal)
+	if recReveal.Code != http.StatusOK || !bytes.Contains(recReveal.Body.Bytes(), []byte(`"s3cr3t-pw"`)) {
+		t.Fatalf("expected status 200 for RevealServerPassword, got %d: %s", recReveal.Code, recReveal.Body.String())
 	}
 }
 

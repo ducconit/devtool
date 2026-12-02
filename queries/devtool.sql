@@ -81,8 +81,8 @@ SELECT * FROM servers ORDER BY created_at DESC;
 SELECT * FROM servers WHERE id = ? LIMIT 1;
 
 -- name: CreateServer :one
-INSERT INTO servers (id, name, host, port, user, auth_type, key_path, status, tags, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+INSERT INTO servers (id, name, host, port, user, auth_type, key_path, password_enc, status, tags, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 RETURNING *;
 
 -- name: UpdateServerStatus :exec

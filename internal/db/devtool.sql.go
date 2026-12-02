@@ -179,21 +179,22 @@ func (q *Queries) CreateNotification(ctx context.Context, arg CreateNotification
 }
 
 const createServer = `-- name: CreateServer :one
-INSERT INTO servers (id, name, host, port, user, auth_type, key_path, status, tags, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-RETURNING id, name, host, port, user, auth_type, key_path, status, tags, created_at, updated_at
+INSERT INTO servers (id, name, host, port, user, auth_type, key_path, password_enc, status, tags, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+RETURNING id, name, host, port, user, auth_type, key_path, status, tags, created_at, updated_at, password_enc
 `
 
 type CreateServerParams struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Host     string `json:"host"`
-	Port     int64  `json:"port"`
-	User     string `json:"user"`
-	AuthType string `json:"auth_type"`
-	KeyPath  string `json:"key_path"`
-	Status   string `json:"status"`
-	Tags     string `json:"tags"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Host        string `json:"host"`
+	Port        int64  `json:"port"`
+	User        string `json:"user"`
+	AuthType    string `json:"auth_type"`
+	KeyPath     string `json:"key_path"`
+	PasswordEnc string `json:"password_enc"`
+	Status      string `json:"status"`
+	Tags        string `json:"tags"`
 }
 
 func (q *Queries) CreateServer(ctx context.Context, arg CreateServerParams) (Server, error) {
@@ -205,6 +206,7 @@ func (q *Queries) CreateServer(ctx context.Context, arg CreateServerParams) (Ser
 		arg.User,
 		arg.AuthType,
 		arg.KeyPath,
+		arg.PasswordEnc,
 		arg.Status,
 		arg.Tags,
 	)
@@ -221,6 +223,7 @@ func (q *Queries) CreateServer(ctx context.Context, arg CreateServerParams) (Ser
 		&i.Tags,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PasswordEnc,
 	)
 	return i, err
 }
@@ -435,7 +438,7 @@ func (q *Queries) GetNotificationByID(ctx context.Context, id string) (Notificat
 }
 
 const getServerByID = `-- name: GetServerByID :one
-SELECT id, name, host, port, user, auth_type, key_path, status, tags, created_at, updated_at FROM servers WHERE id = ? LIMIT 1
+SELECT id, name, host, port, user, auth_type, key_path, status, tags, created_at, updated_at, password_enc FROM servers WHERE id = ? LIMIT 1
 `
 
 func (q *Queries) GetServerByID(ctx context.Context, id string) (Server, error) {
@@ -453,6 +456,7 @@ func (q *Queries) GetServerByID(ctx context.Context, id string) (Server, error) 
 		&i.Tags,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PasswordEnc,
 	)
 	return i, err
 }
@@ -647,7 +651,7 @@ func (q *Queries) ListNotifications(ctx context.Context, limit int64) ([]Notific
 }
 
 const listServers = `-- name: ListServers :many
-SELECT id, name, host, port, user, auth_type, key_path, status, tags, created_at, updated_at FROM servers ORDER BY created_at DESC
+SELECT id, name, host, port, user, auth_type, key_path, status, tags, created_at, updated_at, password_enc FROM servers ORDER BY created_at DESC
 `
 
 func (q *Queries) ListServers(ctx context.Context) ([]Server, error) {
@@ -671,6 +675,7 @@ func (q *Queries) ListServers(ctx context.Context) ([]Server, error) {
 			&i.Tags,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PasswordEnc,
 		); err != nil {
 			return nil, err
 		}

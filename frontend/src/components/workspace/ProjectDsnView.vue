@@ -93,6 +93,7 @@ async function handleCreateDsn() {
   }
   savingDsn.value = true;
   try {
+    const now = new Date().toISOString();
     const created = await CreateDSN({
       id: "",
       name,
@@ -100,8 +101,8 @@ async function handleCreateDsn() {
       raw_dsn: rawDsn,
       environment: dsnForm.value.environment,
       notes: dsnForm.value.notes.trim(),
-      created_at: "",
-      updated_at: "",
+      created_at: now,
+      updated_at: now,
     });
     if (created) {
       vaultRecords.value = [created, ...vaultRecords.value];

@@ -1,10 +1,119 @@
 package domain
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
 )
+
+func parseOptionalJSONTime(raw json.RawMessage) (time.Time, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) || bytes.Equal(trimmed, []byte(`""`)) {
+		return time.Time{}, nil
+	}
+	var t time.Time
+	if err := json.Unmarshal(trimmed, &t); err != nil {
+		return time.Time{}, err
+	}
+	return t, nil
+}
+
+// UnmarshalJSON treats omitted, null, or empty-string created_at/updated_at as zero time.Time.
+func (a *Agent) UnmarshalJSON(data []byte) error {
+	type alias Agent
+	aux := struct {
+		*alias
+		CreatedAt json.RawMessage `json:"created_at"`
+		UpdatedAt json.RawMessage `json:"updated_at"`
+	}{alias: (*alias)(a)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	var err error
+	if a.CreatedAt, err = parseOptionalJSONTime(aux.CreatedAt); err != nil {
+		return err
+	}
+	a.UpdatedAt, err = parseOptionalJSONTime(aux.UpdatedAt)
+	return err
+}
+
+// UnmarshalJSON treats omitted, null, or empty-string created_at/updated_at as zero time.Time.
+func (s *ServiceItem) UnmarshalJSON(data []byte) error {
+	type alias ServiceItem
+	aux := struct {
+		*alias
+		CreatedAt json.RawMessage `json:"created_at"`
+		UpdatedAt json.RawMessage `json:"updated_at"`
+	}{alias: (*alias)(s)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	var err error
+	if s.CreatedAt, err = parseOptionalJSONTime(aux.CreatedAt); err != nil {
+		return err
+	}
+	s.UpdatedAt, err = parseOptionalJSONTime(aux.UpdatedAt)
+	return err
+}
+
+// UnmarshalJSON treats omitted, null, or empty-string created_at/updated_at as zero time.Time.
+func (d *DomainItem) UnmarshalJSON(data []byte) error {
+	type alias DomainItem
+	aux := struct {
+		*alias
+		CreatedAt json.RawMessage `json:"created_at"`
+		UpdatedAt json.RawMessage `json:"updated_at"`
+	}{alias: (*alias)(d)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	var err error
+	if d.CreatedAt, err = parseOptionalJSONTime(aux.CreatedAt); err != nil {
+		return err
+	}
+	d.UpdatedAt, err = parseOptionalJSONTime(aux.UpdatedAt)
+	return err
+}
+
+// UnmarshalJSON treats omitted, null, or empty-string created_at/updated_at as zero time.Time.
+func (r *DSNRecord) UnmarshalJSON(data []byte) error {
+	type alias DSNRecord
+	aux := struct {
+		*alias
+		CreatedAt json.RawMessage `json:"created_at"`
+		UpdatedAt json.RawMessage `json:"updated_at"`
+	}{alias: (*alias)(r)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	var err error
+	if r.CreatedAt, err = parseOptionalJSONTime(aux.CreatedAt); err != nil {
+		return err
+	}
+	r.UpdatedAt, err = parseOptionalJSONTime(aux.UpdatedAt)
+	return err
+}
+
+// UnmarshalJSON treats omitted, null, or empty-string created_at/updated_at as zero time.Time.
+func (s *ServerItem) UnmarshalJSON(data []byte) error {
+	type alias ServerItem
+	aux := struct {
+		*alias
+		CreatedAt json.RawMessage `json:"created_at"`
+		UpdatedAt json.RawMessage `json:"updated_at"`
+	}{alias: (*alias)(s)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	var err error
+	if s.CreatedAt, err = parseOptionalJSONTime(aux.CreatedAt); err != nil {
+		return err
+	}
+	s.UpdatedAt, err = parseOptionalJSONTime(aux.UpdatedAt)
+	return err
+}
 
 var (
 	ErrEmptyID      = errors.New("id cannot be empty")
@@ -68,17 +177,20 @@ type DSNRecord struct {
 
 // ServerItem represents a managed remote VPS, hosting, or SSH target.
 type ServerItem struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Host      string    `json:"host"`
-	Port      int64     `json:"port"`
-	User      string    `json:"user"`
-	AuthType  string    `json:"auth_type"` // ssh_key, password, agent
-	KeyPath   string    `json:"key_path"`
-	Status    string    `json:"status"` // online, offline, unknown
-	Tags      string    `json:"tags"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Host        string    `json:"host"`
+	Port        int64     `json:"port"`
+	User        string    `json:"user"`
+	AuthType    string    `json:"auth_type"` // ssh_key, password, agent
+	KeyPath     string    `json:"key_path"`
+	Password    string    `json:"password,omitempty"` // write-only plaintext input; never returned
+	PasswordEnc string    `json:"-"`                  // AES-256-GCM ciphertext stored in SQLite
+	HasPassword bool      `json:"has_password"`
+	Status      string    `json:"status"` // online, offline, unknown
+	Tags        string    `json:"tags"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // SystemStats represents the host machine's local operational metrics.

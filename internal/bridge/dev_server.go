@@ -77,6 +77,7 @@ const (
 	MethodPreviewImportServers       uint32 = 3448106609
 	MethodResetManagedService        uint32 = 3228329653
 	MethodRestartManagedService      uint32 = 2808305317
+	MethodRevealServerPassword       uint32 = 2157562805
 	MethodSaveDatabaseConnection     uint32 = 2245683478
 	MethodSendTestNotification       uint32 = 1494842467
 	MethodSetAutostart               uint32 = 4218088367
@@ -695,6 +696,12 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 		var req domain.ServerExportRequest
 		if err = parseArgs(argsRaw, &req); err == nil {
 			resp, err = s.bridge.ExportServers(req)
+		}
+
+	case MethodRevealServerPassword:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			resp, err = s.bridge.RevealServerPassword(id)
 		}
 
 	default:

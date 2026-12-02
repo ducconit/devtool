@@ -595,6 +595,12 @@ export interface ServerItem {
     "key_path": string;
 
     /**
+     * write-only plaintext input; never returned
+     */
+    "password"?: string;
+    "has_password": boolean;
+
+    /**
      * online, offline, unknown
      */
     "status": string;

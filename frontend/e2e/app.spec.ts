@@ -1704,6 +1704,8 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
       },
     ];
 
+    let createdServerPayloads: Array<Record<string, unknown>> = [];
+
     await page.route("**/wails/runtime", async (route) => {
       const payload = route.request().postDataJSON() as {
         args?: { methodID?: number; args?: unknown[] };
@@ -1716,6 +1718,40 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
           status: 200,
           contentType: "application/json",
           body: JSON.stringify(storedServers),
+        });
+      }
+      // CreateServer
+      if (methodID === 521071081) {
+        const arg = (payload?.args?.args?.[0] ?? {}) as Record<string, unknown>;
+        createdServerPayloads.push(arg);
+        const savedPassword = typeof arg.password === "string" ? arg.password : "";
+        const created = {
+          id: `srv-manual-${createdServerPayloads.length}`,
+          name: String(arg.name ?? ""),
+          host: String(arg.host ?? ""),
+          port: Number(arg.port ?? 22),
+          user: String(arg.user ?? "root"),
+          auth_type: String(arg.auth_type ?? "ssh_key"),
+          key_path: String(arg.key_path ?? ""),
+          has_password: savedPassword.length > 0,
+          status: "unknown",
+          tags: String(arg.tags ?? ""),
+          created_at: String(arg.created_at ?? "2026-12-02T14:00:00Z"),
+          updated_at: String(arg.updated_at ?? "2026-12-02T14:00:00Z"),
+        };
+        storedServers = [created, ...storedServers];
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(created),
+        });
+      }
+      // RevealServerPassword
+      if (methodID === 2157562805) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify("s3cr3t-vps-pw"),
         });
       }
       // PreviewImportServers
@@ -1833,6 +1869,37 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(vpsView).toContainText("Production");
     await expect(vpsView).toContainText("web");
 
+    // Add manual SSH host using password auth (validates encrypted password storage + Copy Pass)
+    await page.getByTestId("vps-add-btn").click();
+    await page.getByTestId("vps-form-name").fill("pw-db-node");
+    await page.getByTestId("vps-form-host").fill("198.51.100.88");
+    await page.getByTestId("vps-form-auth-select").click();
+    await page.getByRole("option", { name: "password" }).click();
+    await expect(page.getByTestId("vps-form-key-path")).toHaveCount(0);
+    const vpsPasswordInput = page.getByTestId("vps-form-password");
+    const vpsPasswordToggle = vpsPasswordInput.locator("..").locator('[data-slot="password-toggle"]');
+    await expect(vpsPasswordInput).toBeVisible();
+    await expect(vpsPasswordInput).toHaveAttribute("type", "password");
+    await vpsPasswordToggle.click();
+    await expect(vpsPasswordInput).toHaveAttribute("type", "text");
+    await vpsPasswordToggle.click();
+    await expect(vpsPasswordInput).toHaveAttribute("type", "password");
+    await vpsPasswordInput.fill("s3cr3t-vps-pw");
+    await page.getByTestId("vps-form-save-btn").click();
+
+    await expect(vpsView).toContainText("pw-db-node");
+    await expect(page.getByTestId("vps-password-badge-srv-manual-1")).toContainText("Encrypted");
+    await expect(page.getByTestId("vps-copy-password-btn-srv-manual-1")).toBeVisible();
+    expect(createdServerPayloads).toHaveLength(1);
+    expect(createdServerPayloads[0].auth_type).toBe("password");
+    expect(createdServerPayloads[0].key_path).toBe("");
+    expect(createdServerPayloads[0].password).toBe("s3cr3t-vps-pw");
+    expect(String(createdServerPayloads[0].created_at)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(String(createdServerPayloads[0].updated_at)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    // Reveal & copy saved encrypted password (audit log must never contain plaintext)
+    await page.getByTestId("vps-copy-password-btn-srv-manual-1").click();
+
     // Open Export dialog and verify serialized OpenSSH config preview + download closes dialog
     await page.getByTestId("vps-export-btn").click();
     await expect(page.getByTestId("export-servers-dialog")).toBeVisible();
@@ -1841,9 +1908,12 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await page.getByTestId("export-servers-download-btn").click();
     await expect(page.getByTestId("export-servers-dialog")).toBeHidden();
 
-    // Audit log records both vps.import and vps.export
+    // Audit log records vps.import, vps.password_copy (without secret), and vps.export
     await page.getByTestId("tool-tab-logs").click();
-    await expect(page.getByTestId("audit-log-list")).toContainText("vps.import");
-    await expect(page.getByTestId("audit-log-list")).toContainText("vps.export");
+    const auditLog = page.getByTestId("audit-log-list");
+    await expect(auditLog).toContainText("vps.import");
+    await expect(auditLog).toContainText("vps.password_copy");
+    await expect(auditLog).toContainText("vps.export");
+    await expect(auditLog).not.toContainText("s3cr3t-vps-pw");
   });
 });

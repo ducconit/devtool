@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"devtool/internal/domain"
@@ -194,4 +195,42 @@ func TestServerItem_Validate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDomainModels_UnmarshalJSON_OptionalTimestamps(t *testing.T) {
+	t.Run("server_empty_and_null_timestamps", func(t *testing.T) {
+		var srv domain.ServerItem
+		payload := `{"name":"pw-vps","host":"203.0.113.50","port":22,"user":"root","auth_type":"password","created_at":"","updated_at":null}`
+		if err := json.Unmarshal([]byte(payload), &srv); err != nil {
+			t.Fatalf("expected empty/null timestamps to unmarshal cleanly, got: %v", err)
+		}
+		if srv.Name != "pw-vps" || srv.AuthType != "password" || !srv.CreatedAt.IsZero() || !srv.UpdatedAt.IsZero() {
+			t.Fatalf("unexpected decoded server: %+v", srv)
+		}
+	})
+
+	t.Run("server_valid_rfc3339_timestamps", func(t *testing.T) {
+		var srv domain.ServerItem
+		payload := `{"name":"prod","host":"10.0.0.2","port":22,"created_at":"2026-12-02T06:00:00Z","updated_at":"2026-12-02T06:01:00Z"}`
+		if err := json.Unmarshal([]byte(payload), &srv); err != nil {
+			t.Fatalf("expected valid RFC3339 timestamps to unmarshal, got: %v", err)
+		}
+		if srv.CreatedAt.IsZero() || srv.UpdatedAt.IsZero() {
+			t.Fatalf("expected non-zero parsed timestamps, got %+v", srv)
+		}
+	})
+
+	t.Run("server_invalid_nonempty_timestamp_rejected", func(t *testing.T) {
+		var srv domain.ServerItem
+		if err := json.Unmarshal([]byte(`{"name":"bad","host":"10.0.0.2","created_at":"not-a-date"}`), &srv); err == nil {
+			t.Fatalf("expected invalid non-empty created_at to return error")
+		}
+	})
+
+	t.Run("dsn_empty_timestamps", func(t *testing.T) {
+		var rec domain.DSNRecord
+		if err := json.Unmarshal([]byte(`{"name":"db","service_type":"postgres","raw_dsn":"postgres://u:p@localhost/d","created_at":"","updated_at":""}`), &rec); err != nil {
+			t.Fatalf("expected empty timestamps on DSNRecord to unmarshal cleanly, got: %v", err)
+		}
+	})
 }

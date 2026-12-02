@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"devtool/internal/domain"
@@ -133,6 +134,56 @@ func TestDevOpsAndDomainServices_Workflow(t *testing.T) {
 	})
 	if err != nil || srv.Name != "Staging VPS" {
 		t.Fatalf("failed to create server: %v", err)
+	}
+
+	// Password auth clears stale key_path, encrypts password at rest, never leaks plaintext
+	sqlDB, repo, _ := testutil.SetupTestDB(t)
+	pwServerSvc := service.NewServerService(repo)
+	const secretPass = "my-vps-secret-99"
+
+	pwSrv, err := pwServerSvc.CreateServer(ctx, domain.ServerItem{
+		Name:     "Password VPS",
+		Host:     "203.0.113.55",
+		Port:     22,
+		User:     "root",
+		AuthType: string(domain.ServerAuthPassword),
+		KeyPath:  "~/.ssh/id_ed25519",
+		Password: secretPass,
+	})
+	if err != nil {
+		t.Fatalf("failed to create password server: %v", err)
+	}
+	if pwSrv.AuthType != string(domain.ServerAuthPassword) || pwSrv.KeyPath != "" {
+		t.Fatalf("expected password auth server with cleared key_path, got %+v", pwSrv)
+	}
+	if pwSrv.Password != "" || !pwSrv.HasPassword {
+		t.Fatalf("expected Password=\"\" and HasPassword=true, got Password=%q HasPassword=%v", pwSrv.Password, pwSrv.HasPassword)
+	}
+
+	var storedEnc string
+	if err := sqlDB.QueryRowContext(ctx, `SELECT password_enc FROM servers WHERE id = ?`, pwSrv.ID).Scan(&storedEnc); err != nil {
+		t.Fatalf("query raw password_enc: %v", err)
+	}
+	if !strings.HasPrefix(storedEnc, "enc:v1:") || strings.Contains(storedEnc, secretPass) {
+		t.Fatalf("expected encrypted AES-256-GCM ciphertext in DB without plaintext, got %q", storedEnc)
+	}
+
+	listed, err := pwServerSvc.ListServers(ctx)
+	if err != nil || len(listed) != 1 || listed[0].Password != "" || !listed[0].HasPassword {
+		t.Fatalf("expected ListServers to hide plaintext password and set HasPassword=true, got %+v err=%v", listed, err)
+	}
+
+	revealed, err := pwServerSvc.RevealServerPassword(ctx, pwSrv.ID)
+	if err != nil || revealed != secretPass {
+		t.Fatalf("RevealServerPassword = (%q, %v), want (%q, nil)", revealed, err, secretPass)
+	}
+
+	exportedJSON, err := pwServerSvc.ExportServers(ctx, domain.ServerExportRequest{Format: domain.ServerImportFormatJSON})
+	if err != nil {
+		t.Fatalf("ExportServers(json): %v", err)
+	}
+	if strings.Contains(exportedJSON.Content, secretPass) || strings.Contains(exportedJSON.Content, "enc:v1:") {
+		t.Fatalf("ExportServers must never leak secrets, got: %s", exportedJSON.Content)
 	}
 
 	// Ping Server (dial local port 22 or offline)

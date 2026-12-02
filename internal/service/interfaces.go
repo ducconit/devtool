@@ -105,12 +105,19 @@ type DSNService interface {
 	DeleteDSN(ctx context.Context, id string) error
 }
 
+// SecretCipher encrypts and decrypts sensitive local credentials at rest.
+type SecretCipher interface {
+	Encrypt(plaintext string) (string, error)
+	Decrypt(ciphertext string) (string, error)
+}
+
 // ServerService defines VPS/server hosting management operations.
 type ServerService interface {
 	ListServers(ctx context.Context) ([]domain.ServerItem, error)
 	CreateServer(ctx context.Context, srv domain.ServerItem) (*domain.ServerItem, error)
 	PingServer(ctx context.Context, id string) (string, error)
 	DeleteServer(ctx context.Context, id string) error
+	RevealServerPassword(ctx context.Context, id string) (string, error)
 	PreviewImportServers(ctx context.Context, req domain.ServerImportPreviewRequest) (domain.ServerImportPreviewResult, error)
 	ImportServers(ctx context.Context, req domain.ServerImportRequest) (domain.ServerImportResult, error)
 	ExportServers(ctx context.Context, req domain.ServerExportRequest) (domain.ServerExportResult, error)

@@ -192,19 +192,24 @@ async function handleConfirmImport() {
   importing.value = true;
   errorMsg.value = "";
   try {
-    const items: ServerItem[] = chosen.map((c) => ({
-      id: "",
-      name: c.name,
-      host: c.host,
-      port: Number(c.port) || 22,
-      user: c.user || "root",
-      auth_type: c.auth_type || "ssh_key",
-      key_path: c.key_path || "",
-      status: "unknown",
-      tags: c.tags || "",
-      created_at: "",
-      updated_at: "",
-    }));
+    const now = new Date().toISOString();
+    const items: ServerItem[] = chosen.map((c) => {
+      const authType = c.auth_type || "ssh_key";
+      return {
+        id: "",
+        name: c.name,
+        host: c.host,
+        port: Number(c.port) || 22,
+        user: c.user || "root",
+        auth_type: authType,
+        key_path: authType === "ssh_key" ? c.key_path || "" : "",
+        has_password: false,
+        status: "unknown",
+        tags: c.tags || "",
+        created_at: now,
+        updated_at: now,
+      };
+    });
 
     const result = await ImportServers({
       items,

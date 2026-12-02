@@ -55,17 +55,18 @@ type Notification struct {
 }
 
 type Server struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Host      string    `json:"host"`
-	Port      int64     `json:"port"`
-	User      string    `json:"user"`
-	AuthType  string    `json:"auth_type"`
-	KeyPath   string    `json:"key_path"`
-	Status    string    `json:"status"`
-	Tags      string    `json:"tags"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Host        string    `json:"host"`
+	Port        int64     `json:"port"`
+	User        string    `json:"user"`
+	AuthType    string    `json:"auth_type"`
+	KeyPath     string    `json:"key_path"`
+	Status      string    `json:"status"`
+	Tags        string    `json:"tags"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	PasswordEnc string    `json:"password_enc"`
 }
 
 type Service struct {

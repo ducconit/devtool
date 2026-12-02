@@ -255,6 +255,10 @@ export function RestartManagedService(id: string): $CancellablePromise<domain$0.
     return $Call.ByID(2808305317, id);
 }
 
+export function RevealServerPassword(id: string): $CancellablePromise<string> {
+    return $Call.ByID(2157562805, id);
+}
+
 export function SaveDatabaseConnection(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnection | null> {
     return $Call.ByID(2245683478, conn);
 }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { Copy, Server, Terminal, Plus, Trash2, Activity, Loader2, Upload, Download } from "lucide-vue-next";
+import { Copy, Server, Terminal, Plus, Trash2, Activity, Loader2, Upload, Download, KeyRound, Lock } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -20,6 +21,7 @@ import {
   CreateServer,
   PingServer,
   DeleteServer,
+  RevealServerPassword,
 } from "../../../bindings/devtool/internal/bridge/devtoolservice";
 import type { ServerExportResult, ServerImportResult, ServerItem } from "../../../bindings/devtool/internal/domain/models";
 
@@ -32,6 +34,7 @@ const importDialogOpen = ref(false);
 const exportDialogOpen = ref(false);
 const saving = ref(false);
 const pingingId = ref<string | null>(null);
+const copyingPasswordId = ref<string | null>(null);
 const pingMessages = ref<Record<string, string>>({});
 
 const form = ref({
@@ -41,6 +44,7 @@ const form = ref({
   user: "ubuntu",
   authType: "ssh_key",
   keyPath: "~/.ssh/id_ed25519",
+  password: "",
   tags: "",
 });
 
@@ -66,6 +70,34 @@ async function copySshCommand(user: string, host: string, port: number) {
   }
 }
 
+async function handleCopyPassword(srv: ServerItem) {
+  copyingPasswordId.value = srv.id;
+  try {
+    const plain = await RevealServerPassword(srv.id);
+    if (!plain) {
+      toast.info("No password saved for this host");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(plain);
+      toast.success(`Copied SSH password for "${srv.name}"`);
+    } catch {
+      toast.success(`Decrypted SSH password for "${srv.name}" (clipboard unavailable)`);
+    }
+    recordAuditLog({
+      category: "vps",
+      severity: "info",
+      action: "vps.password_copy",
+      target: srv.name,
+      summary: `Copied encrypted SSH password for ${srv.user}@${srv.host}`,
+    });
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Failed to decrypt SSH password");
+  } finally {
+    copyingPasswordId.value = null;
+  }
+}
+
 async function handleCreateServer() {
   if (!form.value.name.trim() || !form.value.host.trim()) {
     toast.error("Server name and host are required");
@@ -73,6 +105,8 @@ async function handleCreateServer() {
   }
   saving.value = true;
   try {
+    const now = new Date().toISOString();
+    const keyPath = form.value.authType === "ssh_key" ? form.value.keyPath.trim() : "";
     const created = await CreateServer({
       id: "",
       name: form.value.name.trim(),
@@ -80,11 +114,13 @@ async function handleCreateServer() {
       port: Number(form.value.port) || 22,
       user: form.value.user.trim() || "root",
       auth_type: form.value.authType,
-      key_path: form.value.keyPath.trim(),
+      key_path: keyPath,
+      password: form.value.authType === "password" ? form.value.password : "",
+      has_password: false,
       status: "unknown",
       tags: form.value.tags.trim(),
-      created_at: "",
-      updated_at: "",
+      created_at: now,
+      updated_at: now,
     });
     if (created) {
       servers.value = [created, ...servers.value];
@@ -99,7 +135,7 @@ async function handleCreateServer() {
       target: form.value.name.trim(),
       summary: `Saved SSH host ${createdHost}`,
     });
-    form.value = { name: "", host: "", port: 22, user: "ubuntu", authType: "ssh_key", keyPath: "~/.ssh/id_ed25519", tags: "" };
+    form.value = { name: "", host: "", port: 22, user: "ubuntu", authType: "ssh_key", keyPath: "~/.ssh/id_ed25519", password: "", tags: "" };
     showAddForm.value = false;
     toast.success("Saved SSH host");
   } catch (err) {
@@ -229,6 +265,7 @@ onMounted(() => {
             type="button"
             size="sm"
             variant="outline"
+            data-testid="vps-add-btn"
             class="h-8 px-3 text-xs font-mono border-primary/40 text-primary hover:bg-primary/15 cursor-pointer"
             @click="showAddForm = !showAddForm"
           >
@@ -250,6 +287,7 @@ onMounted(() => {
               <label class="text-[11px] font-mono text-muted-foreground block">Name</label>
               <input
                 v-model="form.name"
+                data-testid="vps-form-name"
                 type="text"
                 placeholder="prod-bastion"
                 class="w-full h-8 px-2.5 rounded-md bg-card border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
@@ -259,6 +297,7 @@ onMounted(() => {
               <label class="text-[11px] font-mono text-muted-foreground block">Host / IP</label>
               <input
                 v-model="form.host"
+                data-testid="vps-form-host"
                 type="text"
                 placeholder="203.0.113.10"
                 class="w-full h-8 px-2.5 rounded-md bg-card border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
@@ -268,6 +307,7 @@ onMounted(() => {
               <label class="text-[11px] font-mono text-muted-foreground block">Port</label>
               <input
                 v-model.number="form.port"
+                data-testid="vps-form-port"
                 type="number"
                 min="1"
                 max="65535"
@@ -278,6 +318,7 @@ onMounted(() => {
               <label class="text-[11px] font-mono text-muted-foreground block">User</label>
               <input
                 v-model="form.user"
+                data-testid="vps-form-user"
                 type="text"
                 class="w-full h-8 px-2.5 rounded-md bg-card border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
               />
@@ -288,7 +329,7 @@ onMounted(() => {
             <div class="space-y-1">
               <label class="text-[11px] font-mono text-muted-foreground block">Auth</label>
               <Select v-model="form.authType">
-                <SelectTrigger class="w-full h-8 font-mono text-xs">
+                <SelectTrigger data-testid="vps-form-auth-select" class="w-full h-8 font-mono text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -298,19 +339,43 @@ onMounted(() => {
                 </SelectContent>
               </Select>
             </div>
-            <div class="space-y-1">
+            <div v-if="form.authType === 'ssh_key'" class="space-y-1">
               <label class="text-[11px] font-mono text-muted-foreground block">Key Path</label>
               <input
                 v-model="form.keyPath"
+                data-testid="vps-form-key-path"
                 type="text"
                 placeholder="~/.ssh/id_ed25519"
                 class="w-full h-8 px-2.5 rounded-md bg-card border border-border font-mono text-xs text-foreground outline-none focus:border-primary/50"
               />
             </div>
+            <div v-else-if="form.authType === 'password'" class="space-y-1">
+              <label class="text-[11px] font-mono text-muted-foreground flex items-center gap-1">
+                <Lock class="w-3 h-3 text-emerald-400" />
+                <span>Password (AES-256-GCM)</span>
+              </label>
+              <PasswordInput
+                v-model="form.password"
+                data-testid="vps-form-password"
+                autocomplete="new-password"
+                placeholder="Optional SSH password (encrypted locally)"
+                class="bg-card"
+              />
+            </div>
+            <div v-else class="space-y-1">
+              <label class="text-[11px] font-mono text-muted-foreground block">SSH Agent</label>
+              <div
+                data-testid="vps-form-auth-hint"
+                class="h-8 px-2.5 rounded-md bg-card/50 border border-border/70 font-mono text-[11px] text-muted-foreground flex items-center truncate"
+              >
+                Sử dụng SSH Agent (ssh-agent) hiện có trên máy
+              </div>
+            </div>
             <div class="flex justify-end">
               <Button
                 type="submit"
                 size="sm"
+                data-testid="vps-form-save-btn"
                 :disabled="saving"
                 class="h-8 px-4 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold text-xs cursor-pointer"
               >
@@ -355,6 +420,15 @@ onMounted(() => {
                 {{ srv.auth_type }}
               </Badge>
               <Badge
+                v-if="srv.has_password"
+                :data-testid="`vps-password-badge-${srv.id}`"
+                variant="outline"
+                class="font-mono text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+              >
+                <Lock class="w-2.5 h-2.5 mr-1" />
+                Encrypted
+              </Badge>
+              <Badge
                 v-for="tag in (srv.tags || '').split(',').map((t) => t.trim()).filter(Boolean)"
                 :key="tag"
                 variant="outline"
@@ -381,6 +455,20 @@ onMounted(() => {
               <Loader2 v-if="pingingId === srv.id" class="w-3.5 h-3.5 mr-1.5 animate-spin" />
               <Activity v-else class="w-3.5 h-3.5 mr-1.5 text-primary" />
               {{ pingingId === srv.id ? "Pinging..." : "Ping TCP" }}
+            </Button>
+            <Button
+              v-if="srv.has_password"
+              type="button"
+              size="sm"
+              variant="outline"
+              :data-testid="`vps-copy-password-btn-${srv.id}`"
+              :disabled="copyingPasswordId === srv.id"
+              class="h-8 px-3 text-xs font-mono border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
+              @click="handleCopyPassword(srv)"
+            >
+              <Loader2 v-if="copyingPasswordId === srv.id" class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+              <KeyRound v-else class="w-3.5 h-3.5 mr-1.5" />
+              Copy Pass
             </Button>
             <Button
               type="button"
