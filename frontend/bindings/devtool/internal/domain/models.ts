@@ -488,6 +488,7 @@ export interface ProjectDirectoryInspection {
     "branch": string;
     "runtime": string;
     "languages": string[] | null;
+    "frameworks": string[] | null;
     "database_refs": string[] | null;
     "service_refs": string[] | null;
     "has_config_file": boolean;

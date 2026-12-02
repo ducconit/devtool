@@ -179,3 +179,121 @@ func TestSystemService_CreateProjectDirectory(t *testing.T) {
 		t.Fatalf("expected ErrInvalidState for regular file path, got %v", err)
 	}
 }
+
+func assertContainsAllFrameworks(t *testing.T, got []string, want []string) {
+	t.Helper()
+	set := make(map[string]bool, len(got))
+	for _, item := range got {
+		set[item] = true
+	}
+	for _, w := range want {
+		if !set[w] {
+			t.Fatalf("expected frameworks to contain %q, got %+v", w, got)
+		}
+	}
+}
+
+func TestSystemService_InspectProjectDirectory_Frameworks(t *testing.T) {
+	ctx := context.Background()
+	sysSvc := service.NewSystemService()
+
+	t.Run("laravel_vue_vite", func(t *testing.T) {
+		dir := t.TempDir()
+		_ = os.WriteFile(filepath.Join(dir, "composer.json"), []byte(`{"require":{"laravel/framework":"^11.0"}}`), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "artisan"), []byte("#!/usr/bin/env php\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"devDependencies":{"vue":"^3.5.0","vite":"^6.0.0"}}`), 0o644)
+
+		info, err := sysSvc.InspectProjectDirectory(ctx, dir)
+		if err != nil {
+			t.Fatalf("InspectProjectDirectory failed: %v", err)
+		}
+		assertContainsAllFrameworks(t, info.Frameworks, []string{"Laravel", "Vue.js", "Vite"})
+	})
+
+	t.Run("nextjs_react", func(t *testing.T) {
+		dir := t.TempDir()
+		_ = os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"dependencies":{"next":"^15.0.0","react":"^19.0.0","react-dom":"^19.0.0"}}`), 0o644)
+
+		info, err := sysSvc.InspectProjectDirectory(ctx, dir)
+		if err != nil {
+			t.Fatalf("InspectProjectDirectory failed: %v", err)
+		}
+		assertContainsAllFrameworks(t, info.Frameworks, []string{"Next.js", "React"})
+	})
+
+	t.Run("nuxtjs_vue", func(t *testing.T) {
+		dir := t.TempDir()
+		_ = os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"dependencies":{"nuxt":"^3.15.0","vue":"^3.5.0","vite":"^6.0.0"}}`), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "nuxt.config.ts"), []byte("export default defineNuxtConfig({})\n"), 0o644)
+
+		info, err := sysSvc.InspectProjectDirectory(ctx, dir)
+		if err != nil {
+			t.Fatalf("InspectProjectDirectory failed: %v", err)
+		}
+		assertContainsAllFrameworks(t, info.Frameworks, []string{"Nuxt.js", "Vue.js"})
+		for _, fw := range info.Frameworks {
+			if fw == "Vite" {
+				t.Fatalf("did not expect Vite when Nuxt.js shadows it, got %+v", info.Frameworks)
+			}
+		}
+	})
+
+	t.Run("nestjs_express", func(t *testing.T) {
+		dir := t.TempDir()
+		_ = os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"dependencies":{"@nestjs/core":"^10.0.0","express":"^4.21.0"}}`), 0o644)
+
+		info, err := sysSvc.InspectProjectDirectory(ctx, dir)
+		if err != nil {
+			t.Fatalf("InspectProjectDirectory failed: %v", err)
+		}
+		assertContainsAllFrameworks(t, info.Frameworks, []string{"NestJS", "Express"})
+	})
+
+	t.Run("medusajs", func(t *testing.T) {
+		dir := t.TempDir()
+		_ = os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"dependencies":{"@medusajs/framework":"^2.0.0"}}`), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "medusa-config.ts"), []byte("export default {}\n"), 0o644)
+
+		info, err := sysSvc.InspectProjectDirectory(ctx, dir)
+		if err != nil {
+			t.Fatalf("InspectProjectDirectory failed: %v", err)
+		}
+		assertContainsAllFrameworks(t, info.Frameworks, []string{"Medusa.js"})
+	})
+
+	t.Run("monorepo_and_ignore_vendor_node_modules", func(t *testing.T) {
+		dir := t.TempDir()
+		_ = os.MkdirAll(filepath.Join(dir, "frontend"), 0o755)
+		_ = os.MkdirAll(filepath.Join(dir, "services", "ml"), 0o755)
+		_ = os.MkdirAll(filepath.Join(dir, "node_modules", "next"), 0o755)
+		_ = os.MkdirAll(filepath.Join(dir, "vendor", "laravel", "framework"), 0o755)
+
+		_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module acme\nrequire (\n\tgithub.com/wailsapp/wails/v3 v3.1.0\n\tgithub.com/labstack/echo/v5 v5.0.0\n)\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "frontend", "package.json"), []byte(`{"dependencies":{"vue":"^3.5.0"},"devDependencies":{"vite":"^6.0.0"}}`), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "services", "ml", "requirements.txt"), []byte("fastapi>=0.115.0\nuvicorn\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "node_modules", "next", "package.json"), []byte(`{"dependencies":{"next":"15.0.0"}}`), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "vendor", "laravel", "framework", "composer.json"), []byte(`{"require":{"laravel/framework":"^11.0"}}`), 0o644)
+
+		info, err := sysSvc.InspectProjectDirectory(ctx, dir)
+		if err != nil {
+			t.Fatalf("InspectProjectDirectory failed: %v", err)
+		}
+		assertContainsAllFrameworks(t, info.Frameworks, []string{"Wails", "Echo", "Vue.js", "Vite", "FastAPI"})
+		for _, fw := range info.Frameworks {
+			if fw == "Next.js" || fw == "Laravel" {
+				t.Fatalf("ignored directories must not produce false positive %q, got %+v", fw, info.Frameworks)
+			}
+		}
+	})
+
+	t.Run("empty_dir", func(t *testing.T) {
+		dir := t.TempDir()
+		info, err := sysSvc.InspectProjectDirectory(ctx, dir)
+		if err != nil {
+			t.Fatalf("InspectProjectDirectory failed: %v", err)
+		}
+		if info.Frameworks == nil || len(info.Frameworks) != 0 {
+			t.Fatalf("expected non-nil empty frameworks slice, got %#v", info.Frameworks)
+		}
+	})
+}

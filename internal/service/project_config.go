@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -14,7 +15,10 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-const maxDevToolYMLBytes = 256 * 1024
+const (
+	maxDevToolYMLBytes        = 256 * 1024
+	maxFrameworkManifestBytes = 256 * 1024
+)
 
 func fileExists(path string) bool {
 	info, err := os.Stat(path)
@@ -257,6 +261,400 @@ func detectProjectLanguages(dir string) []string {
 	return langs
 }
 
+var frameworkPriority = map[string]int{
+	"Laravel":      10,
+	"Next.js":      11,
+	"Nuxt.js":      12,
+	"NestJS":       13,
+	"Medusa.js":    14,
+	"Vue.js":       15,
+	"React":        16,
+	"Express":      17,
+	"Fastify":      18,
+	"Hono":         19,
+	"SvelteKit":    20,
+	"Remix":        21,
+	"Astro":        22,
+	"Angular":      23,
+	"Django":       24,
+	"FastAPI":      25,
+	"Flask":        26,
+	"Spring Boot":  27,
+	"Ruby on Rails": 28,
+	"Symfony":      29,
+	"Wails":        30,
+	"Echo":         31,
+	"Gin":          32,
+	"Fiber":        33,
+	"Chi":          34,
+	"Flutter":      35,
+	"Electron":     36,
+	"Tauri":        37,
+	"Svelte":       38,
+	"SolidStart":   39,
+	"SolidJS":      40,
+	"Preact":       41,
+	"Gatsby":       42,
+	"Koa":          43,
+	"AdonisJS":     44,
+	"Elysia":       45,
+	"Strapi":       46,
+	"Payload CMS":  47,
+	"Expo":         48,
+	"React Native": 49,
+	"Filament":     50,
+	"Livewire":     51,
+	"Inertia.js":   52,
+	"CodeIgniter":  53,
+	"CakePHP":      54,
+	"Yii":          55,
+	"WordPress":    56,
+	"Frappe":       57,
+	"aiohttp":      58,
+	"Axum":         59,
+	"Actix Web":    60,
+	"Rocket":       61,
+	"Sinatra":      62,
+	"Quarkus":      63,
+	"Micronaut":    64,
+	"gRPC":         65,
+	"Vite":         90,
+}
+
+var packageJSONRules = []struct {
+	pkg       string
+	framework string
+}{
+	{"next", "Next.js"},
+	{"nuxt", "Nuxt.js"},
+	{"nuxt3", "Nuxt.js"},
+	{"@medusajs/medusa", "Medusa.js"},
+	{"@medusajs/framework", "Medusa.js"},
+	{"@medusajs/core-flows", "Medusa.js"},
+	{"@nestjs/core", "NestJS"},
+	{"@sveltejs/kit", "SvelteKit"},
+	{"@remix-run/react", "Remix"},
+	{"@remix-run/node", "Remix"},
+	{"astro", "Astro"},
+	{"@angular/core", "Angular"},
+	{"gatsby", "Gatsby"},
+	{"@solidjs/start", "SolidStart"},
+	{"solid-start", "SolidStart"},
+	{"vue", "Vue.js"},
+	{"react", "React"},
+	{"react-dom", "React"},
+	{"svelte", "Svelte"},
+	{"solid-js", "SolidJS"},
+	{"preact", "Preact"},
+	{"express", "Express"},
+	{"fastify", "Fastify"},
+	{"hono", "Hono"},
+	{"koa", "Koa"},
+	{"@adonisjs/core", "AdonisJS"},
+	{"elysia", "Elysia"},
+	{"@strapi/strapi", "Strapi"},
+	{"strapi", "Strapi"},
+	{"payload", "Payload CMS"},
+	{"electron", "Electron"},
+	{"@tauri-apps/api", "Tauri"},
+	{"@tauri-apps/cli", "Tauri"},
+	{"expo", "Expo"},
+	{"react-native", "React Native"},
+}
+
+var jsConfigFrameworkMarkers = map[string]string{
+	"next.config.js":     "Next.js",
+	"next.config.mjs":    "Next.js",
+	"next.config.ts":     "Next.js",
+	"next.config.cjs":    "Next.js",
+	"nuxt.config.ts":     "Nuxt.js",
+	"nuxt.config.js":     "Nuxt.js",
+	"nuxt.config.mjs":    "Nuxt.js",
+	"medusa-config.ts":   "Medusa.js",
+	"medusa-config.js":   "Medusa.js",
+	"medusa-config.mjs":  "Medusa.js",
+	"medusa-config.cjs":  "Medusa.js",
+	"nest-cli.json":      "NestJS",
+	"angular.json":       "Angular",
+	"astro.config.mjs":   "Astro",
+	"astro.config.ts":    "Astro",
+	"astro.config.js":    "Astro",
+}
+
+var composerRules = []struct {
+	pkg       string
+	framework string
+}{
+	{"laravel/framework", "Laravel"},
+	{"laravel/lumen-framework", "Laravel"},
+	{"symfony/framework-bundle", "Symfony"},
+	{"filament/filament", "Filament"},
+	{"livewire/livewire", "Livewire"},
+	{"inertiajs/inertia-laravel", "Inertia.js"},
+	{"codeigniter4/framework", "CodeIgniter"},
+	{"cakephp/cakephp", "CakePHP"},
+	{"yiisoft/yii2", "Yii"},
+	{"yiisoft/yii3", "Yii"},
+}
+
+var goModRules = []struct {
+	needle    string
+	framework string
+}{
+	{"github.com/wailsapp/wails", "Wails"},
+	{"github.com/labstack/echo", "Echo"},
+	{"github.com/gin-gonic/gin", "Gin"},
+	{"github.com/gofiber/fiber", "Fiber"},
+	{"github.com/go-chi/chi", "Chi"},
+	{"google.golang.org/grpc", "gRPC"},
+}
+
+func readBoundedFile(path string, limit int64) ([]byte, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+
+	data, err := io.ReadAll(io.LimitReader(f, limit))
+	if err != nil {
+		return nil, false
+	}
+	return data, true
+}
+
+func isTokenBoundaryChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_' || b == '-'
+}
+
+func containsPackageToken(lowerContent, pkg string) bool {
+	start := 0
+	for {
+		idx := strings.Index(lowerContent[start:], pkg)
+		if idx < 0 {
+			return false
+		}
+		abs := start + idx
+		beforeOK := abs == 0 || !isTokenBoundaryChar(lowerContent[abs-1])
+		afterPos := abs + len(pkg)
+		afterOK := afterPos >= len(lowerContent) || !isTokenBoundaryChar(lowerContent[afterPos])
+		if beforeOK && afterOK {
+			return true
+		}
+		start = abs + len(pkg)
+	}
+}
+
+func inspectPackageJSONFrameworks(data []byte, found map[string]bool) {
+	var parsed struct {
+		Dependencies     map[string]string `json:"dependencies"`
+		DevDependencies  map[string]string `json:"devDependencies"`
+		PeerDependencies map[string]string `json:"peerDependencies"`
+	}
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		return
+	}
+	deps := make(map[string]bool, len(parsed.Dependencies)+len(parsed.DevDependencies)+len(parsed.PeerDependencies))
+	for k := range parsed.Dependencies {
+		deps[strings.ToLower(strings.TrimSpace(k))] = true
+	}
+	for k := range parsed.DevDependencies {
+		deps[strings.ToLower(strings.TrimSpace(k))] = true
+	}
+	for k := range parsed.PeerDependencies {
+		deps[strings.ToLower(strings.TrimSpace(k))] = true
+	}
+
+	for _, rule := range packageJSONRules {
+		if deps[rule.pkg] {
+			found[rule.framework] = true
+		}
+	}
+	shadowedVite := deps["nuxt"] || deps["nuxt3"] || deps["astro"] || deps["@sveltejs/kit"]
+	if deps["vite"] && !shadowedVite {
+		found["Vite"] = true
+	}
+}
+
+func inspectComposerJSONFrameworks(data []byte, found map[string]bool) {
+	var parsed struct {
+		Require    map[string]string `json:"require"`
+		RequireDev map[string]string `json:"require-dev"`
+	}
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		return
+	}
+	deps := make(map[string]bool, len(parsed.Require)+len(parsed.RequireDev))
+	for k := range parsed.Require {
+		deps[strings.ToLower(strings.TrimSpace(k))] = true
+	}
+	for k := range parsed.RequireDev {
+		deps[strings.ToLower(strings.TrimSpace(k))] = true
+	}
+
+	for _, rule := range composerRules {
+		if deps[rule.pkg] {
+			found[rule.framework] = true
+		}
+	}
+}
+
+func detectProjectFrameworks(dir string) []string {
+	found := make(map[string]bool)
+	visited := 0
+	const maxEntries = 500
+
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return nil
+		}
+		visited++
+		if visited > maxEntries {
+			return fs.SkipAll
+		}
+
+		rel, relErr := filepath.Rel(dir, p)
+		if relErr != nil {
+			return nil
+		}
+		if rel == "." {
+			return nil
+		}
+
+		depth := strings.Count(filepath.ToSlash(rel), "/") + 1
+		name := d.Name()
+		if d.IsDir() {
+			if skipLanguageScanDirs[name] || strings.HasPrefix(name, ".") || depth > 3 {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if depth > 4 {
+			return nil
+		}
+
+		lowerName := strings.ToLower(name)
+		if fw, ok := jsConfigFrameworkMarkers[lowerName]; ok {
+			found[fw] = true
+			return nil
+		}
+
+		switch lowerName {
+		case "package.json":
+			if data, ok := readBoundedFile(p, maxFrameworkManifestBytes); ok {
+				inspectPackageJSONFrameworks(data, found)
+			}
+		case "composer.json":
+			if data, ok := readBoundedFile(p, maxFrameworkManifestBytes); ok {
+				inspectComposerJSONFrameworks(data, found)
+			}
+		case "artisan":
+			if fileExists(filepath.Join(filepath.Dir(p), "composer.json")) {
+				found["Laravel"] = true
+			}
+		case "wp-config.php", "wp-config-sample.php":
+			found["WordPress"] = true
+		case "go.mod":
+			if data, ok := readBoundedFile(p, maxFrameworkManifestBytes); ok {
+				lowerContent := strings.ToLower(string(data))
+				for _, rule := range goModRules {
+					if strings.Contains(lowerContent, rule.needle) {
+						found[rule.framework] = true
+					}
+				}
+			}
+		case "pyproject.toml", "requirements.txt", "pipfile":
+			if data, ok := readBoundedFile(p, maxFrameworkManifestBytes); ok {
+				lowerContent := strings.ToLower(string(data))
+				for _, rule := range []struct {
+					pkg string
+					fw  string
+				}{
+					{"django", "Django"},
+					{"fastapi", "FastAPI"},
+					{"flask", "Flask"},
+					{"frappe", "Frappe"},
+					{"aiohttp", "aiohttp"},
+				} {
+					if containsPackageToken(lowerContent, rule.pkg) {
+						found[rule.fw] = true
+					}
+				}
+			}
+		case "manage.py":
+			found["Django"] = true
+		case "cargo.toml":
+			if data, ok := readBoundedFile(p, maxFrameworkManifestBytes); ok {
+				lowerContent := strings.ToLower(string(data))
+				for _, rule := range []struct {
+					pkg string
+					fw  string
+				}{
+					{"axum", "Axum"},
+					{"actix-web", "Actix Web"},
+					{"rocket", "Rocket"},
+					{"tauri", "Tauri"},
+				} {
+					if containsPackageToken(lowerContent, rule.pkg) {
+						found[rule.fw] = true
+					}
+				}
+			}
+		case "gemfile":
+			if data, ok := readBoundedFile(p, maxFrameworkManifestBytes); ok {
+				lowerContent := strings.ToLower(string(data))
+				if containsPackageToken(lowerContent, "rails") {
+					found["Ruby on Rails"] = true
+				}
+				if containsPackageToken(lowerContent, "sinatra") {
+					found["Sinatra"] = true
+				}
+			}
+		case "pom.xml", "build.gradle", "build.gradle.kts":
+			if data, ok := readBoundedFile(p, maxFrameworkManifestBytes); ok {
+				lowerContent := strings.ToLower(string(data))
+				if strings.Contains(lowerContent, "spring-boot") {
+					found["Spring Boot"] = true
+				}
+				if strings.Contains(lowerContent, "quarkus") {
+					found["Quarkus"] = true
+				}
+				if strings.Contains(lowerContent, "micronaut") {
+					found["Micronaut"] = true
+				}
+			}
+		case "pubspec.yaml":
+			if data, ok := readBoundedFile(p, maxFrameworkManifestBytes); ok {
+				lowerContent := strings.ToLower(string(data))
+				if strings.Contains(lowerContent, "sdk: flutter") || strings.Contains(lowerContent, "sdk:flutter") {
+					found["Flutter"] = true
+				}
+			}
+		}
+		return nil
+	})
+
+	frameworks := make([]string, 0, len(found))
+	for fw := range found {
+		frameworks = append(frameworks, fw)
+	}
+	sort.Slice(frameworks, func(i, j int) bool {
+		pi, okI := frameworkPriority[frameworks[i]]
+		if !okI {
+			pi = 100
+		}
+		pj, okJ := frameworkPriority[frameworks[j]]
+		if !okJ {
+			pj = 100
+		}
+		if pi != pj {
+			return pi < pj
+		}
+		return frameworks[i] < frameworks[j]
+	})
+	return frameworks
+}
+
 func detectProjectRuntime(dir string) string {
 	hasGo := fileExists(filepath.Join(dir, "go.mod"))
 	hasFrontendVite := fileExists(filepath.Join(dir, "frontend", "package.json"))
@@ -322,6 +720,7 @@ func (s *systemService) InspectProjectDirectory(_ context.Context, dirPath strin
 		Branch:       branch,
 		Runtime:      detectProjectRuntime(expanded),
 		Languages:    detectProjectLanguages(expanded),
+		Frameworks:   detectProjectFrameworks(expanded),
 		DatabaseRefs: []string{},
 		ServiceRefs:  []string{},
 	}

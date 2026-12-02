@@ -65,6 +65,7 @@ const hasGit = ref(false);
 const branch = ref("");
 const runtime = ref("");
 const languages = ref<string[]>([]);
+const frameworks = ref<string[]>([]);
 const linkedDatabaseIds = ref<string[]>([]);
 const linkedServiceIds = ref<string[]>([]);
 const configDetected = ref(false);
@@ -120,6 +121,7 @@ watch(
       branch.value = proj.hasGit ? (proj.branch || "") : "";
       runtime.value = proj.runtime || "";
       languages.value = [...(proj.languages ?? [])];
+      frameworks.value = [...(proj.frameworks ?? [])];
       linkedDatabaseIds.value = [...(proj.linkedDatabaseIds ?? [])];
       linkedServiceIds.value = [...(proj.linkedServiceIds ?? [])];
       configSource.value = proj.configSource || "";
@@ -142,6 +144,7 @@ watch(
     branch.value = "";
     runtime.value = "";
     languages.value = [];
+    frameworks.value = [];
     linkedDatabaseIds.value = [];
     linkedServiceIds.value = [];
     configDetected.value = false;
@@ -261,6 +264,7 @@ async function inspectDirectory(targetDir: string) {
     branch.value = info.has_git ? (info.branch || "") : "";
     runtime.value = info.runtime || "";
     languages.value = Array.isArray(info.languages) ? info.languages : [];
+    frameworks.value = Array.isArray(info.frameworks) ? info.frameworks : [];
 
     configDetected.value = Boolean(info.has_config_file);
     configSource.value = info.has_config_file ? "devtool.yml" : (isEditMode.value ? configSource.value : "");
@@ -361,6 +365,7 @@ async function handleSubmit() {
         branch: hasGit.value ? branch.value.trim() : "",
         runtime: runtime.value.trim(),
         languages: languages.value,
+        frameworks: frameworks.value,
         linkedDatabaseIds: linkedDatabaseIds.value,
         linkedServiceIds: linkedServiceIds.value,
         configSource: configSource.value || undefined,
@@ -410,6 +415,7 @@ async function handleSubmit() {
     branch: mode.value === "existing" && hasGit.value ? branch.value.trim() : "",
     runtime: runtime.value.trim(),
     languages: mode.value === "existing" ? languages.value : [],
+    frameworks: mode.value === "existing" ? frameworks.value : [],
     linkedDatabaseIds: linkedDatabaseIds.value,
     linkedServiceIds: linkedServiceIds.value,
     configSource: configSource.value || undefined,
@@ -528,6 +534,24 @@ async function handleSubmit() {
               <Loader2 v-if="inspectingDir" class="w-3.5 h-3.5 animate-spin" />
               <span v-else>Quét</span>
             </Button>
+          </div>
+
+          <div
+            v-if="frameworks.length > 0"
+            data-testid="detected-frameworks-preview"
+            class="flex flex-wrap items-center gap-1.5 pt-1"
+          >
+            <span class="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+              Frameworks:
+            </span>
+            <Badge
+              v-for="fw in frameworks"
+              :key="fw"
+              variant="outline"
+              class="font-mono text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+            >
+              {{ fw }}
+            </Badge>
           </div>
         </div>
 

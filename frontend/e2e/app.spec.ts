@@ -1349,6 +1349,7 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
             branch: "feat/v2",
             runtime: "Go + Vite",
             languages: ["Go", "TypeScript", "Vue"],
+            frameworks: ["Wails", "Vue.js", "Vite"],
             database_refs: ["db-shop-pg"],
             service_refs: ["postgres", "redis", "sockudo"],
             has_config_file: true,
@@ -1384,8 +1385,10 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("project-info-card")).toContainText("http://quick-app.test");
     await expect(page.getByTestId("active-project-branch")).toHaveCount(0);
     await expect(page.getByTestId("active-project-languages")).toHaveCount(0);
+    await expect(page.getByTestId("active-project-frameworks")).toHaveCount(0);
     await expect(page.getByTestId("project-detail-git-branch")).toHaveCount(0);
     await expect(page.getByTestId("project-languages-list")).toBeVisible();
+    await expect(page.getByTestId("project-frameworks-list")).toBeVisible();
     await expect(page.getByTestId("project-info-card")).not.toContainText("Runtime & Branch");
     expect(createDirArgs).toEqual(["~/workspace/quick-app"]);
     await expect(page.getByTestId("project-info-card")).toContainText("/home/dev/workspace/quick-app");
@@ -1400,6 +1403,8 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("new-project-name-input")).toHaveValue("awesome-shop");
     await expect(page.getByTestId("new-project-code-input")).toHaveValue("AW");
     await expect(page.getByTestId("new-project-domain-input")).toHaveValue("awesome-shop.test");
+    await expect(page.getByTestId("detected-frameworks-preview")).toContainText("Wails");
+    await expect(page.getByTestId("detected-frameworks-preview")).toContainText("Vue.js");
 
     await page.getByTestId("create-project-submit-btn").click();
 
@@ -1412,9 +1417,17 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(headerLanguages).toContainText("Go");
     await expect(headerLanguages).toContainText("TypeScript");
     await expect(headerLanguages).toContainText("+1");
+    const headerFrameworks = page.getByTestId("active-project-frameworks");
+    await expect(headerFrameworks).toContainText("Wails");
+    await expect(headerFrameworks).toContainText("Vue.js");
+    await expect(headerFrameworks).toContainText("+1");
     const langList = page.getByTestId("project-languages-list");
     for (const lang of ["Go", "TypeScript", "Vue"]) {
       await expect(langList).toContainText(lang);
+    }
+    const fwList = page.getByTestId("project-frameworks-list");
+    for (const fw of ["Wails", "Vue.js", "Vite"]) {
+      await expect(fwList).toContainText(fw);
     }
     await expect(page.getByTestId("project-info-card")).not.toContainText("Runtime & Branch");
 

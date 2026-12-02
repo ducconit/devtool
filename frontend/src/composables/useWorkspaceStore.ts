@@ -53,6 +53,7 @@ export interface ProjectWorkspace {
   useHttps: boolean;
   runtime: string;
   languages: string[];
+  frameworks: string[];
   pinned: boolean;
   updatedAt: number;
   linkedDatabaseIds: string[];
@@ -143,6 +144,7 @@ export interface AddProjectInput {
   branch: string;
   runtime: string;
   languages?: string[];
+  frameworks?: string[];
   linkedDatabaseIds?: string[];
   linkedServiceIds?: string[];
   configSource?: string;
@@ -772,6 +774,7 @@ function loadStoredProjects(): ProjectWorkspace[] {
           useHttps: typeof rec.useHttps === "boolean" ? rec.useHttps : /^https:\/\//i.test(domain),
           runtime: typeof rec.runtime === "string" ? rec.runtime : "",
           languages: Array.isArray(rec.languages) ? rec.languages.filter((l): l is string => typeof l === "string") : [],
+          frameworks: Array.isArray(rec.frameworks) ? rec.frameworks.filter((f): f is string => typeof f === "string") : [],
           pinned: Boolean(rec.pinned),
           updatedAt: typeof rec.updatedAt === "number" ? rec.updatedAt : baseNow - (idx + 1) * 60_000,
           linkedDatabaseIds: Array.isArray(rec.linkedDatabaseIds) ? rec.linkedDatabaseIds.filter((id): id is string => typeof id === "string") : [],
@@ -1489,6 +1492,7 @@ export function useWorkspaceStore() {
     const branch = hasGit ? input.branch.trim() : "";
     const runtime = input.runtime.trim();
     const languages = Array.from(new Set((input.languages ?? []).map((l) => l.trim()).filter(Boolean)));
+    const frameworks = Array.from(new Set((input.frameworks ?? []).map((f) => f.trim()).filter(Boolean)));
     const path = input.path.trim() || `~/workspace/${uniqueId}`;
 
     const linkedDatabaseIds = Array.from(new Set((input.linkedDatabaseIds ?? []).filter(Boolean)));
@@ -1505,6 +1509,7 @@ export function useWorkspaceStore() {
       useHttps,
       runtime,
       languages,
+      frameworks,
       pinned: false,
       updatedAt: Date.now(),
       linkedDatabaseIds,
@@ -1585,6 +1590,12 @@ export function useWorkspaceStore() {
     if (patch.languages !== undefined) {
       normalized.languages = Array.from(
         new Set(patch.languages.map((l) => l.trim()).filter(Boolean)),
+      );
+    }
+
+    if (patch.frameworks !== undefined) {
+      normalized.frameworks = Array.from(
+        new Set(patch.frameworks.map((f) => f.trim()).filter(Boolean)),
       );
     }
 

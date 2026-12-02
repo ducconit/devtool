@@ -25,6 +25,7 @@ type ProjectDirectoryInspection struct {
 	Branch         string   `json:"branch"`
 	Runtime        string   `json:"runtime"`
 	Languages      []string `json:"languages"`
+	Frameworks     []string `json:"frameworks"`
 	DatabaseRefs   []string `json:"database_refs"`
 	ServiceRefs    []string `json:"service_refs"`
 	HasConfigFile  bool     `json:"has_config_file"`

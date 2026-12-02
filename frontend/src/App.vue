@@ -13,6 +13,7 @@ import {
   Server,
   ScrollText,
   Code2,
+  Box,
   Lock,
   Trash2,
 } from "lucide-vue-next";
@@ -110,6 +111,7 @@ const headerDatabase = computed(() =>
   databaseConnections.value.find((d) => d.id === activeDatabaseId.value),
 );
 const headerProjectLanguages = computed(() => activeProject.value?.languages ?? []);
+const headerProjectFrameworks = computed(() => activeProject.value?.frameworks ?? []);
 
 const activeViewComponent = computed(() => {
   switch (activeToolTab.value) {
@@ -496,6 +498,19 @@ function handleClose() {
                 <span>{{ headerProjectLanguages.slice(0, 2).join(", ") }}</span>
                 <span v-if="headerProjectLanguages.length > 2" class="text-[10px] text-primary/80">
                   +{{ headerProjectLanguages.length - 2 }}
+                </span>
+              </span>
+
+              <span
+                v-if="activeProject && headerProjectFrameworks.length > 0"
+                data-testid="active-project-frameworks"
+                class="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 font-mono text-[11px] text-emerald-300 shrink-0"
+                :title="headerProjectFrameworks.join(', ')"
+              >
+                <Box class="w-3 h-3 text-emerald-400/80 shrink-0" />
+                <span>{{ headerProjectFrameworks.slice(0, 2).join(", ") }}</span>
+                <span v-if="headerProjectFrameworks.length > 2" class="text-[10px] text-emerald-300/80">
+                  +{{ headerProjectFrameworks.length - 2 }}
                 </span>
               </span>
             </template>

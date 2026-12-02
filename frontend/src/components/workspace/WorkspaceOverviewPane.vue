@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   ArrowUpRight,
   Code2,
+  Box,
   Pencil,
 } from "lucide-vue-next";
 import { toast } from "vue-sonner";
@@ -90,6 +91,7 @@ const linkedSshCount = computed(
 );
 
 const projectLanguages = computed(() => activeProject.value?.languages ?? []);
+const projectFrameworks = computed(() => activeProject.value?.frameworks ?? []);
 
 const languagesSummary = computed(() => {
   const langs = projectLanguages.value;
@@ -190,19 +192,24 @@ async function handleRescanDirectory() {
       ]),
     );
     const nextLanguages = Array.isArray(info.languages) ? info.languages : [];
+    const nextFrameworks = Array.isArray(info.frameworks) ? info.frameworks : [];
     updateProject(proj.id, {
       hasGit: Boolean(info.has_git),
       branch: info.has_git ? (info.branch || "") : "",
       languages: nextLanguages,
+      frameworks: nextFrameworks,
       configSource: info.has_config_file ? "devtool.yml" : proj.configSource,
       linkedServiceIds: nextServices,
       linkedDatabaseIds: nextDatabases,
     });
+    const parts: string[] = [];
+    if (nextFrameworks.length > 0) parts.push(`Frameworks: ${nextFrameworks.join(", ")}`);
+    if (nextLanguages.length > 0) parts.push(`Languages: ${nextLanguages.join(", ")}`);
     toast.success(
       info.has_config_file
         ? `Synced project metadata from ${info.config_file_path || "devtool.yml"}`
-        : nextLanguages.length > 0
-          ? `Detected languages: ${nextLanguages.join(", ")}`
+        : parts.length > 0
+          ? `Detected ${parts.join(" • ")}`
           : "Refreshed directory metadata",
     );
   } catch (err) {
@@ -428,7 +435,7 @@ async function handleRescanDirectory() {
 
               <div
                 data-testid="project-languages-list"
-                class="rounded-lg bg-[#060A14] border border-border/80 px-3 py-2 space-y-1.5 min-w-0 sm:col-span-2"
+                class="rounded-lg bg-[#060A14] border border-border/80 px-3 py-2 space-y-1.5 min-w-0 sm:col-span-1"
               >
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10px] uppercase tracking-wider text-muted-foreground">Ngôn ngữ sử dụng</span>
@@ -446,6 +453,32 @@ async function handleRescanDirectory() {
                 </div>
                 <div v-else class="text-[11px] text-muted-foreground">
                   Chưa phát hiện ngôn ngữ (thư mục trống hoặc bấm Re-scan).
+                </div>
+              </div>
+
+              <div
+                data-testid="project-frameworks-list"
+                class="rounded-lg bg-[#060A14] border border-border/80 px-3 py-2 space-y-1.5 min-w-0 sm:col-span-1"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                    <Box class="w-3 h-3 text-emerald-400/80" />
+                    Frameworks
+                  </span>
+                  <span class="text-[10px] tabular-nums text-muted-foreground">{{ projectFrameworks.length }}</span>
+                </div>
+                <div v-if="projectFrameworks.length > 0" class="flex flex-wrap gap-1.5">
+                  <Badge
+                    v-for="fw in projectFrameworks"
+                    :key="fw"
+                    variant="outline"
+                    class="text-[11px] font-mono border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                  >
+                    {{ fw }}
+                  </Badge>
+                </div>
+                <div v-else class="text-[11px] text-muted-foreground">
+                  Chưa phát hiện framework (bấm Re-scan).
                 </div>
               </div>
             </CardContent>
