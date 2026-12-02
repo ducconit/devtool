@@ -1674,4 +1674,176 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(page.getByTestId("update-restart-banner")).toBeVisible();
     await expect(page.getByTestId("status-bar-update-badge")).toContainText("Khởi động lại");
   });
+
+  test("20. VPS / SSH: Import & Export hosts (OpenSSH Config / JSON) with duplicate badge and activity log", async ({ page }) => {
+    let storedServers: Array<{
+      id: string;
+      name: string;
+      host: string;
+      port: number;
+      user: string;
+      auth_type: string;
+      key_path: string;
+      status: string;
+      tags: string;
+      created_at: string;
+      updated_at: string;
+    }> = [
+      {
+        id: "srv-existing",
+        name: "existing-bastion",
+        host: "203.0.113.10",
+        port: 2222,
+        user: "ubuntu",
+        auth_type: "ssh_key",
+        key_path: "~/.ssh/id_ed25519",
+        status: "online",
+        tags: "bastion",
+        created_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+      },
+    ];
+
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        args?: { methodID?: number; args?: unknown[] };
+      };
+      const methodID = payload?.args?.methodID;
+
+      // ListServers
+      if (methodID === 1543698918) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(storedServers),
+        });
+      }
+      // PreviewImportServers
+      if (methodID === 3448106609) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            detected_format: "ssh_config",
+            skipped_count: 1,
+            warnings: [],
+            candidates: [
+              {
+                name: "prod-web",
+                host: "203.0.113.20",
+                port: 2200,
+                user: "deploy",
+                auth_type: "ssh_key",
+                key_path: "~/.ssh/prod_ed25519",
+                tags: "Production, web",
+                group: "Production",
+                source_format: "ssh_config",
+                already_exists: false,
+              },
+              {
+                name: "existing-bastion",
+                host: "203.0.113.10",
+                port: 2222,
+                user: "ubuntu",
+                auth_type: "ssh_key",
+                key_path: "~/.ssh/id_ed25519",
+                tags: "",
+                source_format: "ssh_config",
+                already_exists: true,
+              },
+            ],
+          }),
+        });
+      }
+      // ImportServers
+      if (methodID === 587751677) {
+        const req = payload?.args?.args?.[0] as { items?: typeof storedServers };
+        const items = Array.isArray(req?.items) ? req.items : [];
+        const created = items.map((item, i) => ({
+          ...item,
+          id: `srv-imported-${i + 1}`,
+          status: "unknown",
+          created_at: "2026-12-02T12:00:00Z",
+          updated_at: "2026-12-02T12:00:00Z",
+        }));
+        storedServers = [...created, ...storedServers];
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            imported_count: created.length,
+            skipped_count: 0,
+            imported: created,
+          }),
+        });
+      }
+      // ExportServers
+      if (methodID === 55048560) {
+        const req = (payload?.args?.args?.[0] ?? {}) as { format?: string; server_ids?: string[] };
+        const format = req.format || "ssh_config";
+        const ids = Array.isArray(req.server_ids) ? req.server_ids : [];
+        const picked = ids.length > 0 ? storedServers.filter((s) => ids.includes(s.id)) : storedServers;
+        const content =
+          format === "json"
+            ? JSON.stringify({ version: 1, servers: picked }, null, 2)
+            : picked
+                .map((s) => `Host ${s.name}\n  HostName ${s.host}\n  User ${s.user}\n  Port ${s.port}`)
+                .join("\n\n");
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            format,
+            filename: format === "json" ? "devtool-ssh-hosts.json" : "devtool-ssh-config.conf",
+            content_type: format === "json" ? "application/json" : "text/plain",
+            content,
+            server_count: picked.length,
+          }),
+        });
+      }
+
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+    await page.getByTestId("tool-tab-vps").click();
+    await expect(page.getByTestId("project-vps-view")).toBeVisible();
+
+    await page.getByTestId("vps-import-btn").click();
+    await expect(page.getByTestId("import-servers-dialog")).toBeVisible();
+
+    await page.getByTestId("import-servers-textarea").fill(
+      "# Group: Production\nHost prod-web\n  HostName 203.0.113.20\n  User deploy\n  Port 2200\n  IdentityFile ~/.ssh/prod_ed25519\n",
+    );
+    await page.getByTestId("import-servers-preview-btn").click();
+
+    const previewList = page.getByTestId("import-servers-preview-list");
+    await expect(previewList).toBeVisible();
+    await expect(previewList).toContainText("prod-web");
+    await expect(previewList).toContainText("deploy@203.0.113.20:2200");
+    await expect(page.getByTestId("import-candidate-duplicate-badge")).toContainText("Đã tồn tại");
+
+    // Pre-selected count should be 1 (only non-duplicate prod-web)
+    const confirmBtn = page.getByTestId("import-servers-confirm-btn");
+    await expect(confirmBtn).toContainText("Import (1)");
+    await confirmBtn.click();
+
+    const vpsView = page.getByTestId("project-vps-view");
+    await expect(vpsView).toContainText("prod-web");
+    await expect(vpsView).toContainText("Production");
+    await expect(vpsView).toContainText("web");
+
+    // Open Export dialog and verify serialized OpenSSH config preview + download closes dialog
+    await page.getByTestId("vps-export-btn").click();
+    await expect(page.getByTestId("export-servers-dialog")).toBeVisible();
+    await expect(page.getByTestId("export-servers-preview")).toHaveValue(/Host prod-web/);
+    await expect(page.getByTestId("export-servers-preview")).toHaveValue(/HostName 203\.0\.113\.20/);
+    await page.getByTestId("export-servers-download-btn").click();
+    await expect(page.getByTestId("export-servers-dialog")).toBeHidden();
+
+    // Audit log records both vps.import and vps.export
+    await page.getByTestId("tool-tab-logs").click();
+    await expect(page.getByTestId("audit-log-list")).toContainText("vps.import");
+    await expect(page.getByTestId("audit-log-list")).toContainText("vps.export");
+  });
 });

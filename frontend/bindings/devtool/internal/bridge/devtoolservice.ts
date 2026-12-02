@@ -103,6 +103,10 @@ export function ExportDatabase(req: domain$0.DatabaseExportRequest): $Cancellabl
     return $Call.ByID(1990554757, req);
 }
 
+export function ExportServers(req: domain$0.ServerExportRequest): $CancellablePromise<domain$0.ServerExportResult> {
+    return $Call.ByID(55048560, req);
+}
+
 export function FetchTableRecords(req: domain$0.DatabaseRecordsRequest): $CancellablePromise<domain$0.DatabaseQueryResult> {
     return $Call.ByID(952767212, req);
 }
@@ -165,6 +169,10 @@ export function GetUpdateStatus(): $CancellablePromise<domain$0.UpdateStatus> {
 
 export function ImportDatabase(req: domain$0.DatabaseImportRequest): $CancellablePromise<domain$0.DatabaseImportResult> {
     return $Call.ByID(472789810, req);
+}
+
+export function ImportServers(req: domain$0.ServerImportRequest): $CancellablePromise<domain$0.ServerImportResult> {
+    return $Call.ByID(587751677, req);
 }
 
 export function InsertTableRow(req: domain$0.DatabaseRowMutationRequest): $CancellablePromise<number> {
@@ -233,6 +241,10 @@ export function PickProjectDirectory(): $CancellablePromise<string> {
 
 export function PingServer(id: string): $CancellablePromise<string> {
     return $Call.ByID(39678949, id);
+}
+
+export function PreviewImportServers(req: domain$0.ServerImportPreviewRequest): $CancellablePromise<domain$0.ServerImportPreviewResult> {
+    return $Call.ByID(3448106609, req);
 }
 
 export function ResetManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {

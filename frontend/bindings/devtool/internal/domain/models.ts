@@ -312,6 +312,22 @@ export interface GeneralSettings {
 }
 
 /**
+ * ImportedServerCandidate represents a single normalized SSH/VPS entry extracted for user review.
+ */
+export interface ImportedServerCandidate {
+    "name": string;
+    "host": string;
+    "port": number;
+    "user": string;
+    "auth_type": string;
+    "key_path": string;
+    "tags": string;
+    "group"?: string;
+    "source_format": string;
+    "already_exists": boolean;
+}
+
+/**
  * ManagedServiceConfig holds persistent container configuration for a global DevTool service.
  */
 export interface ManagedServiceConfig {
@@ -505,6 +521,61 @@ export interface SSHHostKeyPrompt {
     "public_key": string;
     "known_hosts_path": string;
     "mismatch": boolean;
+}
+
+/**
+ * ServerExportRequest specifies the export format and optional subset of server IDs.
+ */
+export interface ServerExportRequest {
+    "format": string;
+    "server_ids"?: string[] | null;
+}
+
+/**
+ * ServerExportResult contains the serialized SSH/VPS export payload and download metadata.
+ */
+export interface ServerExportResult {
+    "format": string;
+    "filename": string;
+    "content_type": string;
+    "content": string;
+    "server_count": number;
+}
+
+/**
+ * ServerImportPreviewRequest holds raw uploaded/pasted SSH config/CSV/JSON content to parse.
+ */
+export interface ServerImportPreviewRequest {
+    "format": string;
+    "content": string;
+}
+
+/**
+ * ServerImportPreviewResult summarizes parsed candidates, skipped entries, and parser warnings.
+ */
+export interface ServerImportPreviewResult {
+    "detected_format": string;
+    "candidates": ImportedServerCandidate[] | null;
+    "warnings"?: string[] | null;
+    "skipped_count": number;
+}
+
+/**
+ * ServerImportRequest contains confirmed server entries to persist.
+ */
+export interface ServerImportRequest {
+    "items": ServerItem[] | null;
+    "skip_duplicates": boolean;
+}
+
+/**
+ * ServerImportResult reports how many SSH servers were imported or skipped.
+ */
+export interface ServerImportResult {
+    "imported_count": number;
+    "skipped_count": number;
+    "imported": ServerItem[] | null;
+    "warnings"?: string[] | null;
 }
 
 /**

@@ -111,6 +111,9 @@ type ServerService interface {
 	CreateServer(ctx context.Context, srv domain.ServerItem) (*domain.ServerItem, error)
 	PingServer(ctx context.Context, id string) (string, error)
 	DeleteServer(ctx context.Context, id string) error
+	PreviewImportServers(ctx context.Context, req domain.ServerImportPreviewRequest) (domain.ServerImportPreviewResult, error)
+	ImportServers(ctx context.Context, req domain.ServerImportRequest) (domain.ServerImportResult, error)
+	ExportServers(ctx context.Context, req domain.ServerExportRequest) (domain.ServerExportResult, error)
 }
 
 // SystemService defines system-level resource, metrics, and project directory inspection operations.

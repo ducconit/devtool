@@ -196,6 +196,32 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		UpdateAvailable: true,
 	}, nil).Once()
 
+	mockServerSvc.On("PreviewImportServers", mock.Anything, mock.MatchedBy(func(r domain.ServerImportPreviewRequest) bool {
+		return r.Format == "auto" && r.Content != ""
+	})).Return(domain.ServerImportPreviewResult{
+		DetectedFormat: "ssh_config",
+		Candidates: []domain.ImportedServerCandidate{
+			{Name: "edge-1", Host: "203.0.113.10", Port: 22, User: "ubuntu", AuthType: "ssh_key", SourceFormat: "ssh_config"},
+		},
+	}, nil).Once()
+	mockServerSvc.On("ImportServers", mock.Anything, mock.MatchedBy(func(r domain.ServerImportRequest) bool {
+		return len(r.Items) == 1 && r.SkipDuplicates
+	})).Return(domain.ServerImportResult{
+		ImportedCount: 1,
+		Imported: []domain.ServerItem{
+			{ID: "srv_1", Name: "edge-1", Host: "203.0.113.10", Port: 22, User: "ubuntu"},
+		},
+	}, nil).Once()
+	mockServerSvc.On("ExportServers", mock.Anything, mock.MatchedBy(func(r domain.ServerExportRequest) bool {
+		return r.Format == domain.ServerImportFormatSSHConfig
+	})).Return(domain.ServerExportResult{
+		Format:      domain.ServerImportFormatSSHConfig,
+		Filename:    "devtool-ssh-config.conf",
+		ContentType: "text/plain;charset=utf-8",
+		Content:     "Host edge-1\n  HostName 203.0.113.10\n",
+		ServerCount: 1,
+	}, nil).Once()
+
 	b := NewDevToolService(
 		mockAgentSvc,
 		mockDevOpsSvc,
@@ -566,6 +592,46 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	server.ServeHTTP(recCheckUpd, reqCheckUpd)
 	if recCheckUpd.Code != http.StatusOK || !bytes.Contains(recCheckUpd.Body.Bytes(), []byte(`"latest_version":"0.2.0"`)) {
 		t.Fatalf("expected status 200 for CheckForUpdates, got %d: %s", recCheckUpd.Code, recCheckUpd.Body.String())
+	}
+
+	// Test Server Import RPC methods via DevBridgeServer
+	rpcBody.Args.CallID = "test-22"
+	rpcBody.Args.MethodID = MethodPreviewImportServers
+	rpcBody.Args.Args = json.RawMessage(`[{"format":"auto","content":"Host edge-1\n  HostName 203.0.113.10\n  User ubuntu"}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqPrevImp := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqPrevImp.Host = "127.0.0.1:9246"
+	reqPrevImp.Header.Set("Content-Type", "application/json")
+	recPrevImp := httptest.NewRecorder()
+	server.ServeHTTP(recPrevImp, reqPrevImp)
+	if recPrevImp.Code != http.StatusOK || !bytes.Contains(recPrevImp.Body.Bytes(), []byte(`"detected_format":"ssh_config"`)) {
+		t.Fatalf("expected status 200 for PreviewImportServers, got %d: %s", recPrevImp.Code, recPrevImp.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-23"
+	rpcBody.Args.MethodID = MethodImportServers
+	rpcBody.Args.Args = json.RawMessage(`[{"items":[{"name":"edge-1","host":"203.0.113.10","port":22,"user":"ubuntu","auth_type":"ssh_key"}],"skip_duplicates":true}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqImp := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqImp.Host = "127.0.0.1:9246"
+	reqImp.Header.Set("Content-Type", "application/json")
+	recImp := httptest.NewRecorder()
+	server.ServeHTTP(recImp, reqImp)
+	if recImp.Code != http.StatusOK || !bytes.Contains(recImp.Body.Bytes(), []byte(`"imported_count":1`)) {
+		t.Fatalf("expected status 200 for ImportServers, got %d: %s", recImp.Code, recImp.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-24"
+	rpcBody.Args.MethodID = MethodExportServers
+	rpcBody.Args.Args = json.RawMessage(`[{"format":"ssh_config"}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqExp := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqExp.Host = "127.0.0.1:9246"
+	reqExp.Header.Set("Content-Type", "application/json")
+	recExp := httptest.NewRecorder()
+	server.ServeHTTP(recExp, reqExp)
+	if recExp.Code != http.StatusOK || !bytes.Contains(recExp.Body.Bytes(), []byte(`"filename":"devtool-ssh-config.conf"`)) {
+		t.Fatalf("expected status 200 for ExportServers, got %d: %s", recExp.Code, recExp.Body.String())
 	}
 }
 

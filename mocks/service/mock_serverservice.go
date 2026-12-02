@@ -172,6 +172,138 @@ func (_c *MockServerService_DeleteServer_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// ExportServers provides a mock function for the type MockServerService
+func (_mock *MockServerService) ExportServers(ctx context.Context, req domain.ServerExportRequest) (domain.ServerExportResult, error) {
+	ret := _mock.Called(ctx, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ExportServers")
+	}
+
+	var r0 domain.ServerExportResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ServerExportRequest) (domain.ServerExportResult, error)); ok {
+		return returnFunc(ctx, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ServerExportRequest) domain.ServerExportResult); ok {
+		r0 = returnFunc(ctx, req)
+	} else {
+		r0 = ret.Get(0).(domain.ServerExportResult)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.ServerExportRequest) error); ok {
+		r1 = returnFunc(ctx, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockServerService_ExportServers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExportServers'
+type MockServerService_ExportServers_Call struct {
+	*mock.Call
+}
+
+// ExportServers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req domain.ServerExportRequest
+func (_e *MockServerService_Expecter) ExportServers(ctx any, req any) *MockServerService_ExportServers_Call {
+	return &MockServerService_ExportServers_Call{Call: _e.mock.On("ExportServers", ctx, req)}
+}
+
+func (_c *MockServerService_ExportServers_Call) Run(run func(ctx context.Context, req domain.ServerExportRequest)) *MockServerService_ExportServers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.ServerExportRequest
+		if args[1] != nil {
+			arg1 = args[1].(domain.ServerExportRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockServerService_ExportServers_Call) Return(serverExportResult domain.ServerExportResult, err error) *MockServerService_ExportServers_Call {
+	_c.Call.Return(serverExportResult, err)
+	return _c
+}
+
+func (_c *MockServerService_ExportServers_Call) RunAndReturn(run func(ctx context.Context, req domain.ServerExportRequest) (domain.ServerExportResult, error)) *MockServerService_ExportServers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ImportServers provides a mock function for the type MockServerService
+func (_mock *MockServerService) ImportServers(ctx context.Context, req domain.ServerImportRequest) (domain.ServerImportResult, error) {
+	ret := _mock.Called(ctx, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ImportServers")
+	}
+
+	var r0 domain.ServerImportResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ServerImportRequest) (domain.ServerImportResult, error)); ok {
+		return returnFunc(ctx, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ServerImportRequest) domain.ServerImportResult); ok {
+		r0 = returnFunc(ctx, req)
+	} else {
+		r0 = ret.Get(0).(domain.ServerImportResult)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.ServerImportRequest) error); ok {
+		r1 = returnFunc(ctx, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockServerService_ImportServers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ImportServers'
+type MockServerService_ImportServers_Call struct {
+	*mock.Call
+}
+
+// ImportServers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req domain.ServerImportRequest
+func (_e *MockServerService_Expecter) ImportServers(ctx any, req any) *MockServerService_ImportServers_Call {
+	return &MockServerService_ImportServers_Call{Call: _e.mock.On("ImportServers", ctx, req)}
+}
+
+func (_c *MockServerService_ImportServers_Call) Run(run func(ctx context.Context, req domain.ServerImportRequest)) *MockServerService_ImportServers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.ServerImportRequest
+		if args[1] != nil {
+			arg1 = args[1].(domain.ServerImportRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockServerService_ImportServers_Call) Return(serverImportResult domain.ServerImportResult, err error) *MockServerService_ImportServers_Call {
+	_c.Call.Return(serverImportResult, err)
+	return _c
+}
+
+func (_c *MockServerService_ImportServers_Call) RunAndReturn(run func(ctx context.Context, req domain.ServerImportRequest) (domain.ServerImportResult, error)) *MockServerService_ImportServers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListServers provides a mock function for the type MockServerService
 func (_mock *MockServerService) ListServers(ctx context.Context) ([]domain.ServerItem, error) {
 	ret := _mock.Called(ctx)
@@ -296,6 +428,72 @@ func (_c *MockServerService_PingServer_Call) Return(s string, err error) *MockSe
 }
 
 func (_c *MockServerService_PingServer_Call) RunAndReturn(run func(ctx context.Context, id string) (string, error)) *MockServerService_PingServer_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PreviewImportServers provides a mock function for the type MockServerService
+func (_mock *MockServerService) PreviewImportServers(ctx context.Context, req domain.ServerImportPreviewRequest) (domain.ServerImportPreviewResult, error) {
+	ret := _mock.Called(ctx, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PreviewImportServers")
+	}
+
+	var r0 domain.ServerImportPreviewResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ServerImportPreviewRequest) (domain.ServerImportPreviewResult, error)); ok {
+		return returnFunc(ctx, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ServerImportPreviewRequest) domain.ServerImportPreviewResult); ok {
+		r0 = returnFunc(ctx, req)
+	} else {
+		r0 = ret.Get(0).(domain.ServerImportPreviewResult)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.ServerImportPreviewRequest) error); ok {
+		r1 = returnFunc(ctx, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockServerService_PreviewImportServers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PreviewImportServers'
+type MockServerService_PreviewImportServers_Call struct {
+	*mock.Call
+}
+
+// PreviewImportServers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req domain.ServerImportPreviewRequest
+func (_e *MockServerService_Expecter) PreviewImportServers(ctx any, req any) *MockServerService_PreviewImportServers_Call {
+	return &MockServerService_PreviewImportServers_Call{Call: _e.mock.On("PreviewImportServers", ctx, req)}
+}
+
+func (_c *MockServerService_PreviewImportServers_Call) Run(run func(ctx context.Context, req domain.ServerImportPreviewRequest)) *MockServerService_PreviewImportServers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.ServerImportPreviewRequest
+		if args[1] != nil {
+			arg1 = args[1].(domain.ServerImportPreviewRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockServerService_PreviewImportServers_Call) Return(serverImportPreviewResult domain.ServerImportPreviewResult, err error) *MockServerService_PreviewImportServers_Call {
+	_c.Call.Return(serverImportPreviewResult, err)
+	return _c
+}
+
+func (_c *MockServerService_PreviewImportServers_Call) RunAndReturn(run func(ctx context.Context, req domain.ServerImportPreviewRequest) (domain.ServerImportPreviewResult, error)) *MockServerService_PreviewImportServers_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { Copy, Server, Terminal, Plus, Trash2, Activity, Loader2 } from "lucide-vue-next";
+import { Copy, Server, Terminal, Plus, Trash2, Activity, Loader2, Upload, Download } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,19 +13,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useWorkspaceStore } from "@/composables/useWorkspaceStore";
+import ImportServersDialog from "./ImportServersDialog.vue";
+import ExportServersDialog from "./ExportServersDialog.vue";
 import {
   ListServers,
   CreateServer,
   PingServer,
   DeleteServer,
 } from "../../../bindings/devtool/internal/bridge/devtoolservice";
-import type { ServerItem } from "../../../bindings/devtool/internal/domain/models";
+import type { ServerExportResult, ServerImportResult, ServerItem } from "../../../bindings/devtool/internal/domain/models";
 
 const { activeProject, recordAuditLog } = useWorkspaceStore();
 
 const servers = ref<ServerItem[]>([]);
 const loading = ref(false);
 const showAddForm = ref(false);
+const importDialogOpen = ref(false);
+const exportDialogOpen = ref(false);
 const saving = ref(false);
 const pingingId = ref<string | null>(null);
 const pingMessages = ref<Record<string, string>>({});
@@ -146,6 +150,38 @@ async function handleDelete(srv: ServerItem) {
   }
 }
 
+async function handleImportedServers(result: ServerImportResult) {
+  await loadServers();
+  const count = result?.imported_count ?? 0;
+  const skipped = result?.skipped_count ?? 0;
+  if (count > 0) {
+    toast.success(
+      skipped > 0
+        ? `Đã import ${count} SSH hosts (bỏ qua ${skipped} host trùng/lỗi)`
+        : `Đã import ${count} SSH hosts`,
+    );
+  } else {
+    toast.info(`Không có SSH host mới được import (đã bỏ qua ${skipped})`);
+  }
+  recordAuditLog({
+    category: "vps",
+    severity: count > 0 ? "success" : "info",
+    action: "vps.import",
+    target: `${count} SSH hosts`,
+    summary: `Imported ${count} SSH hosts (${skipped} skipped)`,
+  });
+}
+
+function handleExportedServers(result: ServerExportResult) {
+  recordAuditLog({
+    category: "vps",
+    severity: "info",
+    action: "vps.export",
+    target: result.filename,
+    summary: `Exported ${result.server_count} SSH hosts (${result.format})`,
+  });
+}
+
 onMounted(() => {
   void loadServers();
 });
@@ -165,16 +201,41 @@ onMounted(() => {
           </CardDescription>
         </div>
 
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          class="h-8 px-3 text-xs font-mono border-primary/40 text-primary hover:bg-primary/15 cursor-pointer"
-          @click="showAddForm = !showAddForm"
-        >
-          <Plus class="w-3.5 h-3.5 mr-1" />
-          {{ showAddForm ? "Cancel" : "Add SSH Host" }}
-        </Button>
+        <div class="flex items-center gap-2 shrink-0">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="vps-import-btn"
+            class="h-8 px-3 text-xs font-mono border-border hover:border-primary/40 hover:text-primary cursor-pointer"
+            @click="importDialogOpen = true"
+          >
+            <Upload class="w-3.5 h-3.5 mr-1.5" />
+            Import
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="vps-export-btn"
+            :disabled="servers.length === 0"
+            class="h-8 px-3 text-xs font-mono border-border hover:border-primary/40 hover:text-primary cursor-pointer"
+            @click="exportDialogOpen = true"
+          >
+            <Download class="w-3.5 h-3.5 mr-1.5" />
+            Export
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            class="h-8 px-3 text-xs font-mono border-primary/40 text-primary hover:bg-primary/15 cursor-pointer"
+            @click="showAddForm = !showAddForm"
+          >
+            <Plus class="w-3.5 h-3.5 mr-1" />
+            {{ showAddForm ? "Cancel" : "Add SSH Host" }}
+          </Button>
+        </div>
       </CardHeader>
 
       <CardContent class="p-5 space-y-3">
@@ -279,7 +340,7 @@ onMounted(() => {
           class="p-4 rounded-xl bg-[#060A14]/75 border border-border hover:border-primary/30 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div class="space-y-1 min-w-0">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <span
                 :class="[
                   'w-2.5 h-2.5 rounded-full shrink-0',
@@ -292,6 +353,14 @@ onMounted(() => {
               </Badge>
               <Badge variant="outline" class="font-mono text-[10px] border-border text-primary">
                 {{ srv.auth_type }}
+              </Badge>
+              <Badge
+                v-for="tag in (srv.tags || '').split(',').map((t) => t.trim()).filter(Boolean)"
+                :key="tag"
+                variant="outline"
+                class="font-mono text-[10px] border-primary/30 bg-primary/10 text-primary/90"
+              >
+                {{ tag }}
               </Badge>
             </div>
             <div class="font-mono text-xs text-muted-foreground pl-4">
@@ -338,5 +407,16 @@ onMounted(() => {
         </div>
       </CardContent>
     </Card>
+
+    <ImportServersDialog
+      v-model:open="importDialogOpen"
+      @imported="handleImportedServers"
+    />
+
+    <ExportServersDialog
+      v-model:open="exportDialogOpen"
+      :servers="servers"
+      @exported="handleExportedServers"
+    />
   </div>
 </template>

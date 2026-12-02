@@ -179,6 +179,24 @@ func (s *DevToolService) DeleteServer(id string) error {
 	return s.serverSvc.DeleteServer(ctx, id)
 }
 
+func (s *DevToolService) PreviewImportServers(req domain.ServerImportPreviewRequest) (domain.ServerImportPreviewResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "PreviewImportServers")
+	defer span.End()
+	return s.serverSvc.PreviewImportServers(ctx, req)
+}
+
+func (s *DevToolService) ImportServers(req domain.ServerImportRequest) (domain.ServerImportResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ImportServers")
+	defer span.End()
+	return s.serverSvc.ImportServers(ctx, req)
+}
+
+func (s *DevToolService) ExportServers(req domain.ServerExportRequest) (domain.ServerExportResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ExportServers")
+	defer span.End()
+	return s.serverSvc.ExportServers(ctx, req)
+}
+
 // --- System Metrics ---
 
 func (s *DevToolService) GetSystemStats() (domain.SystemStats, error) {

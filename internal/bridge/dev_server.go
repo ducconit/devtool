@@ -39,6 +39,7 @@ const (
 	MethodExecManagedServiceCommand  uint32 = 2704796100
 	MethodExecuteQuery               uint32 = 4292989999
 	MethodExportDatabase             uint32 = 1990554757
+	MethodExportServers              uint32 = 55048560
 	MethodFetchTableRecords          uint32 = 952767212
 	MethodGetAllSettings             uint32 = 1723319160
 	MethodGetContainerEngineInfo     uint32 = 3183772655
@@ -55,6 +56,7 @@ const (
 	MethodGetUpdateSettings          uint32 = 255026354
 	MethodGetUpdateStatus            uint32 = 1245191753
 	MethodImportDatabase             uint32 = 472789810
+	MethodImportServers              uint32 = 587751677
 	MethodInsertTableRow             uint32 = 3434654539
 	MethodInspectProjectDirectory    uint32 = 1868042070
 	MethodListAgents                 uint32 = 1012265264
@@ -72,6 +74,7 @@ const (
 	MethodMarkNotificationAsRead     uint32 = 3357808448
 	MethodPickProjectDirectory       uint32 = 2999458843
 	MethodPingServer                 uint32 = 39678949
+	MethodPreviewImportServers       uint32 = 3448106609
 	MethodResetManagedService        uint32 = 3228329653
 	MethodRestartManagedService      uint32 = 2808305317
 	MethodSaveDatabaseConnection     uint32 = 2245683478
@@ -675,6 +678,24 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 
 	case MethodApplyUpdate:
 		resp, err = s.bridge.ApplyUpdate()
+
+	case MethodPreviewImportServers:
+		var req domain.ServerImportPreviewRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.PreviewImportServers(req)
+		}
+
+	case MethodImportServers:
+		var req domain.ServerImportRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.ImportServers(req)
+		}
+
+	case MethodExportServers:
+		var req domain.ServerExportRequest
+		if err = parseArgs(argsRaw, &req); err == nil {
+			resp, err = s.bridge.ExportServers(req)
+		}
 
 	default:
 		http.Error(w, fmt.Sprintf("unsupported methodID %d", methodID), http.StatusBadRequest)
