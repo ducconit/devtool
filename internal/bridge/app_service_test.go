@@ -39,6 +39,7 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 
 	mockNotifier := service.NewMockDesktopNotifier()
 	notifSvc := service.NewNotificationService(repo, repo, mockNotifier, nil)
+	updateSvc := service.NewUpdateService(repo, notifSvc, nil)
 
 	bridgeSvc := bridge.NewDevToolService(
 		agentSvc,
@@ -51,6 +52,7 @@ func TestDevToolBridgeService_FullWorkflow(t *testing.T) {
 		notifSvc,
 		managedSvc,
 		dbClientSvc,
+		updateSvc,
 	)
 
 	// 1. Agents RPC

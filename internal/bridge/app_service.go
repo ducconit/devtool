@@ -23,6 +23,7 @@ type DevToolService struct {
 	notifSvc    service.NotificationService
 	managedSvc  service.ManagedServiceService
 	dbClientSvc service.DatabaseClientService
+	updateSvc   service.UpdateService
 }
 
 // NewDevToolService creates a new instance of DevToolService with injected service interfaces.
@@ -37,6 +38,7 @@ func NewDevToolService(
 	notifSvc service.NotificationService,
 	managedSvc service.ManagedServiceService,
 	dbClientSvc service.DatabaseClientService,
+	updateSvc service.UpdateService,
 ) *DevToolService {
 	return &DevToolService{
 		agentSvc:    agentSvc,
@@ -49,6 +51,7 @@ func NewDevToolService(
 		notifSvc:    notifSvc,
 		managedSvc:  managedSvc,
 		dbClientSvc: dbClientSvc,
+		updateSvc:   updateSvc,
 	}
 }
 
@@ -524,4 +527,36 @@ func (s *DevToolService) ImportDatabase(req domain.DatabaseImportRequest) (domai
 	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ImportDatabase")
 	defer span.End()
 	return s.dbClientSvc.ImportDatabase(ctx, req)
+}
+
+// --- Application Updates ---
+
+func (s *DevToolService) GetUpdateSettings() (domain.UpdateSettings, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetUpdateSettings")
+	defer span.End()
+	return s.updateSvc.GetUpdateSettings(ctx)
+}
+
+func (s *DevToolService) UpdateUpdateSettings(cfg domain.UpdateSettings) (domain.UpdateSettings, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "UpdateUpdateSettings")
+	defer span.End()
+	return s.updateSvc.UpdateUpdateSettings(ctx, cfg)
+}
+
+func (s *DevToolService) GetUpdateStatus() (domain.UpdateStatus, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetUpdateStatus")
+	defer span.End()
+	return s.updateSvc.GetUpdateStatus(ctx)
+}
+
+func (s *DevToolService) CheckForUpdates() (domain.UpdateCheckResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CheckForUpdates")
+	defer span.End()
+	return s.updateSvc.CheckForUpdates(ctx, true)
+}
+
+func (s *DevToolService) ApplyUpdate() (domain.UpdateApplyResult, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ApplyUpdate")
+	defer span.End()
+	return s.updateSvc.ApplyUpdate(ctx)
 }

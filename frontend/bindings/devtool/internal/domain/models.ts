@@ -658,3 +658,56 @@ export interface TelemetryInfo {
     "pyroscope_server": string;
     "pprof_addr": string;
 }
+
+/**
+ * UpdateApplyResult reports the outcome of downloading and installing an update binary.
+ */
+export interface UpdateApplyResult {
+    "success": boolean;
+    "previous_version": string;
+    "new_version": string;
+    "binary_path": string;
+    "restart_required": boolean;
+    "message": string;
+}
+
+/**
+ * UpdateCheckResult captures the latest release metadata compared against CurrentVersion.
+ */
+export interface UpdateCheckResult {
+    "current_version": string;
+    "latest_version": string;
+    "update_available": boolean;
+    "release_name": string;
+    "release_notes": string;
+    "release_url": string;
+    "published_at": string;
+    "asset_name": string;
+    "asset_url": string;
+    "asset_size": number;
+    "checksum_url"?: string;
+    "checked_at": string;
+}
+
+/**
+ * UpdateSettings stores user preferences for automatic update checking and self-updating.
+ */
+export interface UpdateSettings {
+    "auto_check": boolean;
+    "auto_update": boolean;
+    "check_interval_hours": number;
+    "include_prerelease": boolean;
+}
+
+/**
+ * UpdateStatus represents live updater progress and the most recent check metadata.
+ */
+export interface UpdateStatus {
+    "state": string;
+    "current_version": string;
+    "progress_percent": number;
+    "message": string;
+    "last_error"?: string;
+    "last_checked_at"?: string;
+    "latest"?: UpdateCheckResult | null;
+}

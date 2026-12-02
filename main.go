@@ -55,6 +55,15 @@ func (w *wailsNotificationBroadcaster) BroadcastNotification(n domain.Notificati
 	}
 }
 
+func (w *wailsNotificationBroadcaster) BroadcastUpdateStatus(status domain.UpdateStatus) {
+	w.mu.Lock()
+	app := w.app
+	w.mu.Unlock()
+	if app != nil {
+		app.Event.Emit("update:status", status)
+	}
+}
+
 func main() {
 	// 1. Initialize Telemetry (OpenTelemetry tracing, Pyroscope profiling, net/http/pprof)
 	// By default, ALL telemetry is DISABLED (Privacy by default).
@@ -101,6 +110,7 @@ func main() {
 	broadcaster := &wailsNotificationBroadcaster{}
 	desktopNotifier := service.NewOSDesktopNotifier(iconPath)
 	notifSvc := service.NewNotificationService(repo, repo, desktopNotifier, broadcaster)
+	updateSvc := service.NewUpdateService(repo, notifSvc, broadcaster)
 
 	devToolBridge := bridge.NewDevToolService(
 		agentSvc,
@@ -113,6 +123,7 @@ func main() {
 		notifSvc,
 		managedSvc,
 		dbClientSvc,
+		updateSvc,
 	)
 
 	// Start Dev Bridge Server on 127.0.0.1:9246 so that browsers opening http://localhost:9245
@@ -151,6 +162,7 @@ func main() {
 			},
 		},
 		OnShutdown: func() {
+			updateSvc.StopBackgroundChecker()
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			_ = managedSvc.ShutdownProxies(shutdownCtx)
@@ -164,6 +176,7 @@ func main() {
 		},
 	})
 	broadcaster.SetApp(app)
+	updateSvc.StartBackgroundChecker(context.Background())
 
 	// Create main window (frameless desktop window with custom tabs & sidebars)
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{

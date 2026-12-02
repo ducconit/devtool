@@ -15,6 +15,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as domain$0 from "../domain/models.js";
 
+export function ApplyUpdate(): $CancellablePromise<domain$0.UpdateApplyResult> {
+    return $Call.ByID(1755795371);
+}
+
+export function CheckForUpdates(): $CancellablePromise<domain$0.UpdateCheckResult> {
+    return $Call.ByID(2399158705);
+}
+
 export function ClearAllNotifications(): $CancellablePromise<void> {
     return $Call.ByID(2032426986);
 }
@@ -145,6 +153,14 @@ export function GetTelemetryInfo(): $CancellablePromise<domain$0.TelemetryInfo> 
 
 export function GetUnreadNotificationCount(): $CancellablePromise<number> {
     return $Call.ByID(1073380197);
+}
+
+export function GetUpdateSettings(): $CancellablePromise<domain$0.UpdateSettings> {
+    return $Call.ByID(255026354);
+}
+
+export function GetUpdateStatus(): $CancellablePromise<domain$0.UpdateStatus> {
+    return $Call.ByID(1245191753);
 }
 
 export function ImportDatabase(req: domain$0.DatabaseImportRequest): $CancellablePromise<domain$0.DatabaseImportResult> {
@@ -305,4 +321,8 @@ export function UpdateSockudoApp(app: domain$0.SockudoApp): $CancellablePromise<
 
 export function UpdateTableRow(req: domain$0.DatabaseRowMutationRequest): $CancellablePromise<number> {
     return $Call.ByID(428660299, req);
+}
+
+export function UpdateUpdateSettings(cfg: domain$0.UpdateSettings): $CancellablePromise<domain$0.UpdateSettings> {
+    return $Call.ByID(3356418679, cfg);
 }

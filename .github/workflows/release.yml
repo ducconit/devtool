@@ -95,7 +95,8 @@ jobs:
         if: matrix.platform.goos == 'linux'
         run: |
           mkdir -p bin
-          CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -tags production -trimpath -ldflags="-w -s" -o bin/devtool .
+          APP_VER="${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}"
+          CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -tags production -trimpath -ldflags="-w -s -X devtool/internal/domain.AppVersion=${APP_VER#v}" -o bin/devtool .
           tar -czvf ${{ matrix.platform.archive }} -C bin devtool
 
       # --- Windows Build ---
@@ -104,8 +105,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path bin
+          $rawVer = "${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}"
+          $appVer = $rawVer.TrimStart('v')
           wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
-          go build -tags production -trimpath -ldflags="-w -s -H windowsgui" -o bin/devtool.exe .
+          go build -tags production -trimpath -ldflags="-w -s -H windowsgui -X devtool/internal/domain.AppVersion=$appVer" -o bin/devtool.exe .
           Compress-Archive -Path bin/devtool.exe -DestinationPath ${{ matrix.platform.archive }}
 
       # --- macOS Build ---
@@ -113,7 +116,8 @@ jobs:
         if: matrix.platform.goos == 'darwin'
         run: |
           mkdir -p bin
-          CGO_ENABLED=1 GOOS=darwin GOARCH=${{ matrix.platform.goarch }} go build -tags production -trimpath -ldflags="-w -s" -o bin/devtool .
+          APP_VER="${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}"
+          CGO_ENABLED=1 GOOS=darwin GOARCH=${{ matrix.platform.goarch }} go build -tags production -trimpath -ldflags="-w -s -X devtool/internal/domain.AppVersion=${APP_VER#v}" -o bin/devtool .
           tar -czvf ${{ matrix.platform.archive }} -C bin devtool
 
       - name: Upload Build Archive

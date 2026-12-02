@@ -1528,4 +1528,150 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     await expect(auditList).toContainText("project.update");
     await expect(auditList).toContainText("project.delete");
   });
+
+  test("19. App Updates Settings: configure auto-check/auto-update, check for updates, show status badge, and apply self-update", async ({ page }) => {
+    let savedSettings = {
+      auto_check: true,
+      auto_update: false,
+      check_interval_hours: 6,
+      include_prerelease: false,
+    };
+    let currentStatus: {
+      state: string;
+      current_version: string;
+      progress_percent: number;
+      message: string;
+      last_checked_at?: string;
+      latest?: {
+        current_version: string;
+        latest_version: string;
+        update_available: boolean;
+        release_name: string;
+        release_notes: string;
+        release_url: string;
+        published_at: string;
+        asset_name: string;
+        asset_url: string;
+        asset_size: number;
+        checked_at: string;
+      };
+    } = {
+      state: "idle",
+      current_version: "0.1.0",
+      progress_percent: 0,
+      message: "Sẵn sàng kiểm tra cập nhật",
+    };
+
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        args?: { methodID?: number; args?: unknown[] };
+      };
+      const methodID = payload?.args?.methodID;
+
+      // GetUpdateSettings
+      if (methodID === 255026354) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(savedSettings),
+        });
+      }
+      // UpdateUpdateSettings
+      if (methodID === 3356418679) {
+        const next = payload?.args?.args?.[0] as typeof savedSettings | undefined;
+        if (next) savedSettings = next;
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(savedSettings),
+        });
+      }
+      // GetUpdateStatus
+      if (methodID === 1245191753) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(currentStatus),
+        });
+      }
+      // CheckForUpdates
+      if (methodID === 2399158705) {
+        const latest = {
+          current_version: "0.1.0",
+          latest_version: "0.2.0",
+          update_available: true,
+          release_name: "DevTool v0.2.0",
+          release_notes: "- Self-update with SHA-256 verification\n- Auto update checker",
+          release_url: "https://github.com/ducconit/devtool/releases/tag/v0.2.0",
+          published_at: "2026-12-03T10:00:00Z",
+          asset_name: "devtool-linux-amd64.tar.gz",
+          asset_url: "https://github.com/ducconit/devtool/releases/download/v0.2.0/devtool-linux-amd64.tar.gz",
+          asset_size: 25 * 1024 * 1024,
+          checked_at: "2026-12-03T10:05:00Z",
+        };
+        currentStatus = {
+          state: "available",
+          current_version: "0.1.0",
+          progress_percent: 0,
+          message: "Có bản cập nhật mới: v0.2.0",
+          last_checked_at: latest.checked_at,
+          latest,
+        };
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(latest),
+        });
+      }
+      // ApplyUpdate
+      if (methodID === 1755795371) {
+        currentStatus = {
+          ...currentStatus,
+          state: "applied",
+          progress_percent: 100,
+          message: "Đã cập nhật lên DevTool v0.2.0. Khởi động lại ứng dụng để sử dụng.",
+        };
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            previous_version: "0.1.0",
+            new_version: "0.2.0",
+            binary_path: "/usr/local/bin/devtool",
+            restart_required: true,
+            message: currentStatus.message,
+          }),
+        });
+      }
+
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+
+    // Open System Settings -> Updates tab
+    await page.getByTestId("header-settings-btn").click();
+    await page.getByTestId("settings-tab-updates").click();
+    await expect(page.getByTestId("update-settings-tab")).toBeVisible();
+    await expect(page.getByTestId("update-current-version")).toContainText("v0.1.0");
+
+    // Toggle auto_update and select 12h interval
+    await page.getByTestId("update-auto-update-toggle").click();
+    await expect(page.getByTestId("update-auto-update-toggle")).toContainText("Đang Bật");
+    await page.getByTestId("update-interval-12").click();
+    expect(savedSettings.auto_update).toBe(true);
+    expect(savedSettings.check_interval_hours).toBe(12);
+
+    // Check for updates -> release details + bottom status bar badge become visible
+    await page.getByTestId("update-check-now-btn").click();
+    await expect(page.getByTestId("update-release-details")).toContainText("DevTool v0.2.0");
+    await expect(page.getByTestId("update-release-details")).toContainText("Self-update with SHA-256 verification");
+    await expect(page.getByTestId("status-bar-update-badge")).toContainText("Cập nhật v0.2.0");
+
+    // Click apply update -> restart required banner shown
+    await page.getByTestId("update-apply-now-btn").click();
+    await expect(page.getByTestId("update-restart-banner")).toBeVisible();
+    await expect(page.getByTestId("status-bar-update-badge")).toContainText("Khởi động lại");
+  });
 });

@@ -11,6 +11,7 @@ import {
   PanelRight,
   Lock,
   Trash2,
+  Download,
 } from "lucide-vue-next";
 import { Toaster, toast } from "vue-sonner";
 import { Window, Events } from "@wailsio/runtime";
@@ -44,8 +45,10 @@ import RightSidebar from "./components/RightSidebar.vue";
 import StatusBarSystemMenu from "./components/workspace/StatusBarSystemMenu.vue";
 import GlobalSearchDialog from "./components/GlobalSearchDialog.vue";
 import SettingsView from "./components/SettingsView.vue";
+import type { SettingsTabId } from "./components/settings/types";
 import NotificationBellPopover from "./components/NotificationBellPopover.vue";
-import type { DatabaseConnection } from "../bindings/devtool/internal/domain/models";
+import { GetUpdateStatus } from "../bindings/devtool/internal/bridge/devtoolservice";
+import type { DatabaseConnection, UpdateStatus } from "../bindings/devtool/internal/domain/models";
 
 const appVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "v0.1.0";
 const buildDate = typeof __BUILD_DATE__ !== "undefined" ? __BUILD_DATE__ : "2026.12.01";
@@ -91,7 +94,30 @@ const dbDialogOpen = ref(false);
 const editingDbConn = ref<DatabaseConnection | null>(null);
 
 const notifBellRef = ref<InstanceType<typeof NotificationBellPopover> | null>(null);
+const updateStatus = ref<UpdateStatus | null>(null);
+const settingsInitialTab = ref<SettingsTabId | undefined>(undefined);
 let unwatchNotifEvent: (() => void) | null = null;
+let unwatchUpdateEvent: (() => void) | null = null;
+
+function handleUpdateStatusChanged(next: UpdateStatus) {
+  updateStatus.value = next;
+}
+
+function openSettingsTab(tab?: SettingsTabId) {
+  settingsInitialTab.value = tab;
+  setToolTab("settings");
+}
+
+async function hydrateUpdateStatus() {
+  try {
+    const st = await GetUpdateStatus();
+    if (st && typeof st.state === "string") {
+      updateStatus.value = st;
+    }
+  } catch {
+    // Safe fallback outside Wails runtime / dev bridge
+  }
+}
 
 const toolTabs: { id: Exclude<WorkspaceToolTab, "settings" | "service-detail" | "database-studio" | "services" | "dsn">; label: string }[] = [
   { id: "workspace", label: "Workspace" },
@@ -155,7 +181,7 @@ function handleSearchAction(actionId: string) {
       handleOpenAddProject();
       break;
     case "open-settings":
-      setToolTab("settings");
+      openSettingsTab();
       break;
   }
 }
@@ -248,7 +274,7 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
     rightOpen.value = !rightOpen.value;
   } else if (e.key === "," || e.key === "<") {
     e.preventDefault();
-    setToolTab("settings");
+    openSettingsTab();
   } else if (key >= "1" && key <= String(toolTabs.length)) {
     e.preventDefault();
     const target = toolTabs[Number(key) - 1];
@@ -261,6 +287,7 @@ onMounted(() => {
   void hydrateSystemStats();
   void hydrateManagedServices();
   void hydrateDatabaseConnections();
+  void hydrateUpdateStatus();
 
   try {
     if (typeof Events?.On === "function") {
@@ -300,9 +327,14 @@ onMounted(() => {
           });
         }
       });
+      unwatchUpdateEvent = Events.On("update:status", (ev: any) => {
+        if (ev?.data && typeof ev.data.state === "string") {
+          updateStatus.value = ev.data as UpdateStatus;
+        }
+      });
     }
   } catch (err) {
-    console.warn("Wails Events.On notification:new listener not available:", err);
+    console.warn("Wails Events.On listeners not available:", err);
   }
 });
 
@@ -310,6 +342,9 @@ onUnmounted(() => {
   window.removeEventListener("keydown", handleGlobalKeyDown);
   if (unwatchNotifEvent) {
     unwatchNotifEvent();
+  }
+  if (unwatchUpdateEvent) {
+    unwatchUpdateEvent();
   }
 });
 
@@ -547,7 +582,7 @@ function handleClose() {
                   ? 'bg-primary/20 text-primary border-primary/40 shadow-2xs'
                   : 'border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60'
               ]"
-              @click="setToolTab('settings')"
+              @click="openSettingsTab()"
               title="Cài Đặt Hệ Thống (Ctrl+,)"
             >
               <Settings class="w-3.5 h-3.5" />
@@ -599,11 +634,13 @@ function handleClose() {
             <component
               :is="activeViewComponent"
               :key="activeToolTab === 'service-detail' ? `svc:${activeGlobalServiceId}` : activeToolTab === 'database-studio' ? `db:${activeDatabaseId}` : `${activeProjectId}:${activeToolTab}`"
+              :initial-sub-tab="activeToolTab === 'settings' ? settingsInitialTab : undefined"
               @edit-connection="handleEditDatabase"
               @open-add-project="handleOpenAddProject"
               @edit-project="handleEditProject"
               @delete-project="handleRequestDeleteProject"
               @open-add-database="handleOpenAddDatabase"
+              @update-status-changed="handleUpdateStatusChanged"
             />
           </main>
 
@@ -627,13 +664,28 @@ function handleClose() {
         @open-inspector="rightOpen = true"
       />
 
-      <span data-testid="status-bar-build-info" class="flex items-center gap-1.5 shrink-0">
-        <span class="text-primary font-semibold">{{ appVersion }}</span>
-        <span>•</span>
-        <span>{{ buildDate }}</span>
-        <span>•</span>
-        <span>{{ buildHash }}</span>
-      </span>
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button
+          v-if="updateStatus?.latest?.update_available || updateStatus?.state === 'applied'"
+          type="button"
+          data-testid="status-bar-update-badge"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25 text-[10px] font-mono transition-colors cursor-pointer"
+          :title="updateStatus?.message || 'Cập nhật ứng dụng'"
+          @click="openSettingsTab('updates')"
+        >
+          <Download class="w-2.5 h-2.5" />
+          <span v-if="updateStatus?.state === 'applied'">Khởi động lại</span>
+          <span v-else>Cập nhật v{{ updateStatus?.latest?.latest_version }}</span>
+        </button>
+
+        <span data-testid="status-bar-build-info" class="flex items-center gap-1.5 shrink-0">
+          <span class="text-primary font-semibold">{{ appVersion }}</span>
+          <span>•</span>
+          <span>{{ buildDate }}</span>
+          <span>•</span>
+          <span>{{ buildHash }}</span>
+        </span>
+      </div>
     </footer>
 
     <!-- Modals & Notifications -->

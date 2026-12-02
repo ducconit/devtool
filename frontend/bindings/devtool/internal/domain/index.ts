@@ -40,5 +40,9 @@ export type {
     SockudoTriggerRequest,
     SockudoTriggerResult,
     SystemStats,
-    TelemetryInfo
+    TelemetryInfo,
+    UpdateApplyResult,
+    UpdateCheckResult,
+    UpdateSettings,
+    UpdateStatus
 } from "./models.js";

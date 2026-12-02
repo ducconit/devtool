@@ -1,4 +1,4 @@
-export type SettingsTabId = "general" | "appearance" | "engine" | "telemetry" | "notifications";
+export type SettingsTabId = "general" | "appearance" | "engine" | "telemetry" | "notifications" | "updates";
 
 export interface SettingsTabItem {
   id: SettingsTabId;

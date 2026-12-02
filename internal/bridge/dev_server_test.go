@@ -25,6 +25,7 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	mockSettingsSvc := mocksvc.NewMockSettingsService(t)
 	mockManagedSvc := mocksvc.NewMockManagedServiceService(t)
 	mockDBClientSvc := mocksvc.NewMockDatabaseClientService(t)
+	mockUpdateSvc := mocksvc.NewMockUpdateService(t)
 
 	// Mock expectations
 	expectedEngine := domain.ContainerEngineInfo{
@@ -175,6 +176,26 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 
 	mockDBClientSvc.On("TrustSSHHostKey", mock.Anything, "[bastion.prod.io]:22", "ssh-ed25519 AAAA").Return(nil).Once()
 
+	mockUpdateSvc.On("GetUpdateSettings", mock.Anything).Return(domain.UpdateSettings{
+		AutoCheck:          true,
+		AutoUpdate:         false,
+		CheckIntervalHours: 6,
+		IncludePrerelease:  false,
+	}, nil).Once()
+	mockUpdateSvc.On("UpdateUpdateSettings", mock.Anything, mock.MatchedBy(func(c domain.UpdateSettings) bool {
+		return c.AutoCheck && c.AutoUpdate && c.CheckIntervalHours == 12
+	})).Return(domain.UpdateSettings{
+		AutoCheck:          true,
+		AutoUpdate:         true,
+		CheckIntervalHours: 12,
+		IncludePrerelease:  false,
+	}, nil).Once()
+	mockUpdateSvc.On("CheckForUpdates", mock.Anything, true).Return(domain.UpdateCheckResult{
+		CurrentVersion:  "0.1.0",
+		LatestVersion:   "0.2.0",
+		UpdateAvailable: true,
+	}, nil).Once()
+
 	b := NewDevToolService(
 		mockAgentSvc,
 		mockDevOpsSvc,
@@ -186,6 +207,7 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		nil,
 		mockManagedSvc,
 		mockDBClientSvc,
+		mockUpdateSvc,
 	)
 
 	server := NewDevBridgeServer(b)
@@ -504,6 +526,46 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 	server.ServeHTTP(recResetSvc, reqResetSvc)
 	if recResetSvc.Code != http.StatusOK || !bytes.Contains(recResetSvc.Body.Bytes(), []byte("devtool-grafana")) {
 		t.Fatalf("expected status 200 and devtool-grafana for ResetManagedService, got %d: %s", recResetSvc.Code, recResetSvc.Body.String())
+	}
+
+	// Test Update RPC methods via DevBridgeServer
+	rpcBody.Args.CallID = "test-19"
+	rpcBody.Args.MethodID = MethodGetUpdateSettings
+	rpcBody.Args.Args = json.RawMessage("[]")
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqGetUpd := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqGetUpd.Host = "127.0.0.1:9246"
+	reqGetUpd.Header.Set("Content-Type", "application/json")
+	recGetUpd := httptest.NewRecorder()
+	server.ServeHTTP(recGetUpd, reqGetUpd)
+	if recGetUpd.Code != http.StatusOK || !bytes.Contains(recGetUpd.Body.Bytes(), []byte(`"check_interval_hours":6`)) {
+		t.Fatalf("expected status 200 for GetUpdateSettings, got %d: %s", recGetUpd.Code, recGetUpd.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-20"
+	rpcBody.Args.MethodID = MethodUpdateUpdateSettings
+	rpcBody.Args.Args = json.RawMessage(`[{"auto_check":true,"auto_update":true,"check_interval_hours":12,"include_prerelease":false}]`)
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqSaveUpd := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqSaveUpd.Host = "127.0.0.1:9246"
+	reqSaveUpd.Header.Set("Content-Type", "application/json")
+	recSaveUpd := httptest.NewRecorder()
+	server.ServeHTTP(recSaveUpd, reqSaveUpd)
+	if recSaveUpd.Code != http.StatusOK || !bytes.Contains(recSaveUpd.Body.Bytes(), []byte(`"auto_update":true`)) {
+		t.Fatalf("expected status 200 for UpdateUpdateSettings, got %d: %s", recSaveUpd.Code, recSaveUpd.Body.String())
+	}
+
+	rpcBody.Args.CallID = "test-21"
+	rpcBody.Args.MethodID = MethodCheckForUpdates
+	rpcBody.Args.Args = json.RawMessage("[]")
+	bodyBytes, _ = json.Marshal(rpcBody)
+	reqCheckUpd := httptest.NewRequest(http.MethodPost, "/wails/runtime", bytes.NewReader(bodyBytes))
+	reqCheckUpd.Host = "127.0.0.1:9246"
+	reqCheckUpd.Header.Set("Content-Type", "application/json")
+	recCheckUpd := httptest.NewRecorder()
+	server.ServeHTTP(recCheckUpd, reqCheckUpd)
+	if recCheckUpd.Code != http.StatusOK || !bytes.Contains(recCheckUpd.Body.Bytes(), []byte(`"latest_version":"0.2.0"`)) {
+		t.Fatalf("expected status 200 for CheckForUpdates, got %d: %s", recCheckUpd.Code, recCheckUpd.Body.String())
 	}
 }
 

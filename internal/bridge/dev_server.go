@@ -17,6 +17,8 @@ import (
 
 // Wails v3 Method IDs as generated in frontend bindings
 const (
+	MethodApplyUpdate                uint32 = 1755795371
+	MethodCheckForUpdates            uint32 = 2399158705
 	MethodClearAllNotifications      uint32 = 2032426986
 	MethodCreateAgent                uint32 = 28843867
 	MethodCreateDSN                  uint32 = 4013933755
@@ -50,6 +52,8 @@ const (
 	MethodGetTableSchema             uint32 = 3535749525
 	MethodGetTelemetryInfo           uint32 = 1565620029
 	MethodGetUnreadNotificationCount uint32 = 1073380197
+	MethodGetUpdateSettings          uint32 = 255026354
+	MethodGetUpdateStatus            uint32 = 1245191753
 	MethodImportDatabase             uint32 = 472789810
 	MethodInsertTableRow             uint32 = 3434654539
 	MethodInspectProjectDirectory    uint32 = 1868042070
@@ -90,6 +94,7 @@ const (
 	MethodUpdateNotificationSettings uint32 = 352277105
 	MethodUpdateSockudoApp           uint32 = 2164450466
 	MethodUpdateTableRow             uint32 = 428660299
+	MethodUpdateUpdateSettings       uint32 = 3356418679
 )
 
 // DevBridgeServer exposes an HTTP bridge on localhost for web browsers to access real Go data
@@ -652,6 +657,24 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 		if err = parseArgs(argsRaw, &req); err == nil {
 			resp, err = s.bridge.ImportDatabase(req)
 		}
+
+	case MethodGetUpdateSettings:
+		resp, err = s.bridge.GetUpdateSettings()
+
+	case MethodUpdateUpdateSettings:
+		var cfg domain.UpdateSettings
+		if err = parseArgs(argsRaw, &cfg); err == nil {
+			resp, err = s.bridge.UpdateUpdateSettings(cfg)
+		}
+
+	case MethodGetUpdateStatus:
+		resp, err = s.bridge.GetUpdateStatus()
+
+	case MethodCheckForUpdates:
+		resp, err = s.bridge.CheckForUpdates()
+
+	case MethodApplyUpdate:
+		resp, err = s.bridge.ApplyUpdate()
 
 	default:
 		http.Error(w, fmt.Sprintf("unsupported methodID %d", methodID), http.StatusBadRequest)

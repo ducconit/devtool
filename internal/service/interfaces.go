@@ -221,3 +221,19 @@ type DatabaseClientService interface {
 	ImportDatabase(ctx context.Context, req domain.DatabaseImportRequest) (domain.DatabaseImportResult, error)
 	CloseAll(ctx context.Context) error
 }
+
+// UpdateEventBroadcaster abstracts emitting real-time updater state changes to the frontend.
+type UpdateEventBroadcaster interface {
+	BroadcastUpdateStatus(status domain.UpdateStatus)
+}
+
+// UpdateService manages automatic update checks, update notifications, and self-update installation.
+type UpdateService interface {
+	GetUpdateSettings(ctx context.Context) (domain.UpdateSettings, error)
+	UpdateUpdateSettings(ctx context.Context, cfg domain.UpdateSettings) (domain.UpdateSettings, error)
+	GetUpdateStatus(ctx context.Context) (domain.UpdateStatus, error)
+	CheckForUpdates(ctx context.Context, notifyOnAvailable bool) (domain.UpdateCheckResult, error)
+	ApplyUpdate(ctx context.Context) (domain.UpdateApplyResult, error)
+	StartBackgroundChecker(ctx context.Context)
+	StopBackgroundChecker()
+}

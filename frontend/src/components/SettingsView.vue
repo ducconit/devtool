@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
-import { Settings, Sliders, Palette, Boxes, Activity, Bell } from "lucide-vue-next";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { Settings, Sliders, Palette, Boxes, Activity, Bell, Download } from "lucide-vue-next";
+import { Events } from "@wailsio/runtime";
 import { toast } from "vue-sonner";
 import {
   GetAllSettings,
@@ -15,12 +16,19 @@ import {
   GetNotificationSettings,
   UpdateNotificationSettings,
   SendTestNotification,
+  GetUpdateSettings,
+  UpdateUpdateSettings,
+  GetUpdateStatus,
+  CheckForUpdates,
+  ApplyUpdate,
 } from "../../bindings/devtool/internal/bridge/devtoolservice";
 import type {
   ContainerEngineInfo,
   TelemetryInfo,
   GeneralSettings as GeneralSettingsModel,
   NotificationSettings as NotificationSettingsModel,
+  UpdateSettings as UpdateSettingsModel,
+  UpdateStatus as UpdateStatusModel,
 } from "../../bindings/devtool/internal/domain/models";
 import type { SettingsTabId, SettingsTabItem } from "./settings/types";
 import { resolveFontCss } from "./settings/types";
@@ -29,11 +37,29 @@ import AppearanceSettings from "./settings/AppearanceSettings.vue";
 import EngineSettings from "./settings/EngineSettings.vue";
 import TelemetrySettings from "./settings/TelemetrySettings.vue";
 import NotificationSettings from "./settings/NotificationSettings.vue";
+import UpdateSettings from "./settings/UpdateSettings.vue";
+
+const props = defineProps<{
+  initialSubTab?: SettingsTabId;
+}>();
+
+const emit = defineEmits<{
+  (e: "update-status-changed", status: UpdateStatusModel): void;
+}>();
 
 // -----------------------------------------------------------------------------
 // 0. Vertical Tab Navigation State
 // -----------------------------------------------------------------------------
-const activeSubTab = ref<SettingsTabId>("general");
+const activeSubTab = ref<SettingsTabId>(props.initialSubTab ?? "general");
+
+watch(
+  () => props.initialSubTab,
+  (next) => {
+    if (next) {
+      activeSubTab.value = next;
+    }
+  },
+);
 
 const settingsTabs = computed<SettingsTabItem[]>(() => [
   {
@@ -65,6 +91,12 @@ const settingsTabs = computed<SettingsTabItem[]>(() => [
     label: "Thông Báo & Cảnh Báo",
     description: "Chuông báo, desktop push & webhook",
     icon: Bell,
+  },
+  {
+    id: "updates",
+    label: "Cập Nhật Ứng Dụng",
+    description: "Tự động kiểm tra, thông báo & nâng cấp",
+    icon: Download,
   },
 ]);
 
@@ -164,6 +196,140 @@ async function handleSendTestNotification(level: string) {
     toast.success("Đã phát thông báo thử nghiệm!");
   } catch (err) {
     notifyError("Lỗi khi gửi thông báo thử nghiệm", err);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 0.7. Auto-Update Settings & Status State
+// -----------------------------------------------------------------------------
+const appVersionFallback = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__.replace(/^v/i, "") : "0.1.0";
+const updateSettings = ref<UpdateSettingsModel>({
+  auto_check: true,
+  auto_update: false,
+  check_interval_hours: 6,
+  include_prerelease: false,
+});
+const updateStatus = ref<UpdateStatusModel>({
+  state: "idle",
+  current_version: appVersionFallback,
+  progress_percent: 0,
+  message: "Sẵn sàng kiểm tra cập nhật",
+});
+const isCheckingUpdates = ref(false);
+const isApplyingUpdate = ref(false);
+const isSavingUpdateSettings = ref(false);
+let unwatchUpdateStatusEvent: (() => void) | null = null;
+
+function setUpdateStatus(next: UpdateStatusModel) {
+  updateStatus.value = next;
+  emit("update-status-changed", next);
+}
+
+async function loadUpdateState() {
+  try {
+    const [cfg, st] = await Promise.all([GetUpdateSettings(), GetUpdateStatus()]);
+    if (cfg) updateSettings.value = cfg;
+    if (st && typeof st.state === "string") setUpdateStatus(st);
+  } catch (err) {
+    console.warn("Failed to load update settings/status:", err);
+  }
+}
+
+async function handleUpdateUpdateSettings(updated: UpdateSettingsModel) {
+  const prev = { ...updateSettings.value };
+  updateSettings.value = updated;
+  isSavingUpdateSettings.value = true;
+  try {
+    const saved = await UpdateUpdateSettings(updated);
+    if (saved) updateSettings.value = saved;
+    toast.success("Đã lưu cấu hình cập nhật");
+  } catch (err) {
+    if (!isWailsRuntimeAvailable()) {
+      toast.success("Đã lưu cấu hình cập nhật");
+      return;
+    }
+    updateSettings.value = prev;
+    notifyError("Không thể lưu cấu hình cập nhật", err);
+  } finally {
+    isSavingUpdateSettings.value = false;
+  }
+}
+
+async function handleCheckUpdatesNow() {
+  isCheckingUpdates.value = true;
+  setUpdateStatus({
+    ...updateStatus.value,
+    state: "checking",
+    last_error: "",
+    message: "Đang kiểm tra phiên bản mới...",
+  });
+  try {
+    const res = await CheckForUpdates();
+    if (res) {
+      const nextStatus: UpdateStatusModel = {
+        state: res.update_available ? "available" : "up_to_date",
+        current_version: res.current_version || updateStatus.value.current_version,
+        progress_percent: 0,
+        last_error: "",
+        last_checked_at: res.checked_at,
+        latest: res,
+        message: res.update_available
+          ? `Có bản cập nhật mới: v${res.latest_version}`
+          : `Bạn đang dùng phiên bản mới nhất (v${res.current_version || updateStatus.value.current_version})`,
+      };
+      setUpdateStatus(nextStatus);
+      if (res.update_available) {
+        toast.info(`Có bản cập nhật mới: DevTool v${res.latest_version}`);
+      } else {
+        toast.success("DevTool đang ở phiên bản mới nhất");
+      }
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Không thể kiểm tra cập nhật";
+    setUpdateStatus({
+      ...updateStatus.value,
+      state: "error",
+      last_error: msg,
+      message: "Không thể kiểm tra cập nhật",
+    });
+    notifyError("Lỗi khi kiểm tra cập nhật", err);
+  } finally {
+    isCheckingUpdates.value = false;
+  }
+}
+
+async function handleApplyUpdateNow() {
+  isApplyingUpdate.value = true;
+  setUpdateStatus({
+    ...updateStatus.value,
+    state: "applying",
+    progress_percent: 85,
+    last_error: "",
+    message: "Đang tải và cài đặt bản cập nhật...",
+  });
+  try {
+    const res = await ApplyUpdate();
+    if (res && res.success) {
+      setUpdateStatus({
+        ...updateStatus.value,
+        state: "applied",
+        progress_percent: 100,
+        last_error: "",
+        message: res.message || `Đã cập nhật lên DevTool v${res.new_version}. Khởi động lại để sử dụng.`,
+      });
+      toast.success(res.message || "Đã cập nhật thành công!");
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Cập nhật thất bại";
+    setUpdateStatus({
+      ...updateStatus.value,
+      state: "error",
+      last_error: msg,
+      message: "Cập nhật thất bại",
+    });
+    notifyError("Lỗi khi cài đặt bản cập nhật", err);
+  } finally {
+    isApplyingUpdate.value = false;
   }
 }
 
@@ -441,10 +607,29 @@ onMounted(async () => {
   await Promise.allSettled([
     loadGeneralSettings(),
     loadNotificationSettings(),
+    loadUpdateState(),
     loadEngineInfo(),
     loadTelemetryInfo(),
     loadSystemFonts(),
   ]);
+
+  try {
+    if (typeof Events?.On === "function") {
+      unwatchUpdateStatusEvent = Events.On("update:status", (ev: any) => {
+        if (ev?.data && typeof ev.data.state === "string") {
+          setUpdateStatus(ev.data as UpdateStatusModel);
+        }
+      });
+    }
+  } catch {
+    // Ignore when running outside Wails WebView
+  }
+});
+
+onUnmounted(() => {
+  if (unwatchUpdateStatusEvent) {
+    unwatchUpdateStatusEvent();
+  }
 });
 </script>
 
@@ -524,6 +709,12 @@ onMounted(async () => {
               >
                 {{ telemetryInfo.is_production_build ? 'Offline' : 'Dev' }}
               </span>
+              <span
+                v-else-if="tab.id === 'updates' && updateStatus.latest?.update_available"
+                class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35"
+              >
+                Mới
+              </span>
             </div>
             <p class="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
               {{ tab.description }}
@@ -591,6 +782,20 @@ onMounted(async () => {
             :saving="isSavingNotifications"
             @update="handleUpdateNotificationSettings"
             @send-test="handleSendTestNotification"
+          />
+        </div>
+
+        <!-- 5. Cập Nhật Ứng Dụng (Auto-Update) -->
+        <div v-show="activeSubTab === 'updates'">
+          <UpdateSettings
+            :settings="updateSettings"
+            :status="updateStatus"
+            :checking="isCheckingUpdates"
+            :applying="isApplyingUpdate"
+            :saving="isSavingUpdateSettings"
+            @update-settings="handleUpdateUpdateSettings"
+            @check-now="handleCheckUpdatesNow"
+            @apply-now="handleApplyUpdateNow"
           />
         </div>
       </div>
