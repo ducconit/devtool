@@ -9,54 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Planned
-- Terminal emulation inside the AI Agents Manager with full PTY support.
-- Built-in Traefik/Caddy reverse proxy integration for automated local SSL termination (`https://*.test`).
-- Secret key encryption with AES-GCM for the DSN Credentials Vault.
-- System tray integration with quick-access menu and background daemon mode.
-
 ---
 
-## [0.1.0] - 2026-11-05
+## [0.1.0] - 2026-12-02
 
 ### Added
 
-#### Core Architecture & Platform
-- **Native Desktop Foundation**: Engineered on Wails v3 Alpha with Go 1.27 and embedded assets. Single standalone binary distribution (~25MB) with instant startup.
-- **Pure-Go SQLite Engine**: Zero CGO SQLite persistence powered by `modernc.org/sqlite` in WAL mode (`journal_mode=WAL`, `busy_timeout=5000ms`, `foreign_keys=1`) with automated Goose v3 migrations (`00001_init_schema.sql`).
-- **Clean Architecture & DIP**: Bridge layer (`internal/bridge`) depends strictly on service interfaces, and services depend on consumer-side repository interfaces (`internal/db.Querier`).
-- **Zero-Cloud & 100% Local Privacy**: Zero external cloud or VPS accounts required; all user data, credentials, and configuration reside in `~/.devtool/devtool.db`.
+#### Core Architecture & Persistence
+- **Wails v3 Desktop & Standalone CLI**: Built with Go `1.27` and Wails `v3.1.0` (`devtool`), sharing a pure-Go SQLite WAL database (`~/.devtool/devtool.db`) with `devtool-cli` via `modernc.org/sqlite`, `sqlc`, and embedded Goose v3 migrations.
+- **Clean Architecture & Strict DIP**: Bridge layer (`internal/bridge`) depends strictly on service interfaces (`internal/service`), backed by repository abstractions (`internal/repository`) and TypeScript Wails bindings (`frontend/bindings`).
+- **Local-First Privacy**: Telemetry and profiling remain opt-in and compiled out in `-tags production` builds.
 
-#### Frontend & UI/UX
-- **Vue 3.6 Vapor Mode**: High-performance UI without Virtual DOM overhead, reducing memory footprint by ~50% with near-instant reactive DOM updates.
-- **Modern Styling System**: Dracula-inspired dark theme with Tailwind CSS v4, custom theme variables, and shadcn-vue (Reka UI) components.
-- **Flexible 3-Column Desktop Layout**:
-  - Collapsible Left Sidebar featuring the official glowing squircle LD monogram, bottom collapse toggle, and global `Ctrl+B` / `Cmd+B` keyboard shortcut.
-  - Multi-tab browser-style Center Workspace with persistent tab history.
-  - Collapsible Right Inspector panel for contextual entity inspection and quick actions.
-- **Dynamic Build Metadata in Footer**: Replaced static database label with dynamic version, build date, and git commit hash (`v0.1.0 - 2026.11.05 / 8614dae`).
+#### Project-Centric Isolated Workspaces
+- **2-Group Sidebar & Workspace Overview**: Resizable and collapsible left sidebar (`200px`–`360px`) grouping Projects, Database Connections, and Managed Workstation Services, with pin/filter/sort controls and per-project isolation.
+- **Create, Edit & Delete Flows**: Quick Create (`~/workspace/<slug>`) and Existing Folder modes with automatic `devtool.yml` / `devtool.yaml` parsing, metadata editing modal, and safe delete confirmation dialog (preserving source folders on disk).
+- **Automatic Project Inspection**: Detects `.git` branch conditionally (hidden when no `.git`), scans project languages (`Go`, `TypeScript`, `Vue`, `PHP`, `Python`, etc.), and auto-detects frameworks (`Laravel`, `Vue.js`, `React`, `Next.js`, `Nuxt.js`, `NestJS`, `Express`, `Medusa.js`, `Wails`, `FastAPI`, `Vite`, etc.), including monorepo layouts and manual `Re-scan`.
+- **Context-Aware Header & Activity Log**: Minimal 44px context header (`Workspace`, `VPS / SSH`, `Activity Log`), Global Command Search (`Ctrl+K`), System Status Menu, Notifications Bell, and persistent Activity & Audit Log with search/severity/scope filters and JSON export.
 
-#### Feature Modules
-- **Terminal AI Agents Manager**:
-  - Discover, launch, monitor, and terminate local terminal AI coding agents (Antigravity, Claude Code, Aider, OpenHands).
-  - Track PID, HTTP/RPC port, project directory, status (`running`, `stopped`, `error`), and auto-restart policy.
-- **DevOps Services Manager**:
-  - Local Docker infrastructure orchestration for PostgreSQL, Redis, Mailpit, MinIO, RabbitMQ, and Meilisearch.
-  - One-click start/stop, container status monitoring, port mapping, and health check inspection.
-- **Domains & Local DNS**:
-  - Manage custom local domains (`.test`, `.local`) without manual `/etc/hosts` editing.
-  - SSL certificate generation, reverse proxy routing, and upstream service binding.
-- **Zero-Cloud DSN Credentials Vault**:
-  - Secure local credential vault for database connection strings and API keys.
-  - Masked password displays, one-click copy to clipboard, and connection latency testing.
-- **Server & VPS Manager**:
-  - Manage remote VPS and bare-metal nodes with SSH credential mapping, uptime, and resource usage tracking.
+#### Managed Services & Observability Stack
+- **Container Engine Support (Podman / Docker)**: Start, stop, restart, recreate with custom ports/env/volumes/limits, live log streaming, interactive container shell execution, and volume-wiping container **Reset**.
+- **Embedded Web UI Proxy & Observability**: Reverse proxy embedding for service consoles (RustFS, Meilisearch, RabbitMQ, Mailpit, Adminer, Sockudo Control Deck) and observability tools (**Grafana**, **VictoriaMetrics**, **VictoriaLogs**, **vmagent**, **Vector**) featuring Grafana auto-login/auto-fill and auto-provisioned VictoriaMetrics + VictoriaLogs datasources.
 
-#### Developer Experience, Testing & Observability
-- **Developer Observability (Opt-in only)**: Built-in OpenTelemetry OTLP tracing, Pyroscope continuous CPU/memory profiling, and `net/http/pprof` endpoint (completely disabled by default for user privacy).
-- **Environment Configuration**: Added `.env.example` covering all application, database, dev server, and diagnostic flags.
-- **Brand Assets**: Extracted official glowing squircle "LD" monogram icon across all resolutions (`.png`, Windows `.ico`, macOS `.icns`) and created 1280x640 high-DPI Open Graph social preview banners (`docs/og-image.png`).
-- **Comprehensive Test Suite**:
-  - 100% Go unit and integration tests passing with ephemeral isolated SQLite databases (`testutil.SetupTestDB`).
-  - Playwright End-to-End test suite covering sidebar toggles, navigation, tab switching, and keyboard shortcuts.
-- **Automated CI/CD**: Multi-platform GitHub Actions release workflow (`.github/workflows/release.yml`) for automated builds and releases across Linux, macOS, and Windows.
+#### Database Studio & SSH Tunneling
+- **Multi-Driver Database Client**: Connect to PostgreSQL, MySQL, MariaDB, and SQLite directly or over SSH tunnels with host-key (`known_hosts`) trust confirmation, Schema Explorer, Table Records browser, SQL Query Console, and SQL Import/Export.
+
+#### Verification & CI/CD
+- **Automated Testing**: Isolated temporary SQLite unit/integration tests across Go packages and 18 Playwright E2E browser journeys covering workspace CRUD, database studio, managed services, observability UI, and audit logging.
+- **GitHub Actions CI & Release Workflows**: Multi-platform release packaging (`linux-amd64`, `windows-amd64`, `darwin-arm64`, `darwin-amd64`) triggered on `v*` tags.
