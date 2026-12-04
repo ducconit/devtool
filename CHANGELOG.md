@@ -11,6 +11,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.3.0] - 2026-12-04
+
+### Added
+
+#### Local Payment Service (VietQR Emulator)
+- **Local VietQR HTTP Server**: Configurable local emulator (`127.0.0.1:18765` by default) implementing VietQR integration endpoints (`POST /vqr/api/token_generate`, `POST /vqr/api/qr/generate-customer`, `POST /vqr/bank/api/test/transaction-callback`, `GET /vqr/qr/<id>`, and `GET /health`).
+- **Multi-Project Credential Management**: Full SQLite-backed CRUD (`migrations/00005_payment_vietqr.sql`) for payment projects, generating Basic Auth credentials, client secrets, callback URLs/paths (`/api/token_generate`, `/bank/api/transaction-sync`), configurable token TTLs, and bank account metadata per project.
+- **EMVCo VietQR Payload & Transaction Lifecycle**: Pure-Go EMVCo QR payload and CRC16-CCITT generator (`vietqr_emvco.go`), HTML receipt/QR preview, transaction listing with search, project/status filters, pagination, **Simulate Incoming** test transactions, and manual **Mark Paid** with outgoing merchant webhook delivery and response inspection.
+- **Real-Time Workspace UI**: Dedicated Payment console integrated into the global service rail (`VietQRControlDeck`, `VietQRProjectsTab`, `VietQRTransactionsTab`, `VietQRApiGuideTab`) with live `vietqr:tx_updated` event updates.
+
+### Fixed
+
+#### Linux System Tray Stability & Single-Instance Guard
+- **Single-Instance Enforcement**: Enabled `SingleInstanceOptions` (`dev.devtool.app`) in `main.go` so re-launching DevTool while running in the tray focuses and restores the active window instead of spawning duplicate processes and stacked system tray icons.
+- **GNOME Shell Wayland Tray Crash (Force Logout) Prevention**: Fixed Linux `.desktop` entry generation to include a properly quoted/escaped `Exec=` path, `Version=1.0`, `StartupNotify=true`, and `StartupWMClass=dev.devtool.app` (with auto-healing for legacy `.desktop` files lacking `Exec=`), configured `Linux.ApplicationID`/`ProgramName`, set `tray.SetLabel("DevTool")`, guarded `WindowClosing` with `isQuitting`, decoupled tray quit from the synchronous D-Bus click handler, and added graceful D-Bus `StatusNotifierItem` unexport & `ReleaseName` cleanup before GTK teardown.
+- **Graceful Service Shutdown**: Added `vietqrSvc.Shutdown` into `App.OnShutdown`.
+
+### Verification
+- Verified Go unit/integration suite (`go test -count=1 -race -timeout 120s ./...` including VietQR HTTP emulator, EMVCo CRC16, repository pagination/filtering, and Linux `.desktop` auto-heal tests), frontend typecheck & production build, and **24 Playwright E2E browser specs**.
+
+---
+
 ## [0.2.0] - 2026-12-02
 
 ### Added

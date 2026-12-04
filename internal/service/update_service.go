@@ -126,7 +126,7 @@ func NewUpdateServiceWithOptions(opts UpdateServiceOptions) UpdateService {
 		curVer = strings.TrimSpace(domain.AppVersion)
 	}
 	if curVer == "" {
-		curVer = "0.2.0"
+		curVer = "0.3.0"
 	}
 	curVer = strings.TrimPrefix(curVer, "v")
 
