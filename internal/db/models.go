@@ -5,6 +5,7 @@
 package db
 
 import (
+	"database/sql"
 	"time"
 )
 
@@ -52,6 +53,64 @@ type Notification struct {
 	ActionPayload string    `json:"action_payload"`
 	IsRead        int64     `json:"is_read"`
 	CreatedAt     time.Time `json:"created_at"`
+}
+
+type PaymentVietqrProject struct {
+	ID                 string    `json:"id"`
+	Name               string    `json:"name"`
+	Description        string    `json:"description"`
+	VietqrUsername     string    `json:"vietqr_username"`
+	VietqrPassword     string    `json:"vietqr_password"`
+	JwtSecret          string    `json:"jwt_secret"`
+	TokenTtlSeconds    int64     `json:"token_ttl_seconds"`
+	CallbackBaseUrl    string    `json:"callback_base_url"`
+	CallbackTokenPath  string    `json:"callback_token_path"`
+	CallbackSyncPath   string    `json:"callback_sync_path"`
+	CallbackUsername   string    `json:"callback_username"`
+	CallbackPassword   string    `json:"callback_password"`
+	DefaultBankCode    string    `json:"default_bank_code"`
+	DefaultBankAccount string    `json:"default_bank_account"`
+	DefaultAccountName string    `json:"default_account_name"`
+	Enabled            int64     `json:"enabled"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
+}
+
+type PaymentVietqrTransaction struct {
+	ID                      string       `json:"id"`
+	ProjectID               string       `json:"project_id"`
+	TransactionRefID        string       `json:"transaction_ref_id"`
+	ReferenceNumber         string       `json:"reference_number"`
+	OrderID                 string       `json:"order_id"`
+	BankCode                string       `json:"bank_code"`
+	BankName                string       `json:"bank_name"`
+	BankAccount             string       `json:"bank_account"`
+	UserBankName            string       `json:"user_bank_name"`
+	Amount                  int64        `json:"amount"`
+	Content                 string       `json:"content"`
+	QrType                  int64        `json:"qr_type"`
+	TransType               string       `json:"trans_type"`
+	TerminalCode            string       `json:"terminal_code"`
+	SubTerminalCode         string       `json:"sub_terminal_code"`
+	ServiceCode             string       `json:"service_code"`
+	UrlLink                 string       `json:"url_link"`
+	Note                    string       `json:"note"`
+	Sign                    string       `json:"sign"`
+	VaAccount               string       `json:"va_account"`
+	QrCode                  string       `json:"qr_code"`
+	QrLink                  string       `json:"qr_link"`
+	Status                  string       `json:"status"`
+	PaidAt                  sql.NullTime `json:"paid_at"`
+	CallbackStatus          string       `json:"callback_status"`
+	CallbackAttempts        int64        `json:"callback_attempts"`
+	LastCallbackHttpStatus  int64        `json:"last_callback_http_status"`
+	LastCallbackError       string       `json:"last_callback_error"`
+	LastCallbackRequest     string       `json:"last_callback_request"`
+	LastCallbackResponse    string       `json:"last_callback_response"`
+	PartnerRefTransactionID string       `json:"partner_ref_transaction_id"`
+	LastCallbackAt          sql.NullTime `json:"last_callback_at"`
+	CreatedAt               time.Time    `json:"created_at"`
+	UpdatedAt               time.Time    `json:"updated_at"`
 }
 
 type Server struct {

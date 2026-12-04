@@ -102,9 +102,25 @@ const (
 	MethodUpdateManagedServiceConfig uint32 = 2229628273
 	MethodUpdateNotificationSettings uint32 = 352277105
 	MethodUpdateSockudoApp           uint32 = 2164450466
-	MethodUpdateTableRow             uint32 = 428660299
-	MethodUpdateUpdateSettings       uint32 = 3356418679
-	MethodWriteSSHTerminalSession    uint32 = 3036977399
+	MethodUpdateTableRow                 uint32 = 428660299
+	MethodUpdateUpdateSettings           uint32 = 3356418679
+	MethodWriteSSHTerminalSession        uint32 = 3036977399
+	MethodGetVietQRServerStatus          uint32 = 3872494112
+	MethodStartVietQRServer              uint32 = 222097162
+	MethodStopVietQRServer               uint32 = 2928563082
+	MethodUpdateVietQRServerConfig       uint32 = 2994806077
+	MethodListVietQRProjects             uint32 = 1349198067
+	MethodCreateVietQRProject            uint32 = 3257711850
+	MethodUpdateVietQRProject            uint32 = 1744173793
+	MethodDeleteVietQRProject            uint32 = 2025066599
+	MethodRotateVietQRProjectCredentials uint32 = 1902718635
+	MethodListVietQRTransactions         uint32 = 903987964
+	MethodCreateVietQRManualTransaction  uint32 = 4208179857
+	MethodMarkVietQRTransactionPaid      uint32 = 1891928362
+	MethodRetryVietQRTransactionCallback uint32 = 1029598950
+	MethodCancelVietQRTransaction        uint32 = 35220837
+	MethodDeleteVietQRTransaction        uint32 = 2829116242
+	MethodListSupportedVietQRBanks       uint32 = 3498544218
 )
 
 // DevBridgeServer exposes an HTTP bridge on localhost for web browsers to access real Go data
@@ -744,6 +760,88 @@ func (s *DevBridgeServer) handleRuntime(w http.ResponseWriter, r *http.Request) 
 
 	case MethodListSSHTerminalSessions:
 		resp, err = s.bridge.ListSSHTerminalSessions()
+
+	case MethodGetVietQRServerStatus:
+		resp, err = s.bridge.GetVietQRServerStatus()
+
+	case MethodStartVietQRServer:
+		resp, err = s.bridge.StartVietQRServer()
+
+	case MethodStopVietQRServer:
+		resp, err = s.bridge.StopVietQRServer()
+
+	case MethodUpdateVietQRServerConfig:
+		var cfg domain.VietQRServerConfig
+		if err = parseArgs(argsRaw, &cfg); err == nil {
+			resp, err = s.bridge.UpdateVietQRServerConfig(cfg)
+		}
+
+	case MethodListVietQRProjects:
+		resp, err = s.bridge.ListVietQRProjects()
+
+	case MethodCreateVietQRProject:
+		var input domain.VietQRProjectInput
+		if err = parseArgs(argsRaw, &input); err == nil {
+			resp, err = s.bridge.CreateVietQRProject(input)
+		}
+
+	case MethodUpdateVietQRProject:
+		var input domain.VietQRProjectInput
+		if err = parseArgs(argsRaw, &input); err == nil {
+			resp, err = s.bridge.UpdateVietQRProject(input)
+		}
+
+	case MethodDeleteVietQRProject:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			err = s.bridge.DeleteVietQRProject(id)
+		}
+
+	case MethodRotateVietQRProjectCredentials:
+		var id string
+		if err = parseArgs(argsRaw, &id); err == nil {
+			resp, err = s.bridge.RotateVietQRProjectCredentials(id)
+		}
+
+	case MethodListVietQRTransactions:
+		var filter domain.VietQRTransactionFilter
+		if err = parseArgs(argsRaw, &filter); err == nil {
+			resp, err = s.bridge.ListVietQRTransactions(filter)
+		}
+
+	case MethodCreateVietQRManualTransaction:
+		var input domain.VietQRCreateTxInput
+		if err = parseArgs(argsRaw, &input); err == nil {
+			resp, err = s.bridge.CreateVietQRManualTransaction(input)
+		}
+
+	case MethodMarkVietQRTransactionPaid:
+		var txID string
+		var triggerCallback bool
+		if err = parseArgs(argsRaw, &txID, &triggerCallback); err == nil {
+			resp, err = s.bridge.MarkVietQRTransactionPaid(txID, triggerCallback)
+		}
+
+	case MethodRetryVietQRTransactionCallback:
+		var txID string
+		if err = parseArgs(argsRaw, &txID); err == nil {
+			resp, err = s.bridge.RetryVietQRTransactionCallback(txID)
+		}
+
+	case MethodCancelVietQRTransaction:
+		var txID string
+		if err = parseArgs(argsRaw, &txID); err == nil {
+			resp, err = s.bridge.CancelVietQRTransaction(txID)
+		}
+
+	case MethodDeleteVietQRTransaction:
+		var txID string
+		if err = parseArgs(argsRaw, &txID); err == nil {
+			err = s.bridge.DeleteVietQRTransaction(txID)
+		}
+
+	case MethodListSupportedVietQRBanks:
+		resp, err = s.bridge.ListSupportedVietQRBanks()
 
 	default:
 		http.Error(w, fmt.Sprintf("unsupported methodID %d", methodID), http.StatusBadRequest)

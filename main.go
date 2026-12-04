@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -73,6 +74,15 @@ func (w *wailsNotificationBroadcaster) BroadcastSSHOutput(chunk domain.SSHTermin
 	}
 }
 
+func (w *wailsNotificationBroadcaster) BroadcastVietQRTransaction(tx domain.VietQRTransaction) {
+	w.mu.Lock()
+	app := w.app
+	w.mu.Unlock()
+	if app != nil {
+		app.Event.Emit("vietqr:tx_updated", tx)
+	}
+}
+
 func main() {
 	// 1. Initialize Telemetry (OpenTelemetry tracing, Pyroscope profiling, net/http/pprof)
 	// By default, ALL telemetry is DISABLED (Privacy by default).
@@ -121,6 +131,12 @@ func main() {
 	notifSvc := service.NewNotificationService(repo, repo, desktopNotifier, broadcaster)
 	updateSvc := service.NewUpdateService(repo, notifSvc, broadcaster)
 	sshTermSvc := service.NewSSHTerminalService(repo, broadcaster)
+	vietqrSvc := service.NewVietQRService(repo, repo, broadcaster)
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = vietqrSvc.Shutdown(shutdownCtx)
+	}()
 
 	devToolBridge := bridge.NewDevToolService(
 		agentSvc,
@@ -135,21 +151,28 @@ func main() {
 		dbClientSvc,
 		updateSvc,
 		sshTermSvc,
+		vietqrSvc,
 	)
-
-	// Start Dev Bridge Server on 127.0.0.1:9246 so that browsers opening http://localhost:9245
-	// during `make dev` communicate with the real Go backend via Vite reverse proxy with real data.
-	// Only enabled in local development builds or when explicitly forced by environment variable.
-	var devBridge *bridge.DevBridgeServer
-	if !telemetry.IsProductionBuild || os.Getenv("DEVTOOL_DEV_BRIDGE") == "true" {
-		devBridge = bridge.NewDevBridgeServer(devToolBridge)
-		if err := devBridge.Start("127.0.0.1:9246"); err != nil {
-			log.Printf("[bridge] info: dev bridge server not started on :9246: %v", err)
-		}
-	}
 
 	// Query initial general settings
 	initialGenSettings, _ := settingsSvc.GetGeneralSettings(context.Background())
+
+	var isQuitting atomic.Bool
+	var mainWindowMu sync.RWMutex
+	var mainWindow *application.WebviewWindow
+	var devBridge *bridge.DevBridgeServer
+
+	revealMainWindow := func() {
+		mainWindowMu.RLock()
+		w := mainWindow
+		mainWindowMu.RUnlock()
+		if w == nil || isQuitting.Load() {
+			return
+		}
+		w.Show()
+		w.UnMinimise()
+		w.Focus()
+	}
 
 	// Create a new Wails v3 application
 	app := application.New(application.Options{
@@ -172,13 +195,22 @@ func main() {
 				"http://127.0.0.1:5173",
 			},
 		},
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: service.LinuxAppID,
+			OnSecondInstanceLaunch: func(_ application.SecondInstanceData) {
+				revealMainWindow()
+			},
+		},
 		OnShutdown: func() {
+			isQuitting.Store(true)
+			cleanupLinuxTrayDBus()
 			updateSvc.StopBackgroundChecker()
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			_ = managedSvc.ShutdownProxies(shutdownCtx)
 			_ = dbClientSvc.CloseAll(shutdownCtx)
 			_ = sshTermSvc.CloseAll(shutdownCtx)
+			_ = vietqrSvc.Shutdown(shutdownCtx)
 			if devBridge != nil {
 				_ = devBridge.Shutdown(shutdownCtx)
 			}
@@ -186,12 +218,26 @@ func main() {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
+		Linux: application.LinuxOptions{
+			ApplicationID:                 service.LinuxAppID,
+			ProgramName:                   service.LinuxAppID,
+			DisableQuitOnLastWindowClosed: true,
+		},
 	})
 	broadcaster.SetApp(app)
+
+	// Start Dev Bridge Server on 127.0.0.1:9246 after SingleInstance check so a
+	// second instance exits cleanly without colliding on :9246 or background jobs.
+	if !telemetry.IsProductionBuild || os.Getenv("DEVTOOL_DEV_BRIDGE") == "true" {
+		devBridge = bridge.NewDevBridgeServer(devToolBridge)
+		if err := devBridge.Start("127.0.0.1:9246"); err != nil {
+			log.Printf("[bridge] info: dev bridge server not started on :9246: %v", err)
+		}
+	}
 	updateSvc.StartBackgroundChecker(context.Background())
 
 	// Create main window (frameless desktop window with custom tabs & sidebars)
-	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	createdWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "DevTool — Developer Workstation Control Center",
 		Width:     1360,
 		Height:    860,
@@ -205,41 +251,66 @@ func main() {
 		BackgroundColour: application.NewRGB(9, 14, 26),
 		URL:              "/",
 	})
+	mainWindowMu.Lock()
+	mainWindow = createdWindow
+	mainWindowMu.Unlock()
 
-	// Register window closing hook: if run in background is enabled, hide window instead of exiting
-	mainWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+	// Register window closing hook: if run in background is enabled, hide window instead of exiting.
+	// When quitting intentionally (e.g. from tray), let close proceed without re-hiding.
+	createdWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if isQuitting.Load() {
+			return
+		}
 		gen, err := settingsSvc.GetGeneralSettings(context.Background())
 		if err == nil && gen.RunInBackground {
 			e.Cancel()
-			mainWindow.Hide()
+			createdWindow.Hide()
+			return
+		}
+		if isQuitting.CompareAndSwap(false, true) {
+			cleanupLinuxTrayDBus()
+			go app.Quit()
 		}
 	})
 
 	// Initialize System Tray Icon and Context Menu
 	tray := app.SystemTray.New()
+	tray.SetLabel("DevTool")
 	tray.SetIcon(appIcon)
 	tray.SetTooltip("DevTool — Developer Workstation Control Center")
 
 	trayMenu := app.NewMenu()
 	trayMenu.Add("Mở DevTool").OnClick(func(_ *application.Context) {
-		mainWindow.Show()
-		mainWindow.Focus()
+		revealMainWindow()
 	})
 	trayMenu.Add("Ẩn cửa sổ").OnClick(func(_ *application.Context) {
-		mainWindow.Hide()
+		if !isQuitting.Load() {
+			createdWindow.Hide()
+		}
 	})
 	trayMenu.AddSeparator()
 	trayMenu.Add("Thoát DevTool").OnClick(func(_ *application.Context) {
-		app.Quit()
+		if !isQuitting.CompareAndSwap(false, true) {
+			return
+		}
+		// Defer Quit slightly off the synchronous D-Bus click callback so StatusNotifier
+		// activation-token/menu acknowledgement completes cleanly before D-Bus/GTK teardown.
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			cleanupLinuxTrayDBus()
+			app.Quit()
+		}()
 	})
 
 	tray.SetMenu(trayMenu)
 	tray.OnClick(func() {
-		if mainWindow.IsVisible() {
-			mainWindow.Hide()
+		if isQuitting.Load() {
+			return
+		}
+		if createdWindow.IsVisible() {
+			createdWindow.Hide()
 		} else {
-			mainWindow.Show()
-			mainWindow.Focus()
+			revealMainWindow()
 		}
 	})
 

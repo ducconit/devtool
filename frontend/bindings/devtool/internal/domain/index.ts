@@ -56,5 +56,15 @@ export {
     UpdateApplyResult,
     UpdateCheckResult,
     UpdateSettings,
-    UpdateStatus
+    UpdateStatus,
+    VietQRBankInfo,
+    VietQRCreateTxInput,
+    VietQRProject,
+    VietQRProjectInput,
+    VietQRServerConfig,
+    VietQRServerStatus,
+    VietQRTransaction,
+    VietQRTransactionFilter,
+    VietQRTransactionPage,
+    VietQRTransactionStats
 } from "./models.js";

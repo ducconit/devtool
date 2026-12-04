@@ -259,6 +259,8 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		ServerCount: 1,
 	}, nil).Once()
 
+	mockVietQRSvc := mocksvc.NewMockVietQRService(t)
+
 	b := NewDevToolService(
 		mockAgentSvc,
 		mockDevOpsSvc,
@@ -272,6 +274,7 @@ func TestDevBridgeServer_ServeHTTP(t *testing.T) {
 		mockDBClientSvc,
 		mockUpdateSvc,
 		mockSSHTermSvc,
+		mockVietQRSvc,
 	)
 
 	server := NewDevBridgeServer(b)

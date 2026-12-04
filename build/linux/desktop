@@ -8,6 +8,7 @@ Terminal=false
 Type=Application
 Icon=devtool
 Categories=Development;
-StartupWMClass=devtool
+StartupNotify=true
+StartupWMClass=dev.devtool.app
 
  

@@ -5,10 +5,15 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 
 	"github.com/gen2brain/beeep"
 )
+
+// LinuxAppID is the canonical reverse-DNS application ID used for GTK, Wayland app_id,
+// D-Bus single-instance locking, and XDG desktop entry matching.
+const LinuxAppID = "dev.devtool.app"
 
 // EnsureAppIcon ensures the app icon is persisted to disk and desktop integration is established.
 func EnsureAppIcon(iconBytes []byte) string {
@@ -44,29 +49,111 @@ func EnsureAppIconInDir(homeDir string, iconBytes []byte) string {
 }
 
 func registerLinuxDesktopEntry(home, iconPath string) {
+	registerLinuxDesktopEntryWithExec(home, iconPath, resolveExecutablePath())
+}
+
+func resolveExecutablePath() string {
+	exe, err := os.Executable()
+	if err != nil || strings.TrimSpace(exe) == "" {
+		return "devtool"
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil && strings.TrimSpace(resolved) != "" {
+		return resolved
+	}
+	return exe
+}
+
+// FormatDesktopExec formats an executable path for an XDG Desktop Entry Exec= key,
+// escaping field-code '%' markers and quoting paths with whitespace or reserved characters.
+func FormatDesktopExec(execPath string) string {
+	p := strings.TrimSpace(execPath)
+	if p == "" {
+		return "devtool"
+	}
+	needsQuotes := false
+	for _, r := range p {
+		switch r {
+		case ' ', '\t', '\n', '\r', '"', '\'', '\\', '>', '<', '~', '|', '&', ';', '$', '*', '?', '#', '(', ')', '`':
+			needsQuotes = true
+		}
+		if needsQuotes {
+			break
+		}
+	}
+	p = strings.ReplaceAll(p, "%", "%%")
+	if !needsQuotes {
+		return p
+	}
+	replacer := strings.NewReplacer(
+		`\`, `\\`,
+		`"`, `\"`,
+		"`", "\\`",
+		`$`, `\$`,
+	)
+	return `"` + replacer.Replace(p) + `"`
+}
+
+func registerLinuxDesktopEntryWithExec(home, iconPath, execPath string) {
 	appsDir := filepath.Join(home, ".local", "share", "applications")
 	_ = os.MkdirAll(appsDir, 0755)
 
 	content := fmt.Sprintf(`[Desktop Entry]
 Type=Application
+Version=1.0
 Name=DevTool
 Comment=Cross-platform CLI & Desktop workstation control center for developers
+Exec=%s
 Icon=%s
 Terminal=false
 Categories=Development;
-StartupWMClass=devtool
-`, iconPath)
+StartupNotify=true
+StartupWMClass=%s
+`, FormatDesktopExec(execPath), iconPath, LinuxAppID)
 
 	desktopPaths := []string{
+		filepath.Join(appsDir, LinuxAppID+".desktop"),
 		filepath.Join(appsDir, "org.wails.devtool.desktop"),
 		filepath.Join(appsDir, "devtool.desktop"),
 	}
 
 	for _, p := range desktopPaths {
-		if _, err := os.Stat(p); err != nil {
+		if shouldRewriteDesktopEntry(p) {
 			_ = os.WriteFile(p, []byte(content), 0644)
 		}
 	}
+}
+
+func shouldRewriteDesktopEntry(path string) bool {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return true
+	}
+	content := string(data)
+	if !hasDesktopKey(content, "Exec=") {
+		return true
+	}
+	hasLegacyWMClass := false
+	hasCanonicalWMClass := false
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "StartupWMClass=devtool" {
+			hasLegacyWMClass = true
+		}
+		if trimmed == "StartupWMClass="+LinuxAppID {
+			hasCanonicalWMClass = true
+		}
+	}
+	return hasLegacyWMClass && !hasCanonicalWMClass
+}
+
+func hasDesktopKey(content, prefix string) bool {
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, prefix) && strings.TrimSpace(strings.TrimPrefix(trimmed, prefix)) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // OSDesktopNotifier sends native desktop notifications via the operating system notification subsystem.

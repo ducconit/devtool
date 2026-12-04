@@ -441,6 +441,8 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
       "VictoriaLogs",
       "Vector",
       "vmagent",
+      "Payment",
+      "VietQR",
       "RustFS",
       "Meilisearch",
       "Sockudo",
@@ -450,11 +452,11 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
 
     // Toggle Meilisearch in sidebar and verify persistence across reload
     const meiliToggle = page.getByTestId("global-service-toggle-global-meilisearch");
-    await expect(servicesGroup).toContainText("3/13");
+    await expect(servicesGroup).toContainText("3/14");
     await meiliToggle.click();
-    await expect(servicesGroup).toContainText("4/13");
+    await expect(servicesGroup).toContainText("4/14");
     await page.reload();
-    await expect(page.getByTestId("sidebar-services-group")).toContainText("4/13");
+    await expect(page.getByTestId("sidebar-services-group")).toContainText("4/14");
 
     // Drag resize handle right past max width -> clamps strictly to 360px
     const handleBox = await handle.boundingBox();
@@ -2384,5 +2386,249 @@ test.describe("DevTool Project-Centric Isolated Workspace E2E", () => {
     // 3. Switch back to Hosts -> ListServers reloaded and Copy Pass button is now visible
     await page.getByTestId("vps-mode-hosts").click();
     await expect(page.getByTestId("vps-copy-password-btn-srv-pw-1")).toBeVisible();
+  });
+
+  test("24. Payment / VietQR Local Emulator: CRUD projects, rotate credentials, search/paginate transactions, Mark Paid & inspect callback", async ({ page }) => {
+    let serverStatus = {
+      running: false,
+      bind_host: "127.0.0.1",
+      port: 18765,
+      base_url: "http://127.0.0.1:18765",
+      auto_start: false,
+      started_at: "",
+      last_error: "",
+    };
+
+    const projects: Array<Record<string, unknown>> = [];
+    const banks = [
+      { code: "MB", bin: "970422", short_name: "MBBank", full_name: "Ngân hàng TMCP Quân đội" },
+      { code: "VCB", bin: "970436", short_name: "Vietcombank", full_name: "Ngân hàng TMCP Ngoại Thương Việt Nam" },
+    ];
+
+    const transactions: Array<Record<string, unknown>> = [];
+    for (let i = 1; i <= 12; i++) {
+      transactions.push({
+        id: `vqtx_seed_${i}`,
+        project_id: "vqprj_1",
+        transaction_ref_id: `ref_${i}`,
+        reference_number: "",
+        order_id: i === 12 ? "VIPORDER" : `ORD${String(i).padStart(3, "0")}`,
+        bank_code: "MB",
+        bank_name: "MBBank",
+        bank_account: "0852240768",
+        user_bank_name: "DEVTOOL LOCAL MERCHANT",
+        amount: i * 10000,
+        content: i === 12 ? "VIPORDER PAY" : `THANHTOAN ${i}`,
+        qr_type: 0,
+        trans_type: "C",
+        terminal_code: "",
+        sub_terminal_code: "",
+        service_code: "",
+        url_link: "",
+        note: "",
+        sign: "",
+        va_account: "VQRSEED123",
+        qr_code: `00020101021238570010A00000072701270006970422011008522407680208QRIBFTTA53037045405100005802VN6304ABCD`,
+        qr_link: `http://127.0.0.1:18765/vqr/qr/ref_${i}`,
+        status: "PENDING",
+        paid_at: "",
+        callback_status: "NONE",
+        callback_attempts: 0,
+        last_callback_http_status: 0,
+        last_callback_error: "",
+        last_callback_request: "",
+        last_callback_response: "",
+        partner_ref_transaction_id: "",
+        last_callback_at: "",
+        created_at: `2026-12-04T08:${String(i).padStart(2, "0")}:00Z`,
+        updated_at: `2026-12-04T08:${String(i).padStart(2, "0")}:00Z`,
+      });
+    }
+    transactions.reverse();
+
+    await page.route("**/wails/runtime", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        args?: { methodID?: number; args?: unknown[] };
+      };
+      const methodID = payload?.args?.methodID;
+      const arg0 = payload?.args?.args?.[0] as Record<string, unknown> | string | undefined;
+
+      // GetVietQRServerStatus
+      if (methodID === 3872494112) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(serverStatus) });
+      }
+      // StartVietQRServer
+      if (methodID === 222097162) {
+        serverStatus = { ...serverStatus, running: true, started_at: "2026-12-04T08:30:00Z" };
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(serverStatus) });
+      }
+      // StopVietQRServer
+      if (methodID === 2928563082) {
+        serverStatus = { ...serverStatus, running: false, started_at: "" };
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(serverStatus) });
+      }
+      // ListSupportedVietQRBanks
+      if (methodID === 3498544218) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(banks) });
+      }
+      // ListVietQRProjects
+      if (methodID === 1349198067) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(projects) });
+      }
+      // CreateVietQRProject
+      if (methodID === 3257711850) {
+        const inp = (arg0 ?? {}) as Record<string, unknown>;
+        const created = {
+          id: "vqprj_1",
+          name: String(inp.name || "Shop Local"),
+          description: String(inp.description || ""),
+          vietqr_username: String(inp.vietqr_username || "vqr_init_user"),
+          vietqr_password: String(inp.vietqr_password || "vqsec_init_pass"),
+          jwt_secret: "vqj_secret_1",
+          token_ttl_seconds: Number(inp.token_ttl_seconds || 300),
+          callback_base_url: String(inp.callback_base_url || ""),
+          callback_token_path: String(inp.callback_token_path || "/api/token_generate"),
+          callback_sync_path: String(inp.callback_sync_path || "/bank/api/transaction-sync"),
+          callback_username: String(inp.callback_username || ""),
+          callback_password: String(inp.callback_password || ""),
+          default_bank_code: String(inp.default_bank_code || "MB"),
+          default_bank_account: String(inp.default_bank_account || "0852240768"),
+          default_account_name: String(inp.default_account_name || "DEVTOOL LOCAL MERCHANT"),
+          enabled: true,
+          created_at: "2026-12-04T08:00:00Z",
+          updated_at: "2026-12-04T08:00:00Z",
+        };
+        projects.push(created);
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(created) });
+      }
+      // RotateVietQRProjectCredentials
+      if (methodID === 1902718635) {
+        const id = String(arg0 ?? "");
+        const p = projects.find((x) => x.id === id);
+        if (p) {
+          p.vietqr_username = "vqr_rotated_user";
+          p.vietqr_password = "vqsec_rotated_pass";
+        }
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(p ?? null) });
+      }
+      // ListVietQRTransactions
+      if (methodID === 903987964) {
+        const f = (arg0 ?? {}) as {
+          project_id?: string;
+          status?: string;
+          callback_status?: string;
+          search?: string;
+          page?: number;
+          page_size?: number;
+        };
+        const q = String(f.search ?? "").trim().toLowerCase();
+        const filtered = transactions.filter((t) => {
+          if (f.project_id && t.project_id !== f.project_id) return false;
+          if (f.status && t.status !== f.status) return false;
+          if (f.callback_status && t.callback_status !== f.callback_status) return false;
+          if (q) {
+            const hay = `${t.id} ${t.order_id} ${t.content} ${t.bank_account}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+        const pageNum = Math.max(1, Number(f.page ?? 1));
+        const size = Math.max(1, Number(f.page_size ?? 10));
+        const start = (pageNum - 1) * size;
+        const pageItems = filtered.slice(start, start + size);
+        const totalPaidAmount = transactions
+          .filter((t) => t.status === "PAID")
+          .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            items: pageItems,
+            total: filtered.length,
+            page: pageNum,
+            page_size: size,
+            total_pages: Math.max(1, Math.ceil(filtered.length / size)),
+            stats: {
+              total_count: transactions.length,
+              pending_count: transactions.filter((t) => t.status === "PENDING").length,
+              paid_count: transactions.filter((t) => t.status === "PAID").length,
+              failed_callback_count: transactions.filter((t) => t.callback_status === "FAILED").length,
+              total_paid_amount: totalPaidAmount,
+            },
+          }),
+        });
+      }
+      // MarkVietQRTransactionPaid
+      if (methodID === 1891928362) {
+        const txID = String(arg0 ?? "");
+        const tx = transactions.find((t) => t.id === txID);
+        if (tx) {
+          tx.status = "PAID";
+          tx.paid_at = "2026-12-04T08:35:00Z";
+          tx.reference_number = "FT998877";
+          tx.callback_status = "SUCCESS";
+          tx.callback_attempts = 1;
+          tx.last_callback_http_status = 200;
+          tx.partner_ref_transaction_id = "PARTNER-REF-88";
+          tx.last_callback_request = JSON.stringify({
+            orderId: tx.order_id,
+            content: tx.content,
+            amount: tx.amount,
+            referencenumber: "FT998877",
+          }, null, 2);
+          tx.last_callback_response = JSON.stringify({
+            error: false,
+            toastMessage: "OK",
+            object: { reftransactionid: "PARTNER-REF-88" },
+          }, null, 2);
+        }
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(tx ?? null) });
+      }
+
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+    await expect(page.getByTestId("sidebar-service-category-payment")).toBeVisible();
+    await page.getByTestId("global-service-row-global-vietqr").locator("button").first().click();
+
+    const deck = page.getByTestId("vietqr-control-deck");
+    await expect(deck).toBeVisible();
+    await expect(page.getByTestId("vietqr-server-status-badge")).toContainText("Stopped");
+
+    // 1. Start local VietQR server
+    await page.getByTestId("vietqr-server-toggle-btn").click();
+    await expect(page.getByTestId("vietqr-server-status-badge")).toContainText("Running");
+
+    // 2. Projects & Credentials CRUD + Rotate Credentials
+    await page.getByTestId("vietqr-tab-projects").click();
+    await page.getByTestId("vietqr-new-project-btn").click();
+    await page.getByTestId("vietqr-project-name-input").fill("Shop Local");
+    await page.getByTestId("vietqr-project-cb-url-input").fill("http://127.0.0.1:8080");
+    await page.getByTestId("vietqr-project-save-btn").click();
+
+    await expect(page.getByTestId("vietqr-project-card-vqprj_1")).toContainText("Shop Local");
+    await expect(page.getByTestId("vietqr-project-user-vqprj_1")).toContainText("vqr_init_user");
+    await page.getByTestId("vietqr-rotate-creds-vqprj_1").click();
+    await expect(page.getByTestId("vietqr-project-user-vqprj_1")).toContainText("vqr_rotated_user");
+
+    // 3. Transactions Pagination + Search + Mark Paid + Inspect Callback
+    await page.getByTestId("vietqr-tab-transactions").click();
+    await expect(page.getByTestId("vietqr-tx-pagination")).toContainText("Trang 1/2");
+    await page.getByTestId("vietqr-page-next").click();
+    await expect(page.getByTestId("vietqr-tx-pagination")).toContainText("Trang 2/2");
+    await page.getByTestId("vietqr-page-prev").click();
+
+    await page.getByTestId("vietqr-tx-search-input").fill("VIPORDER");
+    await expect(page.getByTestId("vietqr-tx-row-vqtx_seed_12")).toBeVisible();
+    await page.getByTestId("vietqr-mark-paid-vqtx_seed_12").click();
+    await expect(page.getByTestId("vietqr-tx-row-vqtx_seed_12")).toContainText("PAID");
+    await expect(page.getByTestId("vietqr-tx-row-vqtx_seed_12")).toContainText("SUCCESS");
+
+    await page.getByTestId("vietqr-inspect-tx-vqtx_seed_12").click();
+    const inspectDialog = page.getByTestId("vietqr-inspect-dialog");
+    await expect(inspectDialog).toBeVisible();
+    await expect(inspectDialog).toContainText("PARTNER-REF-88");
+    await expect(inspectDialog).toContainText("000201010212");
   });
 });

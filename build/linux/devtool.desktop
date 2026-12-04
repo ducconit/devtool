@@ -1,10 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=devtool
+Name=DevTool
 Exec=devtool
 Icon=devtool
 Categories=Development;
 Terminal=false
 Keywords=wails
 Version=1.0
-StartupNotify=false
+StartupNotify=true
+StartupWMClass=dev.devtool.app

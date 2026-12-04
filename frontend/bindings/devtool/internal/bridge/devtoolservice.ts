@@ -21,9 +21,15 @@ export function ApplyUpdate(): $CancellablePromise<domain$0.UpdateApplyResult> {
     });
 }
 
+export function CancelVietQRTransaction(txID: string): $CancellablePromise<domain$0.VietQRTransaction | null> {
+    return $Call.ByID(35220837, txID).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
 export function CheckForUpdates(): $CancellablePromise<domain$0.UpdateCheckResult> {
     return $Call.ByID(2399158705).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
@@ -37,19 +43,19 @@ export function CloseSSHTerminalSession(sessionID: string): $CancellablePromise<
 
 export function CreateAgent(agent: domain$0.Agent): $CancellablePromise<domain$0.Agent | null> {
     return $Call.ByID(28843867, agent).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
 export function CreateDSN(rec: domain$0.DSNRecord): $CancellablePromise<domain$0.DSNRecord | null> {
     return $Call.ByID(4013933755, rec).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType7($result);
     });
 }
 
 export function CreateDomain(item: domain$0.DomainItem): $CancellablePromise<domain$0.DomainItem | null> {
     return $Call.ByID(341630226, item).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType9($result);
     });
 }
 
@@ -59,19 +65,31 @@ export function CreateProjectDirectory(dirPath: string): $CancellablePromise<str
 
 export function CreateServer(srv: domain$0.ServerItem): $CancellablePromise<domain$0.ServerItem | null> {
     return $Call.ByID(521071081, srv).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType11($result);
     });
 }
 
 export function CreateService(item: domain$0.ServiceItem): $CancellablePromise<domain$0.ServiceItem | null> {
     return $Call.ByID(2995843045, item).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType13($result);
     });
 }
 
 export function CreateSockudoApp(app: domain$0.SockudoApp): $CancellablePromise<domain$0.SockudoApp | null> {
     return $Call.ByID(3980136811, app).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType15($result);
+    });
+}
+
+export function CreateVietQRManualTransaction(input: domain$0.VietQRCreateTxInput): $CancellablePromise<domain$0.VietQRTransaction | null> {
+    return $Call.ByID(4208179857, input).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+export function CreateVietQRProject(input: domain$0.VietQRProjectInput): $CancellablePromise<domain$0.VietQRProject | null> {
+    return $Call.ByID(3257711850, input).then(($result: any) => {
+        return $$createType17($result);
     });
 }
 
@@ -111,63 +129,71 @@ export function DeleteTableRow(req: domain$0.DatabaseRowMutationRequest): $Cance
     return $Call.ByID(1816313421, req);
 }
 
+export function DeleteVietQRProject(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2025066599, id);
+}
+
+export function DeleteVietQRTransaction(txID: string): $CancellablePromise<void> {
+    return $Call.ByID(2829116242, txID);
+}
+
 export function ExecManagedServiceCommand(id: string, command: string): $CancellablePromise<domain$0.ManagedServiceExecResult> {
     return $Call.ByID(2704796100, id, command).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType18($result);
     });
 }
 
 export function ExecuteQuery(req: domain$0.DatabaseQueryRequest): $CancellablePromise<domain$0.DatabaseQueryResult> {
     return $Call.ByID(4292989999, req).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType19($result);
     });
 }
 
 export function ExportDatabase(req: domain$0.DatabaseExportRequest): $CancellablePromise<domain$0.DatabaseExportResult> {
     return $Call.ByID(1990554757, req).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType20($result);
     });
 }
 
 export function ExportServers(req: domain$0.ServerExportRequest): $CancellablePromise<domain$0.ServerExportResult> {
     return $Call.ByID(55048560, req).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType21($result);
     });
 }
 
 export function FetchTableRecords(req: domain$0.DatabaseRecordsRequest): $CancellablePromise<domain$0.DatabaseQueryResult> {
     return $Call.ByID(952767212, req).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType19($result);
     });
 }
 
 export function GetAllSettings(): $CancellablePromise<{ [_ in string]?: string }> {
     return $Call.ByID(1723319160).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType22($result);
     });
 }
 
 export function GetContainerEngineInfo(): $CancellablePromise<domain$0.ContainerEngineInfo> {
     return $Call.ByID(3183772655).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType23($result);
     });
 }
 
 export function GetGeneralSettings(): $CancellablePromise<domain$0.GeneralSettings> {
     return $Call.ByID(2841700203).then(($result: any) => {
-        return $$createType20($result);
+        return $$createType24($result);
     });
 }
 
 export function GetManagedServiceLogs(id: string, tail: number): $CancellablePromise<domain$0.ManagedServiceLogLine[]> {
     return $Call.ByID(3162614205, id, tail).then(($result: any) => {
-        return $$createType22($result);
+        return $$createType26($result);
     });
 }
 
 export function GetNotificationSettings(): $CancellablePromise<domain$0.NotificationSettings> {
     return $Call.ByID(1731335392).then(($result: any) => {
-        return $$createType23($result);
+        return $$createType27($result);
     });
 }
 
@@ -177,31 +203,31 @@ export function GetSetting(key: string): $CancellablePromise<string> {
 
 export function GetSockudoSnapshot(appID: string): $CancellablePromise<domain$0.SockudoSnapshot> {
     return $Call.ByID(3027723244, appID).then(($result: any) => {
-        return $$createType24($result);
+        return $$createType28($result);
     });
 }
 
 export function GetSystemFonts(): $CancellablePromise<string[]> {
     return $Call.ByID(2052497975).then(($result: any) => {
-        return $$createType25($result);
+        return $$createType29($result);
     });
 }
 
 export function GetSystemStats(): $CancellablePromise<domain$0.SystemStats> {
     return $Call.ByID(3867802874).then(($result: any) => {
-        return $$createType26($result);
+        return $$createType30($result);
     });
 }
 
 export function GetTableSchema(connID: string, database: string, schema: string, table: string): $CancellablePromise<domain$0.DatabaseTableSchema> {
     return $Call.ByID(3535749525, connID, database, schema, table).then(($result: any) => {
-        return $$createType27($result);
+        return $$createType31($result);
     });
 }
 
 export function GetTelemetryInfo(): $CancellablePromise<domain$0.TelemetryInfo> {
     return $Call.ByID(1565620029).then(($result: any) => {
-        return $$createType28($result);
+        return $$createType32($result);
     });
 }
 
@@ -211,25 +237,31 @@ export function GetUnreadNotificationCount(): $CancellablePromise<number> {
 
 export function GetUpdateSettings(): $CancellablePromise<domain$0.UpdateSettings> {
     return $Call.ByID(255026354).then(($result: any) => {
-        return $$createType29($result);
+        return $$createType33($result);
     });
 }
 
 export function GetUpdateStatus(): $CancellablePromise<domain$0.UpdateStatus> {
     return $Call.ByID(1245191753).then(($result: any) => {
-        return $$createType30($result);
+        return $$createType34($result);
+    });
+}
+
+export function GetVietQRServerStatus(): $CancellablePromise<domain$0.VietQRServerStatus> {
+    return $Call.ByID(3872494112).then(($result: any) => {
+        return $$createType35($result);
     });
 }
 
 export function ImportDatabase(req: domain$0.DatabaseImportRequest): $CancellablePromise<domain$0.DatabaseImportResult> {
     return $Call.ByID(472789810, req).then(($result: any) => {
-        return $$createType31($result);
+        return $$createType36($result);
     });
 }
 
 export function ImportServers(req: domain$0.ServerImportRequest): $CancellablePromise<domain$0.ServerImportResult> {
     return $Call.ByID(587751677, req).then(($result: any) => {
-        return $$createType32($result);
+        return $$createType37($result);
     });
 }
 
@@ -239,79 +271,97 @@ export function InsertTableRow(req: domain$0.DatabaseRowMutationRequest): $Cance
 
 export function InspectProjectDirectory(dirPath: string): $CancellablePromise<domain$0.ProjectDirectoryInspection> {
     return $Call.ByID(1868042070, dirPath).then(($result: any) => {
-        return $$createType33($result);
+        return $$createType38($result);
     });
 }
 
 export function ListAgents(): $CancellablePromise<domain$0.Agent[]> {
     return $Call.ByID(1012265264).then(($result: any) => {
-        return $$createType34($result);
+        return $$createType39($result);
     });
 }
 
 export function ListDSN(): $CancellablePromise<domain$0.DSNRecord[]> {
     return $Call.ByID(260475811).then(($result: any) => {
-        return $$createType35($result);
+        return $$createType40($result);
     });
 }
 
 export function ListDatabaseConnections(): $CancellablePromise<domain$0.DatabaseConnection[]> {
     return $Call.ByID(276908968).then(($result: any) => {
-        return $$createType37($result);
+        return $$createType42($result);
     });
 }
 
 export function ListDatabases(connID: string): $CancellablePromise<string[]> {
     return $Call.ByID(1560286776, connID).then(($result: any) => {
-        return $$createType25($result);
+        return $$createType29($result);
     });
 }
 
 export function ListDomains(): $CancellablePromise<domain$0.DomainItem[]> {
     return $Call.ByID(848711499).then(($result: any) => {
-        return $$createType38($result);
+        return $$createType43($result);
     });
 }
 
 export function ListManagedServices(): $CancellablePromise<domain$0.ManagedServiceState[]> {
     return $Call.ByID(3504107039).then(($result: any) => {
-        return $$createType40($result);
+        return $$createType45($result);
     });
 }
 
 export function ListNotifications(limit: number, unreadOnly: boolean): $CancellablePromise<domain$0.Notification[]> {
     return $Call.ByID(749241674, limit, unreadOnly).then(($result: any) => {
-        return $$createType42($result);
+        return $$createType47($result);
     });
 }
 
 export function ListSSHTerminalSessions(): $CancellablePromise<domain$0.SSHTerminalSessionInfo[]> {
     return $Call.ByID(3410701609).then(($result: any) => {
-        return $$createType44($result);
+        return $$createType49($result);
     });
 }
 
 export function ListServers(): $CancellablePromise<domain$0.ServerItem[]> {
     return $Call.ByID(1543698918).then(($result: any) => {
-        return $$createType45($result);
+        return $$createType50($result);
     });
 }
 
 export function ListServices(): $CancellablePromise<domain$0.ServiceItem[]> {
     return $Call.ByID(3521638938).then(($result: any) => {
-        return $$createType46($result);
+        return $$createType51($result);
     });
 }
 
 export function ListSockudoApps(): $CancellablePromise<domain$0.SockudoApp[]> {
     return $Call.ByID(1031327024).then(($result: any) => {
-        return $$createType47($result);
+        return $$createType52($result);
+    });
+}
+
+export function ListSupportedVietQRBanks(): $CancellablePromise<domain$0.VietQRBankInfo[]> {
+    return $Call.ByID(3498544218).then(($result: any) => {
+        return $$createType54($result);
     });
 }
 
 export function ListTables(connID: string, database: string): $CancellablePromise<domain$0.DatabaseTableSummary[]> {
     return $Call.ByID(2850161179, connID, database).then(($result: any) => {
-        return $$createType49($result);
+        return $$createType56($result);
+    });
+}
+
+export function ListVietQRProjects(): $CancellablePromise<domain$0.VietQRProject[]> {
+    return $Call.ByID(1349198067).then(($result: any) => {
+        return $$createType57($result);
+    });
+}
+
+export function ListVietQRTransactions(filter: domain$0.VietQRTransactionFilter): $CancellablePromise<domain$0.VietQRTransactionPage> {
+    return $Call.ByID(903987964, filter).then(($result: any) => {
+        return $$createType58($result);
     });
 }
 
@@ -323,9 +373,15 @@ export function MarkNotificationAsRead(id: string): $CancellablePromise<void> {
     return $Call.ByID(3357808448, id);
 }
 
+export function MarkVietQRTransactionPaid(txID: string, triggerCallback: boolean): $CancellablePromise<domain$0.VietQRTransaction | null> {
+    return $Call.ByID(1891928362, txID, triggerCallback).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
 export function OpenSSHTerminalSession(req: domain$0.SSHTerminalOpenRequest): $CancellablePromise<domain$0.SSHTerminalOpenResult> {
     return $Call.ByID(3772072540, req).then(($result: any) => {
-        return $$createType50($result);
+        return $$createType59($result);
     });
 }
 
@@ -339,19 +395,19 @@ export function PingServer(id: string): $CancellablePromise<string> {
 
 export function PollSSHTerminalOutput(sessionID: string, afterSeq: number): $CancellablePromise<domain$0.SSHTerminalPollResult> {
     return $Call.ByID(807729298, sessionID, afterSeq).then(($result: any) => {
-        return $$createType51($result);
+        return $$createType60($result);
     });
 }
 
 export function PreviewImportServers(req: domain$0.ServerImportPreviewRequest): $CancellablePromise<domain$0.ServerImportPreviewResult> {
     return $Call.ByID(3448106609, req).then(($result: any) => {
-        return $$createType52($result);
+        return $$createType61($result);
     });
 }
 
 export function ResetManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
     return $Call.ByID(3228329653, id).then(($result: any) => {
-        return $$createType53($result);
+        return $$createType62($result);
     });
 }
 
@@ -361,7 +417,13 @@ export function ResizeSSHTerminalSession(sessionID: string, cols: number, rows: 
 
 export function RestartManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
     return $Call.ByID(2808305317, id).then(($result: any) => {
-        return $$createType53($result);
+        return $$createType62($result);
+    });
+}
+
+export function RetryVietQRTransactionCallback(txID: string): $CancellablePromise<domain$0.VietQRTransaction | null> {
+    return $Call.ByID(1029598950, txID).then(($result: any) => {
+        return $$createType2($result);
     });
 }
 
@@ -369,15 +431,21 @@ export function RevealServerPassword(id: string): $CancellablePromise<string> {
     return $Call.ByID(2157562805, id);
 }
 
+export function RotateVietQRProjectCredentials(id: string): $CancellablePromise<domain$0.VietQRProject | null> {
+    return $Call.ByID(1902718635, id).then(($result: any) => {
+        return $$createType17($result);
+    });
+}
+
 export function SaveDatabaseConnection(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnection | null> {
     return $Call.ByID(2245683478, conn).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType63($result);
     });
 }
 
 export function SendTestNotification(title: string, message: string, level: string, category: string): $CancellablePromise<domain$0.Notification | null> {
     return $Call.ByID(1494842467, title, message, level, category).then(($result: any) => {
-        return $$createType55($result);
+        return $$createType64($result);
     });
 }
 
@@ -403,7 +471,13 @@ export function StartAgent(id: string): $CancellablePromise<void> {
 
 export function StartManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
     return $Call.ByID(1189940434, id).then(($result: any) => {
-        return $$createType53($result);
+        return $$createType62($result);
+    });
+}
+
+export function StartVietQRServer(): $CancellablePromise<domain$0.VietQRServerStatus> {
+    return $Call.ByID(222097162).then(($result: any) => {
+        return $$createType35($result);
     });
 }
 
@@ -413,7 +487,13 @@ export function StopAgent(id: string): $CancellablePromise<void> {
 
 export function StopManagedService(id: string): $CancellablePromise<domain$0.ManagedServiceState | null> {
     return $Call.ByID(70534482, id).then(($result: any) => {
-        return $$createType53($result);
+        return $$createType62($result);
+    });
+}
+
+export function StopVietQRServer(): $CancellablePromise<domain$0.VietQRServerStatus> {
+    return $Call.ByID(2928563082).then(($result: any) => {
+        return $$createType35($result);
     });
 }
 
@@ -423,13 +503,13 @@ export function TerminateSockudoUser(appID: string, userID: string): $Cancellabl
 
 export function TestDatabaseConnection(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnectionTestResult> {
     return $Call.ByID(3945000447, conn).then(($result: any) => {
-        return $$createType56($result);
+        return $$createType65($result);
     });
 }
 
 export function TestDatabaseSSHTunnel(conn: domain$0.DatabaseConnection): $CancellablePromise<domain$0.DatabaseConnectionTestResult> {
     return $Call.ByID(2499116897, conn).then(($result: any) => {
-        return $$createType56($result);
+        return $$createType65($result);
     });
 }
 
@@ -439,7 +519,7 @@ export function ToggleService(id: string): $CancellablePromise<void> {
 
 export function TriggerSockudoEvent(req: domain$0.SockudoTriggerRequest): $CancellablePromise<domain$0.SockudoTriggerResult> {
     return $Call.ByID(3855286428, req).then(($result: any) => {
-        return $$createType57($result);
+        return $$createType66($result);
     });
 }
 
@@ -449,7 +529,7 @@ export function TrustSSHHostKey(host: string, publicKey: string): $CancellablePr
 
 export function UpdateManagedServiceConfig(cfg: domain$0.ManagedServiceConfig): $CancellablePromise<domain$0.ManagedServiceState | null> {
     return $Call.ByID(2229628273, cfg).then(($result: any) => {
-        return $$createType53($result);
+        return $$createType62($result);
     });
 }
 
@@ -459,7 +539,7 @@ export function UpdateNotificationSettings(settings: domain$0.NotificationSettin
 
 export function UpdateSockudoApp(app: domain$0.SockudoApp): $CancellablePromise<domain$0.SockudoApp | null> {
     return $Call.ByID(2164450466, app).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType15($result);
     });
 }
 
@@ -469,7 +549,19 @@ export function UpdateTableRow(req: domain$0.DatabaseRowMutationRequest): $Cance
 
 export function UpdateUpdateSettings(cfg: domain$0.UpdateSettings): $CancellablePromise<domain$0.UpdateSettings> {
     return $Call.ByID(3356418679, cfg).then(($result: any) => {
-        return $$createType29($result);
+        return $$createType33($result);
+    });
+}
+
+export function UpdateVietQRProject(input: domain$0.VietQRProjectInput): $CancellablePromise<domain$0.VietQRProject | null> {
+    return $Call.ByID(1744173793, input).then(($result: any) => {
+        return $$createType17($result);
+    });
+}
+
+export function UpdateVietQRServerConfig(cfg: domain$0.VietQRServerConfig): $CancellablePromise<domain$0.VietQRServerStatus> {
+    return $Call.ByID(2994806077, cfg).then(($result: any) => {
+        return $$createType35($result);
     });
 }
 
@@ -479,60 +571,69 @@ export function WriteSSHTerminalSession(sessionID: string, dataBase64: string): 
 
 // Private type creation functions
 const $$createType0 = domain$0.UpdateApplyResult.createFrom;
-const $$createType1 = domain$0.UpdateCheckResult.createFrom;
-const $$createType2 = domain$0.Agent.createFrom;
-const $$createType3 = $Create.Nullable($$createType2);
-const $$createType4 = domain$0.DSNRecord.createFrom;
+const $$createType1 = domain$0.VietQRTransaction.createFrom;
+const $$createType2 = $Create.Nullable($$createType1);
+const $$createType3 = domain$0.UpdateCheckResult.createFrom;
+const $$createType4 = domain$0.Agent.createFrom;
 const $$createType5 = $Create.Nullable($$createType4);
-const $$createType6 = domain$0.DomainItem.createFrom;
+const $$createType6 = domain$0.DSNRecord.createFrom;
 const $$createType7 = $Create.Nullable($$createType6);
-const $$createType8 = domain$0.ServerItem.createFrom;
+const $$createType8 = domain$0.DomainItem.createFrom;
 const $$createType9 = $Create.Nullable($$createType8);
-const $$createType10 = domain$0.ServiceItem.createFrom;
+const $$createType10 = domain$0.ServerItem.createFrom;
 const $$createType11 = $Create.Nullable($$createType10);
-const $$createType12 = domain$0.SockudoApp.createFrom;
+const $$createType12 = domain$0.ServiceItem.createFrom;
 const $$createType13 = $Create.Nullable($$createType12);
-const $$createType14 = domain$0.ManagedServiceExecResult.createFrom;
-const $$createType15 = domain$0.DatabaseQueryResult.createFrom;
-const $$createType16 = domain$0.DatabaseExportResult.createFrom;
-const $$createType17 = domain$0.ServerExportResult.createFrom;
-const $$createType18 = $Create.Map($Create.Any, $Create.Any);
-const $$createType19 = domain$0.ContainerEngineInfo.createFrom;
-const $$createType20 = domain$0.GeneralSettings.createFrom;
-const $$createType21 = domain$0.ManagedServiceLogLine.createFrom;
-const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = domain$0.NotificationSettings.createFrom;
-const $$createType24 = domain$0.SockudoSnapshot.createFrom;
-const $$createType25 = $Create.Array($Create.Any);
-const $$createType26 = domain$0.SystemStats.createFrom;
-const $$createType27 = domain$0.DatabaseTableSchema.createFrom;
-const $$createType28 = domain$0.TelemetryInfo.createFrom;
-const $$createType29 = domain$0.UpdateSettings.createFrom;
-const $$createType30 = domain$0.UpdateStatus.createFrom;
-const $$createType31 = domain$0.DatabaseImportResult.createFrom;
-const $$createType32 = domain$0.ServerImportResult.createFrom;
-const $$createType33 = domain$0.ProjectDirectoryInspection.createFrom;
-const $$createType34 = $Create.Array($$createType2);
-const $$createType35 = $Create.Array($$createType4);
-const $$createType36 = domain$0.DatabaseConnection.createFrom;
-const $$createType37 = $Create.Array($$createType36);
-const $$createType38 = $Create.Array($$createType6);
-const $$createType39 = domain$0.ManagedServiceState.createFrom;
-const $$createType40 = $Create.Array($$createType39);
-const $$createType41 = domain$0.Notification.createFrom;
+const $$createType14 = domain$0.SockudoApp.createFrom;
+const $$createType15 = $Create.Nullable($$createType14);
+const $$createType16 = domain$0.VietQRProject.createFrom;
+const $$createType17 = $Create.Nullable($$createType16);
+const $$createType18 = domain$0.ManagedServiceExecResult.createFrom;
+const $$createType19 = domain$0.DatabaseQueryResult.createFrom;
+const $$createType20 = domain$0.DatabaseExportResult.createFrom;
+const $$createType21 = domain$0.ServerExportResult.createFrom;
+const $$createType22 = $Create.Map($Create.Any, $Create.Any);
+const $$createType23 = domain$0.ContainerEngineInfo.createFrom;
+const $$createType24 = domain$0.GeneralSettings.createFrom;
+const $$createType25 = domain$0.ManagedServiceLogLine.createFrom;
+const $$createType26 = $Create.Array($$createType25);
+const $$createType27 = domain$0.NotificationSettings.createFrom;
+const $$createType28 = domain$0.SockudoSnapshot.createFrom;
+const $$createType29 = $Create.Array($Create.Any);
+const $$createType30 = domain$0.SystemStats.createFrom;
+const $$createType31 = domain$0.DatabaseTableSchema.createFrom;
+const $$createType32 = domain$0.TelemetryInfo.createFrom;
+const $$createType33 = domain$0.UpdateSettings.createFrom;
+const $$createType34 = domain$0.UpdateStatus.createFrom;
+const $$createType35 = domain$0.VietQRServerStatus.createFrom;
+const $$createType36 = domain$0.DatabaseImportResult.createFrom;
+const $$createType37 = domain$0.ServerImportResult.createFrom;
+const $$createType38 = domain$0.ProjectDirectoryInspection.createFrom;
+const $$createType39 = $Create.Array($$createType4);
+const $$createType40 = $Create.Array($$createType6);
+const $$createType41 = domain$0.DatabaseConnection.createFrom;
 const $$createType42 = $Create.Array($$createType41);
-const $$createType43 = domain$0.SSHTerminalSessionInfo.createFrom;
-const $$createType44 = $Create.Array($$createType43);
-const $$createType45 = $Create.Array($$createType8);
-const $$createType46 = $Create.Array($$createType10);
-const $$createType47 = $Create.Array($$createType12);
-const $$createType48 = domain$0.DatabaseTableSummary.createFrom;
+const $$createType43 = $Create.Array($$createType8);
+const $$createType44 = domain$0.ManagedServiceState.createFrom;
+const $$createType45 = $Create.Array($$createType44);
+const $$createType46 = domain$0.Notification.createFrom;
+const $$createType47 = $Create.Array($$createType46);
+const $$createType48 = domain$0.SSHTerminalSessionInfo.createFrom;
 const $$createType49 = $Create.Array($$createType48);
-const $$createType50 = domain$0.SSHTerminalOpenResult.createFrom;
-const $$createType51 = domain$0.SSHTerminalPollResult.createFrom;
-const $$createType52 = domain$0.ServerImportPreviewResult.createFrom;
-const $$createType53 = $Create.Nullable($$createType39);
-const $$createType54 = $Create.Nullable($$createType36);
-const $$createType55 = $Create.Nullable($$createType41);
-const $$createType56 = domain$0.DatabaseConnectionTestResult.createFrom;
-const $$createType57 = domain$0.SockudoTriggerResult.createFrom;
+const $$createType50 = $Create.Array($$createType10);
+const $$createType51 = $Create.Array($$createType12);
+const $$createType52 = $Create.Array($$createType14);
+const $$createType53 = domain$0.VietQRBankInfo.createFrom;
+const $$createType54 = $Create.Array($$createType53);
+const $$createType55 = domain$0.DatabaseTableSummary.createFrom;
+const $$createType56 = $Create.Array($$createType55);
+const $$createType57 = $Create.Array($$createType16);
+const $$createType58 = domain$0.VietQRTransactionPage.createFrom;
+const $$createType59 = domain$0.SSHTerminalOpenResult.createFrom;
+const $$createType60 = domain$0.SSHTerminalPollResult.createFrom;
+const $$createType61 = domain$0.ServerImportPreviewResult.createFrom;
+const $$createType62 = $Create.Nullable($$createType44);
+const $$createType63 = $Create.Nullable($$createType41);
+const $$createType64 = $Create.Nullable($$createType46);
+const $$createType65 = domain$0.DatabaseConnectionTestResult.createFrom;
+const $$createType66 = domain$0.SockudoTriggerResult.createFrom;

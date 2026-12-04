@@ -2759,6 +2759,613 @@ export class UpdateStatus {
     }
 }
 
+/**
+ * VietQRBankInfo describes a supported VietQR bank code and its NAPAS BIN.
+ */
+export class VietQRBankInfo {
+    "code": string;
+    "bin": string;
+    "short_name": string;
+    "full_name": string;
+
+    /** Creates a new VietQRBankInfo instance. */
+    constructor($$source: Partial<VietQRBankInfo> = {}) {
+        if (!("code" in $$source)) {
+            this["code"] = "";
+        }
+        if (!("bin" in $$source)) {
+            this["bin"] = "";
+        }
+        if (!("short_name" in $$source)) {
+            this["short_name"] = "";
+        }
+        if (!("full_name" in $$source)) {
+            this["full_name"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRBankInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRBankInfo {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VietQRBankInfo($$parsedSource as Partial<VietQRBankInfo>);
+    }
+}
+
+/**
+ * VietQRCreateTxInput creates a local QR/transaction entry directly from the DevTool UI.
+ */
+export class VietQRCreateTxInput {
+    "project_id": string;
+    "bank_code": string;
+    "bank_account": string;
+    "user_bank_name": string;
+    "amount": number;
+    "content": string;
+    "order_id": string;
+    "qr_type": number;
+    "trans_type": string;
+    "terminal_code"?: string;
+    "sub_terminal_code"?: string;
+    "service_code"?: string;
+    "note"?: string;
+
+    /** Creates a new VietQRCreateTxInput instance. */
+    constructor($$source: Partial<VietQRCreateTxInput> = {}) {
+        if (!("project_id" in $$source)) {
+            this["project_id"] = "";
+        }
+        if (!("bank_code" in $$source)) {
+            this["bank_code"] = "";
+        }
+        if (!("bank_account" in $$source)) {
+            this["bank_account"] = "";
+        }
+        if (!("user_bank_name" in $$source)) {
+            this["user_bank_name"] = "";
+        }
+        if (!("amount" in $$source)) {
+            this["amount"] = 0;
+        }
+        if (!("content" in $$source)) {
+            this["content"] = "";
+        }
+        if (!("order_id" in $$source)) {
+            this["order_id"] = "";
+        }
+        if (!("qr_type" in $$source)) {
+            this["qr_type"] = 0;
+        }
+        if (!("trans_type" in $$source)) {
+            this["trans_type"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRCreateTxInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRCreateTxInput {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VietQRCreateTxInput($$parsedSource as Partial<VietQRCreateTxInput>);
+    }
+}
+
+/**
+ * VietQRProject represents an isolated local VietQR merchant/sandbox project and its credentials.
+ */
+export class VietQRProject {
+    "id": string;
+    "name": string;
+    "description": string;
+    "vietqr_username": string;
+    "vietqr_password": string;
+    "jwt_secret": string;
+    "token_ttl_seconds": number;
+    "callback_base_url": string;
+    "callback_token_path": string;
+    "callback_sync_path": string;
+    "callback_username": string;
+    "callback_password": string;
+    "default_bank_code": string;
+    "default_bank_account": string;
+    "default_account_name": string;
+    "enabled": boolean;
+    "created_at": string;
+    "updated_at": string;
+
+    /** Creates a new VietQRProject instance. */
+    constructor($$source: Partial<VietQRProject> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("description" in $$source)) {
+            this["description"] = "";
+        }
+        if (!("vietqr_username" in $$source)) {
+            this["vietqr_username"] = "";
+        }
+        if (!("vietqr_password" in $$source)) {
+            this["vietqr_password"] = "";
+        }
+        if (!("jwt_secret" in $$source)) {
+            this["jwt_secret"] = "";
+        }
+        if (!("token_ttl_seconds" in $$source)) {
+            this["token_ttl_seconds"] = 0;
+        }
+        if (!("callback_base_url" in $$source)) {
+            this["callback_base_url"] = "";
+        }
+        if (!("callback_token_path" in $$source)) {
+            this["callback_token_path"] = "";
+        }
+        if (!("callback_sync_path" in $$source)) {
+            this["callback_sync_path"] = "";
+        }
+        if (!("callback_username" in $$source)) {
+            this["callback_username"] = "";
+        }
+        if (!("callback_password" in $$source)) {
+            this["callback_password"] = "";
+        }
+        if (!("default_bank_code" in $$source)) {
+            this["default_bank_code"] = "";
+        }
+        if (!("default_bank_account" in $$source)) {
+            this["default_bank_account"] = "";
+        }
+        if (!("default_account_name" in $$source)) {
+            this["default_account_name"] = "";
+        }
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("created_at" in $$source)) {
+            this["created_at"] = "";
+        }
+        if (!("updated_at" in $$source)) {
+            this["updated_at"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRProject instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRProject {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VietQRProject($$parsedSource as Partial<VietQRProject>);
+    }
+}
+
+/**
+ * VietQRProjectInput carries create/update fields for a VietQR project.
+ */
+export class VietQRProjectInput {
+    "id"?: string;
+    "name": string;
+    "description": string;
+    "vietqr_username"?: string;
+    "vietqr_password"?: string;
+    "token_ttl_seconds": number;
+    "callback_base_url": string;
+    "callback_token_path": string;
+    "callback_sync_path": string;
+    "callback_username": string;
+    "callback_password": string;
+    "default_bank_code": string;
+    "default_bank_account": string;
+    "default_account_name": string;
+    "enabled": boolean;
+
+    /** Creates a new VietQRProjectInput instance. */
+    constructor($$source: Partial<VietQRProjectInput> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("description" in $$source)) {
+            this["description"] = "";
+        }
+        if (!("token_ttl_seconds" in $$source)) {
+            this["token_ttl_seconds"] = 0;
+        }
+        if (!("callback_base_url" in $$source)) {
+            this["callback_base_url"] = "";
+        }
+        if (!("callback_token_path" in $$source)) {
+            this["callback_token_path"] = "";
+        }
+        if (!("callback_sync_path" in $$source)) {
+            this["callback_sync_path"] = "";
+        }
+        if (!("callback_username" in $$source)) {
+            this["callback_username"] = "";
+        }
+        if (!("callback_password" in $$source)) {
+            this["callback_password"] = "";
+        }
+        if (!("default_bank_code" in $$source)) {
+            this["default_bank_code"] = "";
+        }
+        if (!("default_bank_account" in $$source)) {
+            this["default_bank_account"] = "";
+        }
+        if (!("default_account_name" in $$source)) {
+            this["default_account_name"] = "";
+        }
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRProjectInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRProjectInput {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VietQRProjectInput($$parsedSource as Partial<VietQRProjectInput>);
+    }
+}
+
+/**
+ * VietQRServerConfig configures the local VietQR HTTP emulator bind address and lifecycle.
+ */
+export class VietQRServerConfig {
+    "bind_host": string;
+    "port": number;
+    "auto_start": boolean;
+
+    /** Creates a new VietQRServerConfig instance. */
+    constructor($$source: Partial<VietQRServerConfig> = {}) {
+        if (!("bind_host" in $$source)) {
+            this["bind_host"] = "";
+        }
+        if (!("port" in $$source)) {
+            this["port"] = 0;
+        }
+        if (!("auto_start" in $$source)) {
+            this["auto_start"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRServerConfig instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRServerConfig {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VietQRServerConfig($$parsedSource as Partial<VietQRServerConfig>);
+    }
+}
+
+/**
+ * VietQRServerStatus reports runtime state of the embedded local VietQR HTTP server.
+ */
+export class VietQRServerStatus {
+    "running": boolean;
+    "bind_host": string;
+    "port": number;
+    "base_url": string;
+    "auto_start": boolean;
+    "started_at"?: string;
+    "last_error"?: string;
+
+    /** Creates a new VietQRServerStatus instance. */
+    constructor($$source: Partial<VietQRServerStatus> = {}) {
+        if (!("running" in $$source)) {
+            this["running"] = false;
+        }
+        if (!("bind_host" in $$source)) {
+            this["bind_host"] = "";
+        }
+        if (!("port" in $$source)) {
+            this["port"] = 0;
+        }
+        if (!("base_url" in $$source)) {
+            this["base_url"] = "";
+        }
+        if (!("auto_start" in $$source)) {
+            this["auto_start"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRServerStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRServerStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VietQRServerStatus($$parsedSource as Partial<VietQRServerStatus>);
+    }
+}
+
+/**
+ * VietQRTransaction stores a QR generation request and its payment/callback execution trace.
+ */
+export class VietQRTransaction {
+    "id": string;
+    "project_id": string;
+    "transaction_ref_id": string;
+    "reference_number": string;
+    "order_id": string;
+    "bank_code": string;
+    "bank_name": string;
+    "bank_account": string;
+    "user_bank_name": string;
+    "amount": number;
+    "content": string;
+    "qr_type": number;
+    "trans_type": string;
+    "terminal_code": string;
+    "sub_terminal_code": string;
+    "service_code": string;
+    "url_link": string;
+    "note": string;
+    "sign": string;
+    "va_account": string;
+    "qr_code": string;
+    "qr_link": string;
+    "status": string;
+    "paid_at"?: string;
+    "callback_status": string;
+    "callback_attempts": number;
+    "last_callback_http_status": number;
+    "last_callback_error"?: string;
+    "last_callback_request"?: string;
+    "last_callback_response"?: string;
+    "partner_ref_transaction_id"?: string;
+    "last_callback_at"?: string;
+    "created_at": string;
+    "updated_at": string;
+
+    /** Creates a new VietQRTransaction instance. */
+    constructor($$source: Partial<VietQRTransaction> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("project_id" in $$source)) {
+            this["project_id"] = "";
+        }
+        if (!("transaction_ref_id" in $$source)) {
+            this["transaction_ref_id"] = "";
+        }
+        if (!("reference_number" in $$source)) {
+            this["reference_number"] = "";
+        }
+        if (!("order_id" in $$source)) {
+            this["order_id"] = "";
+        }
+        if (!("bank_code" in $$source)) {
+            this["bank_code"] = "";
+        }
+        if (!("bank_name" in $$source)) {
+            this["bank_name"] = "";
+        }
+        if (!("bank_account" in $$source)) {
+            this["bank_account"] = "";
+        }
+        if (!("user_bank_name" in $$source)) {
+            this["user_bank_name"] = "";
+        }
+        if (!("amount" in $$source)) {
+            this["amount"] = 0;
+        }
+        if (!("content" in $$source)) {
+            this["content"] = "";
+        }
+        if (!("qr_type" in $$source)) {
+            this["qr_type"] = 0;
+        }
+        if (!("trans_type" in $$source)) {
+            this["trans_type"] = "";
+        }
+        if (!("terminal_code" in $$source)) {
+            this["terminal_code"] = "";
+        }
+        if (!("sub_terminal_code" in $$source)) {
+            this["sub_terminal_code"] = "";
+        }
+        if (!("service_code" in $$source)) {
+            this["service_code"] = "";
+        }
+        if (!("url_link" in $$source)) {
+            this["url_link"] = "";
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+        if (!("sign" in $$source)) {
+            this["sign"] = "";
+        }
+        if (!("va_account" in $$source)) {
+            this["va_account"] = "";
+        }
+        if (!("qr_code" in $$source)) {
+            this["qr_code"] = "";
+        }
+        if (!("qr_link" in $$source)) {
+            this["qr_link"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("callback_status" in $$source)) {
+            this["callback_status"] = "";
+        }
+        if (!("callback_attempts" in $$source)) {
+            this["callback_attempts"] = 0;
+        }
+        if (!("last_callback_http_status" in $$source)) {
+            this["last_callback_http_status"] = 0;
+        }
+        if (!("created_at" in $$source)) {
+            this["created_at"] = "";
+        }
+        if (!("updated_at" in $$source)) {
+            this["updated_at"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRTransaction instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRTransaction {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VietQRTransaction($$parsedSource as Partial<VietQRTransaction>);
+    }
+}
+
+/**
+ * VietQRTransactionFilter defines pagination and search criteria for listing VietQR transactions.
+ */
+export class VietQRTransactionFilter {
+    "project_id": string;
+    "status": string;
+    "callback_status": string;
+    "search": string;
+    "page": number;
+    "page_size": number;
+
+    /** Creates a new VietQRTransactionFilter instance. */
+    constructor($$source: Partial<VietQRTransactionFilter> = {}) {
+        if (!("project_id" in $$source)) {
+            this["project_id"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("callback_status" in $$source)) {
+            this["callback_status"] = "";
+        }
+        if (!("search" in $$source)) {
+            this["search"] = "";
+        }
+        if (!("page" in $$source)) {
+            this["page"] = 0;
+        }
+        if (!("page_size" in $$source)) {
+            this["page_size"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRTransactionFilter instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRTransactionFilter {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VietQRTransactionFilter($$parsedSource as Partial<VietQRTransactionFilter>);
+    }
+}
+
+/**
+ * VietQRTransactionPage contains a paginated slice of transactions and matching totals.
+ */
+export class VietQRTransactionPage {
+    "items": VietQRTransaction[];
+    "total": number;
+    "page": number;
+    "page_size": number;
+    "total_pages": number;
+    "stats": VietQRTransactionStats;
+
+    /** Creates a new VietQRTransactionPage instance. */
+    constructor($$source: Partial<VietQRTransactionPage> = {}) {
+        if (!("items" in $$source)) {
+            this["items"] = [];
+        }
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+        if (!("page" in $$source)) {
+            this["page"] = 0;
+        }
+        if (!("page_size" in $$source)) {
+            this["page_size"] = 0;
+        }
+        if (!("total_pages" in $$source)) {
+            this["total_pages"] = 0;
+        }
+        if (!("stats" in $$source)) {
+            this["stats"] = (new VietQRTransactionStats());
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRTransactionPage instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRTransactionPage {
+        const $$createField0_0 = $$createType30;
+        const $$createField5_0 = $$createType31;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("items" in $$parsedSource) {
+            $$parsedSource["items"] = $$createField0_0($$parsedSource["items"]);
+        }
+        if ("stats" in $$parsedSource) {
+            $$parsedSource["stats"] = $$createField5_0($$parsedSource["stats"]);
+        }
+        return new VietQRTransactionPage($$parsedSource as Partial<VietQRTransactionPage>);
+    }
+}
+
+/**
+ * VietQRTransactionStats summarizes aggregate transaction counts and paid volume.
+ */
+export class VietQRTransactionStats {
+    "total_count": number;
+    "pending_count": number;
+    "paid_count": number;
+    "failed_callback_count": number;
+    "total_paid_amount": number;
+
+    /** Creates a new VietQRTransactionStats instance. */
+    constructor($$source: Partial<VietQRTransactionStats> = {}) {
+        if (!("total_count" in $$source)) {
+            this["total_count"] = 0;
+        }
+        if (!("pending_count" in $$source)) {
+            this["pending_count"] = 0;
+        }
+        if (!("paid_count" in $$source)) {
+            this["paid_count"] = 0;
+        }
+        if (!("failed_callback_count" in $$source)) {
+            this["failed_callback_count"] = 0;
+        }
+        if (!("total_paid_amount" in $$source)) {
+            this["total_paid_amount"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VietQRTransactionStats instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VietQRTransactionStats {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VietQRTransactionStats($$parsedSource as Partial<VietQRTransactionStats>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = SSHHostKeyPrompt.createFrom;
@@ -2789,3 +3396,6 @@ const $$createType25 = SockudoMetricPoint.createFrom;
 const $$createType26 = $Create.Array($$createType25);
 const $$createType27 = UpdateCheckResult.createFrom;
 const $$createType28 = $Create.Nullable($$createType27);
+const $$createType29 = VietQRTransaction.createFrom;
+const $$createType30 = $Create.Array($$createType29);
+const $$createType31 = VietQRTransactionStats.createFrom;

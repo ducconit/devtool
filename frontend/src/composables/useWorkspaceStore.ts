@@ -4,13 +4,16 @@ import {
   ExecManagedServiceCommand,
   GetManagedServiceLogs,
   GetSystemStats,
+  GetVietQRServerStatus,
   ListDatabaseConnections,
   ListManagedServices,
   ResetManagedService,
   RestartManagedService,
   SaveDatabaseConnection,
   StartManagedService,
+  StartVietQRServer,
   StopManagedService,
+  StopVietQRServer,
   UpdateManagedServiceConfig,
 } from "../../bindings/devtool/internal/bridge/devtoolservice";
 import type {
@@ -19,6 +22,7 @@ import type {
   ManagedServiceLogLine,
   ManagedServiceState,
   SystemStats,
+  VietQRServerStatus,
 } from "../../bindings/devtool/internal/domain/models";
 
 export type WorkspaceToolTab = "workspace" | "services" | "dsn" | "vps" | "logs" | "settings" | "service-detail" | "database-studio";
@@ -65,7 +69,7 @@ export const SIDEBAR_MIN_WIDTH = 200;
 export const SIDEBAR_DEFAULT_WIDTH = 240;
 export const SIDEBAR_MAX_WIDTH = 360;
 
-export type GlobalServiceCategory = "database" | "storage" | "search" | "observability" | "realtime";
+export type GlobalServiceCategory = "database" | "storage" | "search" | "observability" | "realtime" | "payment";
 
 export interface ServicePortMapping {
   id: string;
@@ -629,6 +633,34 @@ function createInitialGlobalServices(): GlobalServiceItem[] {
         "OK",
       ],
     },
+    {
+      id: "global-vietqr",
+      name: "VietQR",
+      category: "payment",
+      version: "local",
+      endpoint: ":18765",
+      description: "Local VietQR Callback & QR payment emulator",
+      enabled: false,
+      uptime: "stopped",
+      containerName: "vietqr-local-server",
+      image: "native-go-http",
+      network: "127.0.0.1",
+      webUiUrl: "http://127.0.0.1:18765",
+      webUiLabel: "VietQR Emulator",
+      ports: [
+        { id: "vq-http", label: "VietQR HTTP", hostIp: "127.0.0.1", hostPort: 18765, containerPort: 18765, protocol: "tcp" },
+      ],
+      envVars: [],
+      volumeHostPath: "~/.devtool/devtool.db",
+      volumeContainerPath: "sqlite",
+      memoryLimitMb: 0,
+      restartPolicy: "unless-stopped",
+      autoStart: false,
+      logs: [
+        { timestamp: "08:00:00", level: "INFO", message: "VietQR Local Callback Emulator (:18765) configured" },
+      ],
+      shellHistory: [],
+    },
   ];
 }
 
@@ -901,7 +933,7 @@ function clearAuditLogs() {
 }
 
 function mapCategory(raw: string): GlobalServiceCategory {
-  if (raw === "database" || raw === "storage" || raw === "search" || raw === "observability" || raw === "realtime") {
+  if (raw === "database" || raw === "storage" || raw === "search" || raw === "observability" || raw === "realtime" || raw === "payment") {
     return raw;
   }
   return "database";
@@ -1126,9 +1158,60 @@ export function useWorkspaceStore() {
     }
   }
 
+  let backendVietQRReady = false;
+
+  function syncVietQRServiceStatus(st: VietQRServerStatus): GlobalServiceItem | undefined {
+    backendVietQRReady = true;
+    const svc = globalServices.value.find((s) => s.id === "global-vietqr");
+    if (!svc) return undefined;
+    svc.enabled = Boolean(st.running);
+    svc.uptime = st.running ? "running" : "stopped";
+    svc.endpoint = `:${st.port || 18765}`;
+    svc.webUiUrl = st.base_url || `http://127.0.0.1:${st.port || 18765}`;
+    svc.autoStart = Boolean(st.auto_start);
+    svc.ports = [
+      {
+        id: "vq-http",
+        label: "VietQR HTTP",
+        hostIp: st.bind_host || "127.0.0.1",
+        hostPort: st.port || 18765,
+        containerPort: st.port || 18765,
+        protocol: "tcp",
+      },
+    ];
+    persistGlobalServices();
+    return svc;
+  }
+
   async function toggleGlobalService(serviceId: string): Promise<GlobalServiceItem | undefined> {
     const svc = globalServices.value.find((s) => s.id === serviceId);
     if (!svc) return undefined;
+
+    if (serviceId === "global-vietqr" && (backendVietQRReady || backendManagedServicesReady.value)) {
+      const targetWasEnabled = svc.enabled;
+      setServiceLoading(serviceId, true);
+      try {
+        const st = targetWasEnabled ? await StopVietQRServer() : await StartVietQRServer();
+        if (st) {
+          const updated = syncVietQRServiceStatus(st) ?? svc;
+          recordAuditLog({
+            category: "service",
+            severity: updated.enabled ? "success" : "info",
+            action: updated.enabled ? "vietqr.server_start" : "vietqr.server_stop",
+            target: updated.name,
+            summary: `${updated.enabled ? "Started" : "Stopped"} local VietQR server`,
+            detail: st.base_url,
+          });
+          return updated;
+        }
+        return svc;
+      } catch (err) {
+        const msg = extractErrorMessage(err);
+        throw new Error(msg);
+      } finally {
+        setServiceLoading(serviceId, false);
+      }
+    }
 
     if (backendManagedServicesReady.value) {
       const targetWasEnabled = svc.enabled;
@@ -1711,6 +1794,14 @@ export function useWorkspaceStore() {
     } catch {
       // Safe fallback to local simulated state in standalone browser preview
     }
+    try {
+      const vqStatus = await GetVietQRServerStatus();
+      if (vqStatus) {
+        syncVietQRServiceStatus(vqStatus);
+      }
+    } catch {
+      // Ignore if running in browser preview without dev bridge
+    }
   }
 
   function persistDatabaseConnections() {
@@ -1841,6 +1932,7 @@ export function useWorkspaceStore() {
     resetSidebarWidth,
     openGlobalService,
     setServiceDetailTab,
+    syncVietQRServiceStatus,
     toggleGlobalService,
     restartGlobalService,
     resetGlobalService,

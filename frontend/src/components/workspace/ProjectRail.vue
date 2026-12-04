@@ -22,6 +22,7 @@ import {
   Lock,
   Pencil,
   Trash2,
+  CreditCard,
 } from "lucide-vue-next";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -78,6 +79,7 @@ const emit = defineEmits<{
 const isResizing = ref(false);
 const dbExpanded = ref(true);
 const obsExpanded = ref(true);
+const paymentExpanded = ref(true);
 const databasesGroupExpanded = ref(true);
 
 function driverBadgeLabel(driver: string): string {
@@ -220,8 +222,14 @@ const observabilityServices = computed(() =>
   props.globalServices.filter((s) => s.category === "observability"),
 );
 
+const paymentServices = computed(() =>
+  props.globalServices.filter((s) => s.category === "payment"),
+);
+
 const standaloneServices = computed(() =>
-  props.globalServices.filter((s) => s.category !== "database" && s.category !== "observability"),
+  props.globalServices.filter(
+    (s) => s.category !== "database" && s.category !== "observability" && s.category !== "payment",
+  ),
 );
 
 const databaseEnabledCount = computed(
@@ -230,6 +238,10 @@ const databaseEnabledCount = computed(
 
 const observabilityEnabledCount = computed(
   () => observabilityServices.value.filter((s) => s.enabled).length,
+);
+
+const paymentEnabledCount = computed(
+  () => paymentServices.value.filter((s) => s.enabled).length,
 );
 
 const totalServicesEnabledCount = computed(
@@ -860,6 +872,78 @@ function standaloneServiceIcon(category: GlobalServiceItem["category"]) {
                   @click.stop="emit('configure-global-service', svc.id)"
                 >
                   <Settings class="w-3 h-3" />
+                </button>
+
+                <button
+                  type="button"
+                  :data-testid="`global-service-toggle-${svc.id}`"
+                  :title="svc.enabled ? `Stop ${svc.name}` : `Start ${svc.name}`"
+                  :class="[
+                    'w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer shrink-0',
+                    svc.enabled
+                      ? 'text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
+                      : 'text-muted-foreground hover:text-primary hover:bg-secondary/60'
+                  ]"
+                  @click.stop="emit('toggle-global-service', svc.id)"
+                >
+                  <Power class="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Payment Subgroup (VietQR Local Emulator) -->
+          <div class="space-y-1">
+            <button
+              type="button"
+              data-testid="sidebar-service-category-payment"
+              class="w-full px-2 py-1.5 rounded-md flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-card/60 transition-colors cursor-pointer"
+              @click="paymentExpanded = !paymentExpanded"
+            >
+              <span class="flex items-center gap-2 min-w-0">
+                <ChevronDown v-if="paymentExpanded" class="w-3.5 h-3.5 shrink-0" />
+                <ChevronRight v-else class="w-3.5 h-3.5 shrink-0" />
+                <CreditCard class="w-3.5 h-3.5 text-primary shrink-0" />
+                <span class="truncate">Payment</span>
+              </span>
+              <span class="font-mono text-[10px] tabular-nums text-muted-foreground shrink-0">
+                {{ paymentEnabledCount }}/{{ paymentServices.length }}
+              </span>
+            </button>
+
+            <div v-if="paymentExpanded" class="pl-3 space-y-0.5">
+              <div
+                v-for="svc in paymentServices"
+                :key="svc.id"
+                :data-testid="`global-service-row-${svc.id}`"
+                :class="[
+                  'group relative flex items-center justify-between gap-1 px-2 py-1.5 rounded-md border transition-colors',
+                  props.activeToolTab === 'service-detail' && props.activeGlobalServiceId === svc.id
+                    ? 'bg-primary/10 border-primary/40 text-foreground'
+                    : 'border-transparent hover:bg-card/70'
+                ]"
+              >
+                <span
+                  v-if="props.activeToolTab === 'service-detail' && props.activeGlobalServiceId === svc.id"
+                  class="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-primary"
+                ></span>
+
+                <button
+                  type="button"
+                  class="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer"
+                  :title="`${svc.name} (${svc.endpoint}) — ${svc.description}`"
+                  @click="emit('select-global-service', svc.id)"
+                >
+                  <span
+                    :class="[
+                      'w-1.5 h-1.5 rounded-full shrink-0',
+                      svc.enabled ? 'bg-emerald-400' : 'bg-slate-500'
+                    ]"
+                  ></span>
+                  <span class="text-xs text-foreground truncate">{{ svc.name }}</span>
+                  <span class="font-mono text-[10px] tabular-nums text-muted-foreground ml-auto shrink-0">
+                    {{ svc.endpoint }}
+                  </span>
                 </button>
 
                 <button

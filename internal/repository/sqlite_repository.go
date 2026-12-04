@@ -17,6 +17,7 @@ var _ service.DomainRepository = (*SQLiteRepository)(nil)
 var _ service.DSNRepository = (*SQLiteRepository)(nil)
 var _ service.ServerRepository = (*SQLiteRepository)(nil)
 var _ service.SettingsRepository = (*SQLiteRepository)(nil)
+var _ service.VietQRRepository = (*SQLiteRepository)(nil)
 
 // NewSQLiteRepository creates a new SQLiteRepository using sqlc Querier.
 func NewSQLiteRepository(q db.Querier) *SQLiteRepository {

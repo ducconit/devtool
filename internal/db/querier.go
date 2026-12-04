@@ -10,18 +10,25 @@ import (
 
 type Querier interface {
 	ClearAllNotifications(ctx context.Context) error
+	CountVietQRTransactions(ctx context.Context, arg CountVietQRTransactionsParams) (int64, error)
 	CreateAgent(ctx context.Context, arg CreateAgentParams) (Agent, error)
 	CreateDSNRecord(ctx context.Context, arg CreateDSNRecordParams) (DsnRecord, error)
 	CreateDomain(ctx context.Context, arg CreateDomainParams) (Domain, error)
 	CreateNotification(ctx context.Context, arg CreateNotificationParams) (Notification, error)
 	CreateServer(ctx context.Context, arg CreateServerParams) (Server, error)
 	CreateService(ctx context.Context, arg CreateServiceParams) (Service, error)
+	CreateVietQRProject(ctx context.Context, arg CreateVietQRProjectParams) (PaymentVietqrProject, error)
+	// --- Payment: VietQR Transactions ---
+	CreateVietQRTransaction(ctx context.Context, arg CreateVietQRTransactionParams) (PaymentVietqrTransaction, error)
 	DeleteAgent(ctx context.Context, id string) error
 	DeleteDSNRecord(ctx context.Context, id string) error
 	DeleteDomain(ctx context.Context, id string) error
 	DeleteNotification(ctx context.Context, id string) error
 	DeleteServer(ctx context.Context, id string) error
 	DeleteService(ctx context.Context, id string) error
+	DeleteVietQRProject(ctx context.Context, id string) error
+	DeleteVietQRTransaction(ctx context.Context, id string) error
+	FindLatestPendingVietQRTransaction(ctx context.Context, arg FindLatestPendingVietQRTransactionParams) (PaymentVietqrTransaction, error)
 	GetAgentByID(ctx context.Context, id string) (Agent, error)
 	GetAllSettings(ctx context.Context) ([]GetAllSettingsRow, error)
 	GetDSNByID(ctx context.Context, id string) (DsnRecord, error)
@@ -31,6 +38,11 @@ type Querier interface {
 	GetServiceByID(ctx context.Context, id string) (Service, error)
 	GetSetting(ctx context.Context, key string) (string, error)
 	GetUnreadNotificationCount(ctx context.Context) (int64, error)
+	GetVietQRProjectByID(ctx context.Context, id string) (PaymentVietqrProject, error)
+	GetVietQRProjectByUsername(ctx context.Context, vietqrUsername string) (PaymentVietqrProject, error)
+	GetVietQRTransactionByID(ctx context.Context, id string) (PaymentVietqrTransaction, error)
+	GetVietQRTransactionByRefID(ctx context.Context, transactionRefID string) (PaymentVietqrTransaction, error)
+	GetVietQRTransactionStats(ctx context.Context, projectID string) (GetVietQRTransactionStatsRow, error)
 	ListAgents(ctx context.Context) ([]Agent, error)
 	ListDSNRecords(ctx context.Context) ([]DsnRecord, error)
 	ListDomains(ctx context.Context) ([]Domain, error)
@@ -38,6 +50,9 @@ type Querier interface {
 	ListServers(ctx context.Context) ([]Server, error)
 	ListServices(ctx context.Context) ([]Service, error)
 	ListUnreadNotifications(ctx context.Context, limit int64) ([]Notification, error)
+	// --- Payment: VietQR Projects ---
+	ListVietQRProjects(ctx context.Context) ([]PaymentVietqrProject, error)
+	ListVietQRTransactions(ctx context.Context, arg ListVietQRTransactionsParams) ([]PaymentVietqrTransaction, error)
 	MarkAllNotificationsAsRead(ctx context.Context) error
 	MarkNotificationAsRead(ctx context.Context, id string) error
 	UpdateAgentStatus(ctx context.Context, arg UpdateAgentStatusParams) error
@@ -46,6 +61,11 @@ type Querier interface {
 	UpdateServerPassword(ctx context.Context, arg UpdateServerPasswordParams) error
 	UpdateServerStatus(ctx context.Context, arg UpdateServerStatusParams) error
 	UpdateServiceStatus(ctx context.Context, arg UpdateServiceStatusParams) error
+	UpdateVietQRProject(ctx context.Context, arg UpdateVietQRProjectParams) (PaymentVietqrProject, error)
+	UpdateVietQRProjectCredentials(ctx context.Context, arg UpdateVietQRProjectCredentialsParams) (PaymentVietqrProject, error)
+	UpdateVietQRTransactionCallback(ctx context.Context, arg UpdateVietQRTransactionCallbackParams) (PaymentVietqrTransaction, error)
+	UpdateVietQRTransactionPayment(ctx context.Context, arg UpdateVietQRTransactionPaymentParams) (PaymentVietqrTransaction, error)
+	UpdateVietQRTransactionStatus(ctx context.Context, arg UpdateVietQRTransactionStatusParams) (PaymentVietqrTransaction, error)
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error
 }
 

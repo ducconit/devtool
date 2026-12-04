@@ -25,6 +25,7 @@ type DevToolService struct {
 	dbClientSvc service.DatabaseClientService
 	updateSvc   service.UpdateService
 	sshTermSvc  service.SSHTerminalService
+	vietqrSvc   service.VietQRService
 }
 
 // NewDevToolService creates a new instance of DevToolService with injected service interfaces.
@@ -41,6 +42,7 @@ func NewDevToolService(
 	dbClientSvc service.DatabaseClientService,
 	updateSvc service.UpdateService,
 	sshTermSvc service.SSHTerminalService,
+	vietqrSvc service.VietQRService,
 ) *DevToolService {
 	return &DevToolService{
 		agentSvc:    agentSvc,
@@ -55,6 +57,7 @@ func NewDevToolService(
 		dbClientSvc: dbClientSvc,
 		updateSvc:   updateSvc,
 		sshTermSvc:  sshTermSvc,
+		vietqrSvc:   vietqrSvc,
 	}
 }
 
@@ -624,4 +627,102 @@ func (s *DevToolService) ListSSHTerminalSessions() ([]domain.SSHTerminalSessionI
 	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListSSHTerminalSessions")
 	defer span.End()
 	return s.sshTermSvc.ListSessions(ctx)
+}
+
+// --- Payment: VietQR Local Emulator ---
+
+func (s *DevToolService) GetVietQRServerStatus() (domain.VietQRServerStatus, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "GetVietQRServerStatus")
+	defer span.End()
+	return s.vietqrSvc.GetServerStatus(ctx)
+}
+
+func (s *DevToolService) StartVietQRServer() (domain.VietQRServerStatus, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "StartVietQRServer")
+	defer span.End()
+	return s.vietqrSvc.StartServer(ctx)
+}
+
+func (s *DevToolService) StopVietQRServer() (domain.VietQRServerStatus, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "StopVietQRServer")
+	defer span.End()
+	return s.vietqrSvc.StopServer(ctx)
+}
+
+func (s *DevToolService) UpdateVietQRServerConfig(cfg domain.VietQRServerConfig) (domain.VietQRServerStatus, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "UpdateVietQRServerConfig")
+	defer span.End()
+	return s.vietqrSvc.UpdateServerConfig(ctx, cfg)
+}
+
+func (s *DevToolService) ListVietQRProjects() ([]domain.VietQRProject, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListVietQRProjects")
+	defer span.End()
+	return s.vietqrSvc.ListProjects(ctx)
+}
+
+func (s *DevToolService) CreateVietQRProject(input domain.VietQRProjectInput) (*domain.VietQRProject, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CreateVietQRProject")
+	defer span.End()
+	return s.vietqrSvc.CreateProject(ctx, input)
+}
+
+func (s *DevToolService) UpdateVietQRProject(input domain.VietQRProjectInput) (*domain.VietQRProject, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "UpdateVietQRProject")
+	defer span.End()
+	return s.vietqrSvc.UpdateProject(ctx, input)
+}
+
+func (s *DevToolService) DeleteVietQRProject(id string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteVietQRProject")
+	defer span.End()
+	return s.vietqrSvc.DeleteProject(ctx, id)
+}
+
+func (s *DevToolService) RotateVietQRProjectCredentials(id string) (*domain.VietQRProject, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "RotateVietQRProjectCredentials")
+	defer span.End()
+	return s.vietqrSvc.RotateProjectCredentials(ctx, id)
+}
+
+func (s *DevToolService) ListVietQRTransactions(filter domain.VietQRTransactionFilter) (domain.VietQRTransactionPage, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListVietQRTransactions")
+	defer span.End()
+	return s.vietqrSvc.ListTransactions(ctx, filter)
+}
+
+func (s *DevToolService) CreateVietQRManualTransaction(input domain.VietQRCreateTxInput) (*domain.VietQRTransaction, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CreateVietQRManualTransaction")
+	defer span.End()
+	return s.vietqrSvc.CreateManualTransaction(ctx, input)
+}
+
+func (s *DevToolService) MarkVietQRTransactionPaid(txID string, triggerCallback bool) (*domain.VietQRTransaction, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "MarkVietQRTransactionPaid")
+	defer span.End()
+	return s.vietqrSvc.MarkTransactionPaid(ctx, txID, triggerCallback)
+}
+
+func (s *DevToolService) RetryVietQRTransactionCallback(txID string) (*domain.VietQRTransaction, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "RetryVietQRTransactionCallback")
+	defer span.End()
+	return s.vietqrSvc.RetryTransactionCallback(ctx, txID)
+}
+
+func (s *DevToolService) CancelVietQRTransaction(txID string) (*domain.VietQRTransaction, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "CancelVietQRTransaction")
+	defer span.End()
+	return s.vietqrSvc.CancelTransaction(ctx, txID)
+}
+
+func (s *DevToolService) DeleteVietQRTransaction(txID string) error {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "DeleteVietQRTransaction")
+	defer span.End()
+	return s.vietqrSvc.DeleteTransaction(ctx, txID)
+}
+
+func (s *DevToolService) ListSupportedVietQRBanks() ([]domain.VietQRBankInfo, error) {
+	ctx, span := telemetry.StartSpan(context.Background(), "bridge", "ListSupportedVietQRBanks")
+	defer span.End()
+	return s.vietqrSvc.ListSupportedBanks(ctx)
 }

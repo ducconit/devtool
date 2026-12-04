@@ -98,6 +98,72 @@ func (_c *MockQuerier_ClearAllNotifications_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// CountVietQRTransactions provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) CountVietQRTransactions(ctx context.Context, arg db.CountVietQRTransactionsParams) (int64, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountVietQRTransactions")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CountVietQRTransactionsParams) (int64, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CountVietQRTransactionsParams) int64); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.CountVietQRTransactionsParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_CountVietQRTransactions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountVietQRTransactions'
+type MockQuerier_CountVietQRTransactions_Call struct {
+	*mock.Call
+}
+
+// CountVietQRTransactions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.CountVietQRTransactionsParams
+func (_e *MockQuerier_Expecter) CountVietQRTransactions(ctx any, arg any) *MockQuerier_CountVietQRTransactions_Call {
+	return &MockQuerier_CountVietQRTransactions_Call{Call: _e.mock.On("CountVietQRTransactions", ctx, arg)}
+}
+
+func (_c *MockQuerier_CountVietQRTransactions_Call) Run(run func(ctx context.Context, arg db.CountVietQRTransactionsParams)) *MockQuerier_CountVietQRTransactions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.CountVietQRTransactionsParams
+		if args[1] != nil {
+			arg1 = args[1].(db.CountVietQRTransactionsParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_CountVietQRTransactions_Call) Return(n int64, err error) *MockQuerier_CountVietQRTransactions_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockQuerier_CountVietQRTransactions_Call) RunAndReturn(run func(ctx context.Context, arg db.CountVietQRTransactionsParams) (int64, error)) *MockQuerier_CountVietQRTransactions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateAgent provides a mock function for the type MockQuerier
 func (_mock *MockQuerier) CreateAgent(ctx context.Context, arg db.CreateAgentParams) (db.Agent, error) {
 	ret := _mock.Called(ctx, arg)
@@ -494,6 +560,138 @@ func (_c *MockQuerier_CreateService_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// CreateVietQRProject provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) CreateVietQRProject(ctx context.Context, arg db.CreateVietQRProjectParams) (db.PaymentVietqrProject, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateVietQRProject")
+	}
+
+	var r0 db.PaymentVietqrProject
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CreateVietQRProjectParams) (db.PaymentVietqrProject, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CreateVietQRProjectParams) db.PaymentVietqrProject); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrProject)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.CreateVietQRProjectParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_CreateVietQRProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateVietQRProject'
+type MockQuerier_CreateVietQRProject_Call struct {
+	*mock.Call
+}
+
+// CreateVietQRProject is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.CreateVietQRProjectParams
+func (_e *MockQuerier_Expecter) CreateVietQRProject(ctx any, arg any) *MockQuerier_CreateVietQRProject_Call {
+	return &MockQuerier_CreateVietQRProject_Call{Call: _e.mock.On("CreateVietQRProject", ctx, arg)}
+}
+
+func (_c *MockQuerier_CreateVietQRProject_Call) Run(run func(ctx context.Context, arg db.CreateVietQRProjectParams)) *MockQuerier_CreateVietQRProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.CreateVietQRProjectParams
+		if args[1] != nil {
+			arg1 = args[1].(db.CreateVietQRProjectParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_CreateVietQRProject_Call) Return(paymentVietqrProject db.PaymentVietqrProject, err error) *MockQuerier_CreateVietQRProject_Call {
+	_c.Call.Return(paymentVietqrProject, err)
+	return _c
+}
+
+func (_c *MockQuerier_CreateVietQRProject_Call) RunAndReturn(run func(ctx context.Context, arg db.CreateVietQRProjectParams) (db.PaymentVietqrProject, error)) *MockQuerier_CreateVietQRProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateVietQRTransaction provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) CreateVietQRTransaction(ctx context.Context, arg db.CreateVietQRTransactionParams) (db.PaymentVietqrTransaction, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateVietQRTransaction")
+	}
+
+	var r0 db.PaymentVietqrTransaction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CreateVietQRTransactionParams) (db.PaymentVietqrTransaction, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CreateVietQRTransactionParams) db.PaymentVietqrTransaction); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrTransaction)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.CreateVietQRTransactionParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_CreateVietQRTransaction_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateVietQRTransaction'
+type MockQuerier_CreateVietQRTransaction_Call struct {
+	*mock.Call
+}
+
+// CreateVietQRTransaction is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.CreateVietQRTransactionParams
+func (_e *MockQuerier_Expecter) CreateVietQRTransaction(ctx any, arg any) *MockQuerier_CreateVietQRTransaction_Call {
+	return &MockQuerier_CreateVietQRTransaction_Call{Call: _e.mock.On("CreateVietQRTransaction", ctx, arg)}
+}
+
+func (_c *MockQuerier_CreateVietQRTransaction_Call) Run(run func(ctx context.Context, arg db.CreateVietQRTransactionParams)) *MockQuerier_CreateVietQRTransaction_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.CreateVietQRTransactionParams
+		if args[1] != nil {
+			arg1 = args[1].(db.CreateVietQRTransactionParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_CreateVietQRTransaction_Call) Return(paymentVietqrTransaction db.PaymentVietqrTransaction, err error) *MockQuerier_CreateVietQRTransaction_Call {
+	_c.Call.Return(paymentVietqrTransaction, err)
+	return _c
+}
+
+func (_c *MockQuerier_CreateVietQRTransaction_Call) RunAndReturn(run func(ctx context.Context, arg db.CreateVietQRTransactionParams) (db.PaymentVietqrTransaction, error)) *MockQuerier_CreateVietQRTransaction_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteAgent provides a mock function for the type MockQuerier
 func (_mock *MockQuerier) DeleteAgent(ctx context.Context, id string) error {
 	ret := _mock.Called(ctx, id)
@@ -832,6 +1030,186 @@ func (_c *MockQuerier_DeleteService_Call) Return(err error) *MockQuerier_DeleteS
 }
 
 func (_c *MockQuerier_DeleteService_Call) RunAndReturn(run func(ctx context.Context, id string) error) *MockQuerier_DeleteService_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteVietQRProject provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) DeleteVietQRProject(ctx context.Context, id string) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteVietQRProject")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockQuerier_DeleteVietQRProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteVietQRProject'
+type MockQuerier_DeleteVietQRProject_Call struct {
+	*mock.Call
+}
+
+// DeleteVietQRProject is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockQuerier_Expecter) DeleteVietQRProject(ctx any, id any) *MockQuerier_DeleteVietQRProject_Call {
+	return &MockQuerier_DeleteVietQRProject_Call{Call: _e.mock.On("DeleteVietQRProject", ctx, id)}
+}
+
+func (_c *MockQuerier_DeleteVietQRProject_Call) Run(run func(ctx context.Context, id string)) *MockQuerier_DeleteVietQRProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_DeleteVietQRProject_Call) Return(err error) *MockQuerier_DeleteVietQRProject_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockQuerier_DeleteVietQRProject_Call) RunAndReturn(run func(ctx context.Context, id string) error) *MockQuerier_DeleteVietQRProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteVietQRTransaction provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) DeleteVietQRTransaction(ctx context.Context, id string) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteVietQRTransaction")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockQuerier_DeleteVietQRTransaction_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteVietQRTransaction'
+type MockQuerier_DeleteVietQRTransaction_Call struct {
+	*mock.Call
+}
+
+// DeleteVietQRTransaction is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockQuerier_Expecter) DeleteVietQRTransaction(ctx any, id any) *MockQuerier_DeleteVietQRTransaction_Call {
+	return &MockQuerier_DeleteVietQRTransaction_Call{Call: _e.mock.On("DeleteVietQRTransaction", ctx, id)}
+}
+
+func (_c *MockQuerier_DeleteVietQRTransaction_Call) Run(run func(ctx context.Context, id string)) *MockQuerier_DeleteVietQRTransaction_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_DeleteVietQRTransaction_Call) Return(err error) *MockQuerier_DeleteVietQRTransaction_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockQuerier_DeleteVietQRTransaction_Call) RunAndReturn(run func(ctx context.Context, id string) error) *MockQuerier_DeleteVietQRTransaction_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FindLatestPendingVietQRTransaction provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) FindLatestPendingVietQRTransaction(ctx context.Context, arg db.FindLatestPendingVietQRTransactionParams) (db.PaymentVietqrTransaction, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindLatestPendingVietQRTransaction")
+	}
+
+	var r0 db.PaymentVietqrTransaction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.FindLatestPendingVietQRTransactionParams) (db.PaymentVietqrTransaction, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.FindLatestPendingVietQRTransactionParams) db.PaymentVietqrTransaction); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrTransaction)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.FindLatestPendingVietQRTransactionParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_FindLatestPendingVietQRTransaction_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindLatestPendingVietQRTransaction'
+type MockQuerier_FindLatestPendingVietQRTransaction_Call struct {
+	*mock.Call
+}
+
+// FindLatestPendingVietQRTransaction is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.FindLatestPendingVietQRTransactionParams
+func (_e *MockQuerier_Expecter) FindLatestPendingVietQRTransaction(ctx any, arg any) *MockQuerier_FindLatestPendingVietQRTransaction_Call {
+	return &MockQuerier_FindLatestPendingVietQRTransaction_Call{Call: _e.mock.On("FindLatestPendingVietQRTransaction", ctx, arg)}
+}
+
+func (_c *MockQuerier_FindLatestPendingVietQRTransaction_Call) Run(run func(ctx context.Context, arg db.FindLatestPendingVietQRTransactionParams)) *MockQuerier_FindLatestPendingVietQRTransaction_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.FindLatestPendingVietQRTransactionParams
+		if args[1] != nil {
+			arg1 = args[1].(db.FindLatestPendingVietQRTransactionParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_FindLatestPendingVietQRTransaction_Call) Return(paymentVietqrTransaction db.PaymentVietqrTransaction, err error) *MockQuerier_FindLatestPendingVietQRTransaction_Call {
+	_c.Call.Return(paymentVietqrTransaction, err)
+	return _c
+}
+
+func (_c *MockQuerier_FindLatestPendingVietQRTransaction_Call) RunAndReturn(run func(ctx context.Context, arg db.FindLatestPendingVietQRTransactionParams) (db.PaymentVietqrTransaction, error)) *MockQuerier_FindLatestPendingVietQRTransaction_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1420,6 +1798,336 @@ func (_c *MockQuerier_GetUnreadNotificationCount_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// GetVietQRProjectByID provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) GetVietQRProjectByID(ctx context.Context, id string) (db.PaymentVietqrProject, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetVietQRProjectByID")
+	}
+
+	var r0 db.PaymentVietqrProject
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (db.PaymentVietqrProject, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) db.PaymentVietqrProject); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrProject)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_GetVietQRProjectByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetVietQRProjectByID'
+type MockQuerier_GetVietQRProjectByID_Call struct {
+	*mock.Call
+}
+
+// GetVietQRProjectByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockQuerier_Expecter) GetVietQRProjectByID(ctx any, id any) *MockQuerier_GetVietQRProjectByID_Call {
+	return &MockQuerier_GetVietQRProjectByID_Call{Call: _e.mock.On("GetVietQRProjectByID", ctx, id)}
+}
+
+func (_c *MockQuerier_GetVietQRProjectByID_Call) Run(run func(ctx context.Context, id string)) *MockQuerier_GetVietQRProjectByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRProjectByID_Call) Return(paymentVietqrProject db.PaymentVietqrProject, err error) *MockQuerier_GetVietQRProjectByID_Call {
+	_c.Call.Return(paymentVietqrProject, err)
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRProjectByID_Call) RunAndReturn(run func(ctx context.Context, id string) (db.PaymentVietqrProject, error)) *MockQuerier_GetVietQRProjectByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetVietQRProjectByUsername provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) GetVietQRProjectByUsername(ctx context.Context, vietqrUsername string) (db.PaymentVietqrProject, error) {
+	ret := _mock.Called(ctx, vietqrUsername)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetVietQRProjectByUsername")
+	}
+
+	var r0 db.PaymentVietqrProject
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (db.PaymentVietqrProject, error)); ok {
+		return returnFunc(ctx, vietqrUsername)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) db.PaymentVietqrProject); ok {
+		r0 = returnFunc(ctx, vietqrUsername)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrProject)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, vietqrUsername)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_GetVietQRProjectByUsername_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetVietQRProjectByUsername'
+type MockQuerier_GetVietQRProjectByUsername_Call struct {
+	*mock.Call
+}
+
+// GetVietQRProjectByUsername is a helper method to define mock.On call
+//   - ctx context.Context
+//   - vietqrUsername string
+func (_e *MockQuerier_Expecter) GetVietQRProjectByUsername(ctx any, vietqrUsername any) *MockQuerier_GetVietQRProjectByUsername_Call {
+	return &MockQuerier_GetVietQRProjectByUsername_Call{Call: _e.mock.On("GetVietQRProjectByUsername", ctx, vietqrUsername)}
+}
+
+func (_c *MockQuerier_GetVietQRProjectByUsername_Call) Run(run func(ctx context.Context, vietqrUsername string)) *MockQuerier_GetVietQRProjectByUsername_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRProjectByUsername_Call) Return(paymentVietqrProject db.PaymentVietqrProject, err error) *MockQuerier_GetVietQRProjectByUsername_Call {
+	_c.Call.Return(paymentVietqrProject, err)
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRProjectByUsername_Call) RunAndReturn(run func(ctx context.Context, vietqrUsername string) (db.PaymentVietqrProject, error)) *MockQuerier_GetVietQRProjectByUsername_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetVietQRTransactionByID provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) GetVietQRTransactionByID(ctx context.Context, id string) (db.PaymentVietqrTransaction, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetVietQRTransactionByID")
+	}
+
+	var r0 db.PaymentVietqrTransaction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (db.PaymentVietqrTransaction, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) db.PaymentVietqrTransaction); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrTransaction)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_GetVietQRTransactionByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetVietQRTransactionByID'
+type MockQuerier_GetVietQRTransactionByID_Call struct {
+	*mock.Call
+}
+
+// GetVietQRTransactionByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockQuerier_Expecter) GetVietQRTransactionByID(ctx any, id any) *MockQuerier_GetVietQRTransactionByID_Call {
+	return &MockQuerier_GetVietQRTransactionByID_Call{Call: _e.mock.On("GetVietQRTransactionByID", ctx, id)}
+}
+
+func (_c *MockQuerier_GetVietQRTransactionByID_Call) Run(run func(ctx context.Context, id string)) *MockQuerier_GetVietQRTransactionByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRTransactionByID_Call) Return(paymentVietqrTransaction db.PaymentVietqrTransaction, err error) *MockQuerier_GetVietQRTransactionByID_Call {
+	_c.Call.Return(paymentVietqrTransaction, err)
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRTransactionByID_Call) RunAndReturn(run func(ctx context.Context, id string) (db.PaymentVietqrTransaction, error)) *MockQuerier_GetVietQRTransactionByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetVietQRTransactionByRefID provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) GetVietQRTransactionByRefID(ctx context.Context, transactionRefID string) (db.PaymentVietqrTransaction, error) {
+	ret := _mock.Called(ctx, transactionRefID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetVietQRTransactionByRefID")
+	}
+
+	var r0 db.PaymentVietqrTransaction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (db.PaymentVietqrTransaction, error)); ok {
+		return returnFunc(ctx, transactionRefID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) db.PaymentVietqrTransaction); ok {
+		r0 = returnFunc(ctx, transactionRefID)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrTransaction)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, transactionRefID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_GetVietQRTransactionByRefID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetVietQRTransactionByRefID'
+type MockQuerier_GetVietQRTransactionByRefID_Call struct {
+	*mock.Call
+}
+
+// GetVietQRTransactionByRefID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - transactionRefID string
+func (_e *MockQuerier_Expecter) GetVietQRTransactionByRefID(ctx any, transactionRefID any) *MockQuerier_GetVietQRTransactionByRefID_Call {
+	return &MockQuerier_GetVietQRTransactionByRefID_Call{Call: _e.mock.On("GetVietQRTransactionByRefID", ctx, transactionRefID)}
+}
+
+func (_c *MockQuerier_GetVietQRTransactionByRefID_Call) Run(run func(ctx context.Context, transactionRefID string)) *MockQuerier_GetVietQRTransactionByRefID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRTransactionByRefID_Call) Return(paymentVietqrTransaction db.PaymentVietqrTransaction, err error) *MockQuerier_GetVietQRTransactionByRefID_Call {
+	_c.Call.Return(paymentVietqrTransaction, err)
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRTransactionByRefID_Call) RunAndReturn(run func(ctx context.Context, transactionRefID string) (db.PaymentVietqrTransaction, error)) *MockQuerier_GetVietQRTransactionByRefID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetVietQRTransactionStats provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) GetVietQRTransactionStats(ctx context.Context, projectID string) (db.GetVietQRTransactionStatsRow, error) {
+	ret := _mock.Called(ctx, projectID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetVietQRTransactionStats")
+	}
+
+	var r0 db.GetVietQRTransactionStatsRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (db.GetVietQRTransactionStatsRow, error)); ok {
+		return returnFunc(ctx, projectID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) db.GetVietQRTransactionStatsRow); ok {
+		r0 = returnFunc(ctx, projectID)
+	} else {
+		r0 = ret.Get(0).(db.GetVietQRTransactionStatsRow)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, projectID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_GetVietQRTransactionStats_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetVietQRTransactionStats'
+type MockQuerier_GetVietQRTransactionStats_Call struct {
+	*mock.Call
+}
+
+// GetVietQRTransactionStats is a helper method to define mock.On call
+//   - ctx context.Context
+//   - projectID string
+func (_e *MockQuerier_Expecter) GetVietQRTransactionStats(ctx any, projectID any) *MockQuerier_GetVietQRTransactionStats_Call {
+	return &MockQuerier_GetVietQRTransactionStats_Call{Call: _e.mock.On("GetVietQRTransactionStats", ctx, projectID)}
+}
+
+func (_c *MockQuerier_GetVietQRTransactionStats_Call) Run(run func(ctx context.Context, projectID string)) *MockQuerier_GetVietQRTransactionStats_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRTransactionStats_Call) Return(getVietQRTransactionStatsRow db.GetVietQRTransactionStatsRow, err error) *MockQuerier_GetVietQRTransactionStats_Call {
+	_c.Call.Return(getVietQRTransactionStatsRow, err)
+	return _c
+}
+
+func (_c *MockQuerier_GetVietQRTransactionStats_Call) RunAndReturn(run func(ctx context.Context, projectID string) (db.GetVietQRTransactionStatsRow, error)) *MockQuerier_GetVietQRTransactionStats_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListAgents provides a mock function for the type MockQuerier
 func (_mock *MockQuerier) ListAgents(ctx context.Context) ([]db.Agent, error) {
 	ret := _mock.Called(ctx)
@@ -1862,6 +2570,136 @@ func (_c *MockQuerier_ListUnreadNotifications_Call) Return(notifications []db.No
 }
 
 func (_c *MockQuerier_ListUnreadNotifications_Call) RunAndReturn(run func(ctx context.Context, limit int64) ([]db.Notification, error)) *MockQuerier_ListUnreadNotifications_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListVietQRProjects provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) ListVietQRProjects(ctx context.Context) ([]db.PaymentVietqrProject, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListVietQRProjects")
+	}
+
+	var r0 []db.PaymentVietqrProject
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]db.PaymentVietqrProject, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []db.PaymentVietqrProject); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.PaymentVietqrProject)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_ListVietQRProjects_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListVietQRProjects'
+type MockQuerier_ListVietQRProjects_Call struct {
+	*mock.Call
+}
+
+// ListVietQRProjects is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockQuerier_Expecter) ListVietQRProjects(ctx any) *MockQuerier_ListVietQRProjects_Call {
+	return &MockQuerier_ListVietQRProjects_Call{Call: _e.mock.On("ListVietQRProjects", ctx)}
+}
+
+func (_c *MockQuerier_ListVietQRProjects_Call) Run(run func(ctx context.Context)) *MockQuerier_ListVietQRProjects_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_ListVietQRProjects_Call) Return(paymentVietqrProjects []db.PaymentVietqrProject, err error) *MockQuerier_ListVietQRProjects_Call {
+	_c.Call.Return(paymentVietqrProjects, err)
+	return _c
+}
+
+func (_c *MockQuerier_ListVietQRProjects_Call) RunAndReturn(run func(ctx context.Context) ([]db.PaymentVietqrProject, error)) *MockQuerier_ListVietQRProjects_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListVietQRTransactions provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) ListVietQRTransactions(ctx context.Context, arg db.ListVietQRTransactionsParams) ([]db.PaymentVietqrTransaction, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListVietQRTransactions")
+	}
+
+	var r0 []db.PaymentVietqrTransaction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.ListVietQRTransactionsParams) ([]db.PaymentVietqrTransaction, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.ListVietQRTransactionsParams) []db.PaymentVietqrTransaction); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.PaymentVietqrTransaction)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.ListVietQRTransactionsParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_ListVietQRTransactions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListVietQRTransactions'
+type MockQuerier_ListVietQRTransactions_Call struct {
+	*mock.Call
+}
+
+// ListVietQRTransactions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.ListVietQRTransactionsParams
+func (_e *MockQuerier_Expecter) ListVietQRTransactions(ctx any, arg any) *MockQuerier_ListVietQRTransactions_Call {
+	return &MockQuerier_ListVietQRTransactions_Call{Call: _e.mock.On("ListVietQRTransactions", ctx, arg)}
+}
+
+func (_c *MockQuerier_ListVietQRTransactions_Call) Run(run func(ctx context.Context, arg db.ListVietQRTransactionsParams)) *MockQuerier_ListVietQRTransactions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.ListVietQRTransactionsParams
+		if args[1] != nil {
+			arg1 = args[1].(db.ListVietQRTransactionsParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_ListVietQRTransactions_Call) Return(paymentVietqrTransactions []db.PaymentVietqrTransaction, err error) *MockQuerier_ListVietQRTransactions_Call {
+	_c.Call.Return(paymentVietqrTransactions, err)
+	return _c
+}
+
+func (_c *MockQuerier_ListVietQRTransactions_Call) RunAndReturn(run func(ctx context.Context, arg db.ListVietQRTransactionsParams) ([]db.PaymentVietqrTransaction, error)) *MockQuerier_ListVietQRTransactions_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2312,6 +3150,336 @@ func (_c *MockQuerier_UpdateServiceStatus_Call) Return(err error) *MockQuerier_U
 }
 
 func (_c *MockQuerier_UpdateServiceStatus_Call) RunAndReturn(run func(ctx context.Context, arg db.UpdateServiceStatusParams) error) *MockQuerier_UpdateServiceStatus_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateVietQRProject provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) UpdateVietQRProject(ctx context.Context, arg db.UpdateVietQRProjectParams) (db.PaymentVietqrProject, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateVietQRProject")
+	}
+
+	var r0 db.PaymentVietqrProject
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRProjectParams) (db.PaymentVietqrProject, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRProjectParams) db.PaymentVietqrProject); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrProject)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.UpdateVietQRProjectParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_UpdateVietQRProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateVietQRProject'
+type MockQuerier_UpdateVietQRProject_Call struct {
+	*mock.Call
+}
+
+// UpdateVietQRProject is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.UpdateVietQRProjectParams
+func (_e *MockQuerier_Expecter) UpdateVietQRProject(ctx any, arg any) *MockQuerier_UpdateVietQRProject_Call {
+	return &MockQuerier_UpdateVietQRProject_Call{Call: _e.mock.On("UpdateVietQRProject", ctx, arg)}
+}
+
+func (_c *MockQuerier_UpdateVietQRProject_Call) Run(run func(ctx context.Context, arg db.UpdateVietQRProjectParams)) *MockQuerier_UpdateVietQRProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.UpdateVietQRProjectParams
+		if args[1] != nil {
+			arg1 = args[1].(db.UpdateVietQRProjectParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRProject_Call) Return(paymentVietqrProject db.PaymentVietqrProject, err error) *MockQuerier_UpdateVietQRProject_Call {
+	_c.Call.Return(paymentVietqrProject, err)
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRProject_Call) RunAndReturn(run func(ctx context.Context, arg db.UpdateVietQRProjectParams) (db.PaymentVietqrProject, error)) *MockQuerier_UpdateVietQRProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateVietQRProjectCredentials provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) UpdateVietQRProjectCredentials(ctx context.Context, arg db.UpdateVietQRProjectCredentialsParams) (db.PaymentVietqrProject, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateVietQRProjectCredentials")
+	}
+
+	var r0 db.PaymentVietqrProject
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRProjectCredentialsParams) (db.PaymentVietqrProject, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRProjectCredentialsParams) db.PaymentVietqrProject); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrProject)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.UpdateVietQRProjectCredentialsParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_UpdateVietQRProjectCredentials_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateVietQRProjectCredentials'
+type MockQuerier_UpdateVietQRProjectCredentials_Call struct {
+	*mock.Call
+}
+
+// UpdateVietQRProjectCredentials is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.UpdateVietQRProjectCredentialsParams
+func (_e *MockQuerier_Expecter) UpdateVietQRProjectCredentials(ctx any, arg any) *MockQuerier_UpdateVietQRProjectCredentials_Call {
+	return &MockQuerier_UpdateVietQRProjectCredentials_Call{Call: _e.mock.On("UpdateVietQRProjectCredentials", ctx, arg)}
+}
+
+func (_c *MockQuerier_UpdateVietQRProjectCredentials_Call) Run(run func(ctx context.Context, arg db.UpdateVietQRProjectCredentialsParams)) *MockQuerier_UpdateVietQRProjectCredentials_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.UpdateVietQRProjectCredentialsParams
+		if args[1] != nil {
+			arg1 = args[1].(db.UpdateVietQRProjectCredentialsParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRProjectCredentials_Call) Return(paymentVietqrProject db.PaymentVietqrProject, err error) *MockQuerier_UpdateVietQRProjectCredentials_Call {
+	_c.Call.Return(paymentVietqrProject, err)
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRProjectCredentials_Call) RunAndReturn(run func(ctx context.Context, arg db.UpdateVietQRProjectCredentialsParams) (db.PaymentVietqrProject, error)) *MockQuerier_UpdateVietQRProjectCredentials_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateVietQRTransactionCallback provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) UpdateVietQRTransactionCallback(ctx context.Context, arg db.UpdateVietQRTransactionCallbackParams) (db.PaymentVietqrTransaction, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateVietQRTransactionCallback")
+	}
+
+	var r0 db.PaymentVietqrTransaction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRTransactionCallbackParams) (db.PaymentVietqrTransaction, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRTransactionCallbackParams) db.PaymentVietqrTransaction); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrTransaction)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.UpdateVietQRTransactionCallbackParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_UpdateVietQRTransactionCallback_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateVietQRTransactionCallback'
+type MockQuerier_UpdateVietQRTransactionCallback_Call struct {
+	*mock.Call
+}
+
+// UpdateVietQRTransactionCallback is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.UpdateVietQRTransactionCallbackParams
+func (_e *MockQuerier_Expecter) UpdateVietQRTransactionCallback(ctx any, arg any) *MockQuerier_UpdateVietQRTransactionCallback_Call {
+	return &MockQuerier_UpdateVietQRTransactionCallback_Call{Call: _e.mock.On("UpdateVietQRTransactionCallback", ctx, arg)}
+}
+
+func (_c *MockQuerier_UpdateVietQRTransactionCallback_Call) Run(run func(ctx context.Context, arg db.UpdateVietQRTransactionCallbackParams)) *MockQuerier_UpdateVietQRTransactionCallback_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.UpdateVietQRTransactionCallbackParams
+		if args[1] != nil {
+			arg1 = args[1].(db.UpdateVietQRTransactionCallbackParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRTransactionCallback_Call) Return(paymentVietqrTransaction db.PaymentVietqrTransaction, err error) *MockQuerier_UpdateVietQRTransactionCallback_Call {
+	_c.Call.Return(paymentVietqrTransaction, err)
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRTransactionCallback_Call) RunAndReturn(run func(ctx context.Context, arg db.UpdateVietQRTransactionCallbackParams) (db.PaymentVietqrTransaction, error)) *MockQuerier_UpdateVietQRTransactionCallback_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateVietQRTransactionPayment provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) UpdateVietQRTransactionPayment(ctx context.Context, arg db.UpdateVietQRTransactionPaymentParams) (db.PaymentVietqrTransaction, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateVietQRTransactionPayment")
+	}
+
+	var r0 db.PaymentVietqrTransaction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRTransactionPaymentParams) (db.PaymentVietqrTransaction, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRTransactionPaymentParams) db.PaymentVietqrTransaction); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrTransaction)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.UpdateVietQRTransactionPaymentParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_UpdateVietQRTransactionPayment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateVietQRTransactionPayment'
+type MockQuerier_UpdateVietQRTransactionPayment_Call struct {
+	*mock.Call
+}
+
+// UpdateVietQRTransactionPayment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.UpdateVietQRTransactionPaymentParams
+func (_e *MockQuerier_Expecter) UpdateVietQRTransactionPayment(ctx any, arg any) *MockQuerier_UpdateVietQRTransactionPayment_Call {
+	return &MockQuerier_UpdateVietQRTransactionPayment_Call{Call: _e.mock.On("UpdateVietQRTransactionPayment", ctx, arg)}
+}
+
+func (_c *MockQuerier_UpdateVietQRTransactionPayment_Call) Run(run func(ctx context.Context, arg db.UpdateVietQRTransactionPaymentParams)) *MockQuerier_UpdateVietQRTransactionPayment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.UpdateVietQRTransactionPaymentParams
+		if args[1] != nil {
+			arg1 = args[1].(db.UpdateVietQRTransactionPaymentParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRTransactionPayment_Call) Return(paymentVietqrTransaction db.PaymentVietqrTransaction, err error) *MockQuerier_UpdateVietQRTransactionPayment_Call {
+	_c.Call.Return(paymentVietqrTransaction, err)
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRTransactionPayment_Call) RunAndReturn(run func(ctx context.Context, arg db.UpdateVietQRTransactionPaymentParams) (db.PaymentVietqrTransaction, error)) *MockQuerier_UpdateVietQRTransactionPayment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateVietQRTransactionStatus provides a mock function for the type MockQuerier
+func (_mock *MockQuerier) UpdateVietQRTransactionStatus(ctx context.Context, arg db.UpdateVietQRTransactionStatusParams) (db.PaymentVietqrTransaction, error) {
+	ret := _mock.Called(ctx, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateVietQRTransactionStatus")
+	}
+
+	var r0 db.PaymentVietqrTransaction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRTransactionStatusParams) (db.PaymentVietqrTransaction, error)); ok {
+		return returnFunc(ctx, arg)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.UpdateVietQRTransactionStatusParams) db.PaymentVietqrTransaction); ok {
+		r0 = returnFunc(ctx, arg)
+	} else {
+		r0 = ret.Get(0).(db.PaymentVietqrTransaction)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.UpdateVietQRTransactionStatusParams) error); ok {
+		r1 = returnFunc(ctx, arg)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockQuerier_UpdateVietQRTransactionStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateVietQRTransactionStatus'
+type MockQuerier_UpdateVietQRTransactionStatus_Call struct {
+	*mock.Call
+}
+
+// UpdateVietQRTransactionStatus is a helper method to define mock.On call
+//   - ctx context.Context
+//   - arg db.UpdateVietQRTransactionStatusParams
+func (_e *MockQuerier_Expecter) UpdateVietQRTransactionStatus(ctx any, arg any) *MockQuerier_UpdateVietQRTransactionStatus_Call {
+	return &MockQuerier_UpdateVietQRTransactionStatus_Call{Call: _e.mock.On("UpdateVietQRTransactionStatus", ctx, arg)}
+}
+
+func (_c *MockQuerier_UpdateVietQRTransactionStatus_Call) Run(run func(ctx context.Context, arg db.UpdateVietQRTransactionStatusParams)) *MockQuerier_UpdateVietQRTransactionStatus_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.UpdateVietQRTransactionStatusParams
+		if args[1] != nil {
+			arg1 = args[1].(db.UpdateVietQRTransactionStatusParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRTransactionStatus_Call) Return(paymentVietqrTransaction db.PaymentVietqrTransaction, err error) *MockQuerier_UpdateVietQRTransactionStatus_Call {
+	_c.Call.Return(paymentVietqrTransaction, err)
+	return _c
+}
+
+func (_c *MockQuerier_UpdateVietQRTransactionStatus_Call) RunAndReturn(run func(ctx context.Context, arg db.UpdateVietQRTransactionStatusParams) (db.PaymentVietqrTransaction, error)) *MockQuerier_UpdateVietQRTransactionStatus_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -52,6 +52,7 @@ import {
 import { GetContainerEngineInfo } from "../../../bindings/devtool/internal/bridge/devtoolservice";
 import { openExternalUrl } from "@/lib/externalUrl";
 import SockudoControlDeck from "./SockudoControlDeck.vue";
+import VietQRControlDeck from "../payment/VietQRControlDeck.vue";
 
 const {
   activeGlobalService,
@@ -513,7 +514,13 @@ async function handleShellSubmit() {
 
 <template>
   <div class="w-full h-full min-h-0 flex flex-col overflow-hidden bg-background">
-    <!-- Top Service Header & IDE Underline Tabs -->
+    <VietQRControlDeck
+      v-if="service.id === 'global-vietqr'"
+      :service="service"
+    />
+
+    <template v-else>
+      <!-- Top Service Header & IDE Underline Tabs -->
     <header
       data-testid="service-detail-header"
       class="bg-[#0B1120] border-b border-border shrink-0"
@@ -1445,5 +1452,6 @@ async function handleShellSubmit() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </template>
   </div>
 </template>

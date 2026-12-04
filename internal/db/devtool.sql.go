@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"database/sql"
 )
 
 const clearAllNotifications = `-- name: ClearAllNotifications :exec
@@ -16,6 +17,41 @@ DELETE FROM notifications
 func (q *Queries) ClearAllNotifications(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, clearAllNotifications)
 	return err
+}
+
+const countVietQRTransactions = `-- name: CountVietQRTransactions :one
+SELECT COUNT(*) AS total_count FROM payment_vietqr_transactions
+WHERE (CAST(?1 AS TEXT) = '' OR project_id = CAST(?1 AS TEXT))
+  AND (CAST(?2 AS TEXT) = '' OR status = CAST(?2 AS TEXT))
+  AND (CAST(?3 AS TEXT) = '' OR callback_status = CAST(?3 AS TEXT))
+  AND (
+    CAST(?4 AS TEXT) = ''
+    OR LOWER(id) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(order_id) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(content) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(bank_account) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(reference_number) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(user_bank_name) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+  )
+`
+
+type CountVietQRTransactionsParams struct {
+	ProjectID      string `json:"project_id"`
+	Status         string `json:"status"`
+	CallbackStatus string `json:"callback_status"`
+	Search         string `json:"search"`
+}
+
+func (q *Queries) CountVietQRTransactions(ctx context.Context, arg CountVietQRTransactionsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countVietQRTransactions,
+		arg.ProjectID,
+		arg.Status,
+		arg.CallbackStatus,
+		arg.Search,
+	)
+	var total_count int64
+	err := row.Scan(&total_count)
+	return total_count, err
 }
 
 const createAgent = `-- name: CreateAgent :one
@@ -269,6 +305,222 @@ func (q *Queries) CreateService(ctx context.Context, arg CreateServiceParams) (S
 	return i, err
 }
 
+const createVietQRProject = `-- name: CreateVietQRProject :one
+INSERT INTO payment_vietqr_projects (
+    id, name, description,
+    vietqr_username, vietqr_password, jwt_secret, token_ttl_seconds,
+    callback_base_url, callback_token_path, callback_sync_path,
+    callback_username, callback_password,
+    default_bank_code, default_bank_account, default_account_name, enabled,
+    created_at, updated_at
+) VALUES (
+    ?, ?, ?,
+    ?, ?, ?, ?,
+    ?, ?, ?,
+    ?, ?,
+    ?, ?, ?, ?,
+    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+)
+RETURNING id, name, description, vietqr_username, vietqr_password, jwt_secret, token_ttl_seconds, callback_base_url, callback_token_path, callback_sync_path, callback_username, callback_password, default_bank_code, default_bank_account, default_account_name, enabled, created_at, updated_at
+`
+
+type CreateVietQRProjectParams struct {
+	ID                 string `json:"id"`
+	Name               string `json:"name"`
+	Description        string `json:"description"`
+	VietqrUsername     string `json:"vietqr_username"`
+	VietqrPassword     string `json:"vietqr_password"`
+	JwtSecret          string `json:"jwt_secret"`
+	TokenTtlSeconds    int64  `json:"token_ttl_seconds"`
+	CallbackBaseUrl    string `json:"callback_base_url"`
+	CallbackTokenPath  string `json:"callback_token_path"`
+	CallbackSyncPath   string `json:"callback_sync_path"`
+	CallbackUsername   string `json:"callback_username"`
+	CallbackPassword   string `json:"callback_password"`
+	DefaultBankCode    string `json:"default_bank_code"`
+	DefaultBankAccount string `json:"default_bank_account"`
+	DefaultAccountName string `json:"default_account_name"`
+	Enabled            int64  `json:"enabled"`
+}
+
+func (q *Queries) CreateVietQRProject(ctx context.Context, arg CreateVietQRProjectParams) (PaymentVietqrProject, error) {
+	row := q.db.QueryRowContext(ctx, createVietQRProject,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.VietqrUsername,
+		arg.VietqrPassword,
+		arg.JwtSecret,
+		arg.TokenTtlSeconds,
+		arg.CallbackBaseUrl,
+		arg.CallbackTokenPath,
+		arg.CallbackSyncPath,
+		arg.CallbackUsername,
+		arg.CallbackPassword,
+		arg.DefaultBankCode,
+		arg.DefaultBankAccount,
+		arg.DefaultAccountName,
+		arg.Enabled,
+	)
+	var i PaymentVietqrProject
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.VietqrUsername,
+		&i.VietqrPassword,
+		&i.JwtSecret,
+		&i.TokenTtlSeconds,
+		&i.CallbackBaseUrl,
+		&i.CallbackTokenPath,
+		&i.CallbackSyncPath,
+		&i.CallbackUsername,
+		&i.CallbackPassword,
+		&i.DefaultBankCode,
+		&i.DefaultBankAccount,
+		&i.DefaultAccountName,
+		&i.Enabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createVietQRTransaction = `-- name: CreateVietQRTransaction :one
+
+INSERT INTO payment_vietqr_transactions (
+    id, project_id, transaction_ref_id, reference_number, order_id,
+    bank_code, bank_name, bank_account, user_bank_name, amount, content,
+    qr_type, trans_type, terminal_code, sub_terminal_code, service_code,
+    url_link, note, sign, va_account, qr_code, qr_link,
+    status, paid_at, callback_status, callback_attempts,
+    last_callback_http_status, last_callback_error, last_callback_request,
+    last_callback_response, partner_ref_transaction_id, last_callback_at,
+    created_at, updated_at
+) VALUES (
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?,
+    ?, ?, ?,
+    ?, ?, ?,
+    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+)
+RETURNING id, project_id, transaction_ref_id, reference_number, order_id, bank_code, bank_name, bank_account, user_bank_name, amount, content, qr_type, trans_type, terminal_code, sub_terminal_code, service_code, url_link, note, sign, va_account, qr_code, qr_link, status, paid_at, callback_status, callback_attempts, last_callback_http_status, last_callback_error, last_callback_request, last_callback_response, partner_ref_transaction_id, last_callback_at, created_at, updated_at
+`
+
+type CreateVietQRTransactionParams struct {
+	ID                      string       `json:"id"`
+	ProjectID               string       `json:"project_id"`
+	TransactionRefID        string       `json:"transaction_ref_id"`
+	ReferenceNumber         string       `json:"reference_number"`
+	OrderID                 string       `json:"order_id"`
+	BankCode                string       `json:"bank_code"`
+	BankName                string       `json:"bank_name"`
+	BankAccount             string       `json:"bank_account"`
+	UserBankName            string       `json:"user_bank_name"`
+	Amount                  int64        `json:"amount"`
+	Content                 string       `json:"content"`
+	QrType                  int64        `json:"qr_type"`
+	TransType               string       `json:"trans_type"`
+	TerminalCode            string       `json:"terminal_code"`
+	SubTerminalCode         string       `json:"sub_terminal_code"`
+	ServiceCode             string       `json:"service_code"`
+	UrlLink                 string       `json:"url_link"`
+	Note                    string       `json:"note"`
+	Sign                    string       `json:"sign"`
+	VaAccount               string       `json:"va_account"`
+	QrCode                  string       `json:"qr_code"`
+	QrLink                  string       `json:"qr_link"`
+	Status                  string       `json:"status"`
+	PaidAt                  sql.NullTime `json:"paid_at"`
+	CallbackStatus          string       `json:"callback_status"`
+	CallbackAttempts        int64        `json:"callback_attempts"`
+	LastCallbackHttpStatus  int64        `json:"last_callback_http_status"`
+	LastCallbackError       string       `json:"last_callback_error"`
+	LastCallbackRequest     string       `json:"last_callback_request"`
+	LastCallbackResponse    string       `json:"last_callback_response"`
+	PartnerRefTransactionID string       `json:"partner_ref_transaction_id"`
+	LastCallbackAt          sql.NullTime `json:"last_callback_at"`
+}
+
+// --- Payment: VietQR Transactions ---
+func (q *Queries) CreateVietQRTransaction(ctx context.Context, arg CreateVietQRTransactionParams) (PaymentVietqrTransaction, error) {
+	row := q.db.QueryRowContext(ctx, createVietQRTransaction,
+		arg.ID,
+		arg.ProjectID,
+		arg.TransactionRefID,
+		arg.ReferenceNumber,
+		arg.OrderID,
+		arg.BankCode,
+		arg.BankName,
+		arg.BankAccount,
+		arg.UserBankName,
+		arg.Amount,
+		arg.Content,
+		arg.QrType,
+		arg.TransType,
+		arg.TerminalCode,
+		arg.SubTerminalCode,
+		arg.ServiceCode,
+		arg.UrlLink,
+		arg.Note,
+		arg.Sign,
+		arg.VaAccount,
+		arg.QrCode,
+		arg.QrLink,
+		arg.Status,
+		arg.PaidAt,
+		arg.CallbackStatus,
+		arg.CallbackAttempts,
+		arg.LastCallbackHttpStatus,
+		arg.LastCallbackError,
+		arg.LastCallbackRequest,
+		arg.LastCallbackResponse,
+		arg.PartnerRefTransactionID,
+		arg.LastCallbackAt,
+	)
+	var i PaymentVietqrTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.TransactionRefID,
+		&i.ReferenceNumber,
+		&i.OrderID,
+		&i.BankCode,
+		&i.BankName,
+		&i.BankAccount,
+		&i.UserBankName,
+		&i.Amount,
+		&i.Content,
+		&i.QrType,
+		&i.TransType,
+		&i.TerminalCode,
+		&i.SubTerminalCode,
+		&i.ServiceCode,
+		&i.UrlLink,
+		&i.Note,
+		&i.Sign,
+		&i.VaAccount,
+		&i.QrCode,
+		&i.QrLink,
+		&i.Status,
+		&i.PaidAt,
+		&i.CallbackStatus,
+		&i.CallbackAttempts,
+		&i.LastCallbackHttpStatus,
+		&i.LastCallbackError,
+		&i.LastCallbackRequest,
+		&i.LastCallbackResponse,
+		&i.PartnerRefTransactionID,
+		&i.LastCallbackAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const deleteAgent = `-- name: DeleteAgent :exec
 DELETE FROM agents WHERE id = ?
 `
@@ -321,6 +573,82 @@ DELETE FROM services WHERE id = ?
 func (q *Queries) DeleteService(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, deleteService, id)
 	return err
+}
+
+const deleteVietQRProject = `-- name: DeleteVietQRProject :exec
+DELETE FROM payment_vietqr_projects WHERE id = ?
+`
+
+func (q *Queries) DeleteVietQRProject(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteVietQRProject, id)
+	return err
+}
+
+const deleteVietQRTransaction = `-- name: DeleteVietQRTransaction :exec
+DELETE FROM payment_vietqr_transactions WHERE id = ?
+`
+
+func (q *Queries) DeleteVietQRTransaction(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteVietQRTransaction, id)
+	return err
+}
+
+const findLatestPendingVietQRTransaction = `-- name: FindLatestPendingVietQRTransaction :one
+SELECT id, project_id, transaction_ref_id, reference_number, order_id, bank_code, bank_name, bank_account, user_bank_name, amount, content, qr_type, trans_type, terminal_code, sub_terminal_code, service_code, url_link, note, sign, va_account, qr_code, qr_link, status, paid_at, callback_status, callback_attempts, last_callback_http_status, last_callback_error, last_callback_request, last_callback_response, partner_ref_transaction_id, last_callback_at, created_at, updated_at FROM payment_vietqr_transactions
+WHERE project_id = ?
+  AND bank_account = ?
+  AND LOWER(content) = LOWER(?)
+  AND status = 'PENDING'
+ORDER BY created_at DESC, id DESC
+LIMIT 1
+`
+
+type FindLatestPendingVietQRTransactionParams struct {
+	ProjectID   string `json:"project_id"`
+	BankAccount string `json:"bank_account"`
+	LOWER       string `json:"LOWER"`
+}
+
+func (q *Queries) FindLatestPendingVietQRTransaction(ctx context.Context, arg FindLatestPendingVietQRTransactionParams) (PaymentVietqrTransaction, error) {
+	row := q.db.QueryRowContext(ctx, findLatestPendingVietQRTransaction, arg.ProjectID, arg.BankAccount, arg.LOWER)
+	var i PaymentVietqrTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.TransactionRefID,
+		&i.ReferenceNumber,
+		&i.OrderID,
+		&i.BankCode,
+		&i.BankName,
+		&i.BankAccount,
+		&i.UserBankName,
+		&i.Amount,
+		&i.Content,
+		&i.QrType,
+		&i.TransType,
+		&i.TerminalCode,
+		&i.SubTerminalCode,
+		&i.ServiceCode,
+		&i.UrlLink,
+		&i.Note,
+		&i.Sign,
+		&i.VaAccount,
+		&i.QrCode,
+		&i.QrLink,
+		&i.Status,
+		&i.PaidAt,
+		&i.CallbackStatus,
+		&i.CallbackAttempts,
+		&i.LastCallbackHttpStatus,
+		&i.LastCallbackError,
+		&i.LastCallbackRequest,
+		&i.LastCallbackResponse,
+		&i.PartnerRefTransactionID,
+		&i.LastCallbackAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const getAgentByID = `-- name: GetAgentByID :one
@@ -502,6 +830,190 @@ func (q *Queries) GetUnreadNotificationCount(ctx context.Context) (int64, error)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const getVietQRProjectByID = `-- name: GetVietQRProjectByID :one
+SELECT id, name, description, vietqr_username, vietqr_password, jwt_secret, token_ttl_seconds, callback_base_url, callback_token_path, callback_sync_path, callback_username, callback_password, default_bank_code, default_bank_account, default_account_name, enabled, created_at, updated_at FROM payment_vietqr_projects WHERE id = ? LIMIT 1
+`
+
+func (q *Queries) GetVietQRProjectByID(ctx context.Context, id string) (PaymentVietqrProject, error) {
+	row := q.db.QueryRowContext(ctx, getVietQRProjectByID, id)
+	var i PaymentVietqrProject
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.VietqrUsername,
+		&i.VietqrPassword,
+		&i.JwtSecret,
+		&i.TokenTtlSeconds,
+		&i.CallbackBaseUrl,
+		&i.CallbackTokenPath,
+		&i.CallbackSyncPath,
+		&i.CallbackUsername,
+		&i.CallbackPassword,
+		&i.DefaultBankCode,
+		&i.DefaultBankAccount,
+		&i.DefaultAccountName,
+		&i.Enabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getVietQRProjectByUsername = `-- name: GetVietQRProjectByUsername :one
+SELECT id, name, description, vietqr_username, vietqr_password, jwt_secret, token_ttl_seconds, callback_base_url, callback_token_path, callback_sync_path, callback_username, callback_password, default_bank_code, default_bank_account, default_account_name, enabled, created_at, updated_at FROM payment_vietqr_projects WHERE vietqr_username = ? LIMIT 1
+`
+
+func (q *Queries) GetVietQRProjectByUsername(ctx context.Context, vietqrUsername string) (PaymentVietqrProject, error) {
+	row := q.db.QueryRowContext(ctx, getVietQRProjectByUsername, vietqrUsername)
+	var i PaymentVietqrProject
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.VietqrUsername,
+		&i.VietqrPassword,
+		&i.JwtSecret,
+		&i.TokenTtlSeconds,
+		&i.CallbackBaseUrl,
+		&i.CallbackTokenPath,
+		&i.CallbackSyncPath,
+		&i.CallbackUsername,
+		&i.CallbackPassword,
+		&i.DefaultBankCode,
+		&i.DefaultBankAccount,
+		&i.DefaultAccountName,
+		&i.Enabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getVietQRTransactionByID = `-- name: GetVietQRTransactionByID :one
+SELECT id, project_id, transaction_ref_id, reference_number, order_id, bank_code, bank_name, bank_account, user_bank_name, amount, content, qr_type, trans_type, terminal_code, sub_terminal_code, service_code, url_link, note, sign, va_account, qr_code, qr_link, status, paid_at, callback_status, callback_attempts, last_callback_http_status, last_callback_error, last_callback_request, last_callback_response, partner_ref_transaction_id, last_callback_at, created_at, updated_at FROM payment_vietqr_transactions WHERE id = ? LIMIT 1
+`
+
+func (q *Queries) GetVietQRTransactionByID(ctx context.Context, id string) (PaymentVietqrTransaction, error) {
+	row := q.db.QueryRowContext(ctx, getVietQRTransactionByID, id)
+	var i PaymentVietqrTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.TransactionRefID,
+		&i.ReferenceNumber,
+		&i.OrderID,
+		&i.BankCode,
+		&i.BankName,
+		&i.BankAccount,
+		&i.UserBankName,
+		&i.Amount,
+		&i.Content,
+		&i.QrType,
+		&i.TransType,
+		&i.TerminalCode,
+		&i.SubTerminalCode,
+		&i.ServiceCode,
+		&i.UrlLink,
+		&i.Note,
+		&i.Sign,
+		&i.VaAccount,
+		&i.QrCode,
+		&i.QrLink,
+		&i.Status,
+		&i.PaidAt,
+		&i.CallbackStatus,
+		&i.CallbackAttempts,
+		&i.LastCallbackHttpStatus,
+		&i.LastCallbackError,
+		&i.LastCallbackRequest,
+		&i.LastCallbackResponse,
+		&i.PartnerRefTransactionID,
+		&i.LastCallbackAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getVietQRTransactionByRefID = `-- name: GetVietQRTransactionByRefID :one
+SELECT id, project_id, transaction_ref_id, reference_number, order_id, bank_code, bank_name, bank_account, user_bank_name, amount, content, qr_type, trans_type, terminal_code, sub_terminal_code, service_code, url_link, note, sign, va_account, qr_code, qr_link, status, paid_at, callback_status, callback_attempts, last_callback_http_status, last_callback_error, last_callback_request, last_callback_response, partner_ref_transaction_id, last_callback_at, created_at, updated_at FROM payment_vietqr_transactions WHERE transaction_ref_id = ? LIMIT 1
+`
+
+func (q *Queries) GetVietQRTransactionByRefID(ctx context.Context, transactionRefID string) (PaymentVietqrTransaction, error) {
+	row := q.db.QueryRowContext(ctx, getVietQRTransactionByRefID, transactionRefID)
+	var i PaymentVietqrTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.TransactionRefID,
+		&i.ReferenceNumber,
+		&i.OrderID,
+		&i.BankCode,
+		&i.BankName,
+		&i.BankAccount,
+		&i.UserBankName,
+		&i.Amount,
+		&i.Content,
+		&i.QrType,
+		&i.TransType,
+		&i.TerminalCode,
+		&i.SubTerminalCode,
+		&i.ServiceCode,
+		&i.UrlLink,
+		&i.Note,
+		&i.Sign,
+		&i.VaAccount,
+		&i.QrCode,
+		&i.QrLink,
+		&i.Status,
+		&i.PaidAt,
+		&i.CallbackStatus,
+		&i.CallbackAttempts,
+		&i.LastCallbackHttpStatus,
+		&i.LastCallbackError,
+		&i.LastCallbackRequest,
+		&i.LastCallbackResponse,
+		&i.PartnerRefTransactionID,
+		&i.LastCallbackAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getVietQRTransactionStats = `-- name: GetVietQRTransactionStats :one
+SELECT
+    COUNT(*) AS total_count,
+    CAST(COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0) AS INTEGER) AS pending_count,
+    CAST(COALESCE(SUM(CASE WHEN status = 'PAID' THEN 1 ELSE 0 END), 0) AS INTEGER) AS paid_count,
+    CAST(COALESCE(SUM(CASE WHEN callback_status = 'FAILED' THEN 1 ELSE 0 END), 0) AS INTEGER) AS failed_callback_count,
+    CAST(COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount ELSE 0 END), 0) AS INTEGER) AS total_paid_amount
+FROM payment_vietqr_transactions
+WHERE (CAST(?1 AS TEXT) = '' OR project_id = CAST(?1 AS TEXT))
+`
+
+type GetVietQRTransactionStatsRow struct {
+	TotalCount          int64 `json:"total_count"`
+	PendingCount        int64 `json:"pending_count"`
+	PaidCount           int64 `json:"paid_count"`
+	FailedCallbackCount int64 `json:"failed_callback_count"`
+	TotalPaidAmount     int64 `json:"total_paid_amount"`
+}
+
+func (q *Queries) GetVietQRTransactionStats(ctx context.Context, projectID string) (GetVietQRTransactionStatsRow, error) {
+	row := q.db.QueryRowContext(ctx, getVietQRTransactionStats, projectID)
+	var i GetVietQRTransactionStatsRow
+	err := row.Scan(
+		&i.TotalCount,
+		&i.PendingCount,
+		&i.PaidCount,
+		&i.FailedCallbackCount,
+		&i.TotalPaidAmount,
+	)
+	return i, err
 }
 
 const listAgents = `-- name: ListAgents :many
@@ -764,6 +1276,146 @@ func (q *Queries) ListUnreadNotifications(ctx context.Context, limit int64) ([]N
 	return items, nil
 }
 
+const listVietQRProjects = `-- name: ListVietQRProjects :many
+
+SELECT id, name, description, vietqr_username, vietqr_password, jwt_secret, token_ttl_seconds, callback_base_url, callback_token_path, callback_sync_path, callback_username, callback_password, default_bank_code, default_bank_account, default_account_name, enabled, created_at, updated_at FROM payment_vietqr_projects ORDER BY created_at DESC, id DESC
+`
+
+// --- Payment: VietQR Projects ---
+func (q *Queries) ListVietQRProjects(ctx context.Context) ([]PaymentVietqrProject, error) {
+	rows, err := q.db.QueryContext(ctx, listVietQRProjects)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PaymentVietqrProject
+	for rows.Next() {
+		var i PaymentVietqrProject
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.VietqrUsername,
+			&i.VietqrPassword,
+			&i.JwtSecret,
+			&i.TokenTtlSeconds,
+			&i.CallbackBaseUrl,
+			&i.CallbackTokenPath,
+			&i.CallbackSyncPath,
+			&i.CallbackUsername,
+			&i.CallbackPassword,
+			&i.DefaultBankCode,
+			&i.DefaultBankAccount,
+			&i.DefaultAccountName,
+			&i.Enabled,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVietQRTransactions = `-- name: ListVietQRTransactions :many
+SELECT id, project_id, transaction_ref_id, reference_number, order_id, bank_code, bank_name, bank_account, user_bank_name, amount, content, qr_type, trans_type, terminal_code, sub_terminal_code, service_code, url_link, note, sign, va_account, qr_code, qr_link, status, paid_at, callback_status, callback_attempts, last_callback_http_status, last_callback_error, last_callback_request, last_callback_response, partner_ref_transaction_id, last_callback_at, created_at, updated_at FROM payment_vietqr_transactions
+WHERE (CAST(?1 AS TEXT) = '' OR project_id = CAST(?1 AS TEXT))
+  AND (CAST(?2 AS TEXT) = '' OR status = CAST(?2 AS TEXT))
+  AND (CAST(?3 AS TEXT) = '' OR callback_status = CAST(?3 AS TEXT))
+  AND (
+    CAST(?4 AS TEXT) = ''
+    OR LOWER(id) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(order_id) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(content) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(bank_account) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(reference_number) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+    OR LOWER(user_bank_name) LIKE '%' || LOWER(CAST(?4 AS TEXT)) || '%'
+  )
+ORDER BY created_at DESC, id DESC
+LIMIT CAST(?6 AS INTEGER) OFFSET CAST(?5 AS INTEGER)
+`
+
+type ListVietQRTransactionsParams struct {
+	ProjectID      string `json:"project_id"`
+	Status         string `json:"status"`
+	CallbackStatus string `json:"callback_status"`
+	Search         string `json:"search"`
+	OffsetVal      int64  `json:"offset_val"`
+	LimitVal       int64  `json:"limit_val"`
+}
+
+func (q *Queries) ListVietQRTransactions(ctx context.Context, arg ListVietQRTransactionsParams) ([]PaymentVietqrTransaction, error) {
+	rows, err := q.db.QueryContext(ctx, listVietQRTransactions,
+		arg.ProjectID,
+		arg.Status,
+		arg.CallbackStatus,
+		arg.Search,
+		arg.OffsetVal,
+		arg.LimitVal,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PaymentVietqrTransaction
+	for rows.Next() {
+		var i PaymentVietqrTransaction
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.TransactionRefID,
+			&i.ReferenceNumber,
+			&i.OrderID,
+			&i.BankCode,
+			&i.BankName,
+			&i.BankAccount,
+			&i.UserBankName,
+			&i.Amount,
+			&i.Content,
+			&i.QrType,
+			&i.TransType,
+			&i.TerminalCode,
+			&i.SubTerminalCode,
+			&i.ServiceCode,
+			&i.UrlLink,
+			&i.Note,
+			&i.Sign,
+			&i.VaAccount,
+			&i.QrCode,
+			&i.QrLink,
+			&i.Status,
+			&i.PaidAt,
+			&i.CallbackStatus,
+			&i.CallbackAttempts,
+			&i.LastCallbackHttpStatus,
+			&i.LastCallbackError,
+			&i.LastCallbackRequest,
+			&i.LastCallbackResponse,
+			&i.PartnerRefTransactionID,
+			&i.LastCallbackAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markAllNotificationsAsRead = `-- name: MarkAllNotificationsAsRead :exec
 UPDATE notifications SET is_read = 1 WHERE is_read = 0
 `
@@ -887,6 +1539,327 @@ type UpdateServiceStatusParams struct {
 func (q *Queries) UpdateServiceStatus(ctx context.Context, arg UpdateServiceStatusParams) error {
 	_, err := q.db.ExecContext(ctx, updateServiceStatus, arg.Status, arg.ID)
 	return err
+}
+
+const updateVietQRProject = `-- name: UpdateVietQRProject :one
+UPDATE payment_vietqr_projects
+SET name = ?,
+    description = ?,
+    token_ttl_seconds = ?,
+    callback_base_url = ?,
+    callback_token_path = ?,
+    callback_sync_path = ?,
+    callback_username = ?,
+    callback_password = ?,
+    default_bank_code = ?,
+    default_bank_account = ?,
+    default_account_name = ?,
+    enabled = ?,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = ?
+RETURNING id, name, description, vietqr_username, vietqr_password, jwt_secret, token_ttl_seconds, callback_base_url, callback_token_path, callback_sync_path, callback_username, callback_password, default_bank_code, default_bank_account, default_account_name, enabled, created_at, updated_at
+`
+
+type UpdateVietQRProjectParams struct {
+	Name               string `json:"name"`
+	Description        string `json:"description"`
+	TokenTtlSeconds    int64  `json:"token_ttl_seconds"`
+	CallbackBaseUrl    string `json:"callback_base_url"`
+	CallbackTokenPath  string `json:"callback_token_path"`
+	CallbackSyncPath   string `json:"callback_sync_path"`
+	CallbackUsername   string `json:"callback_username"`
+	CallbackPassword   string `json:"callback_password"`
+	DefaultBankCode    string `json:"default_bank_code"`
+	DefaultBankAccount string `json:"default_bank_account"`
+	DefaultAccountName string `json:"default_account_name"`
+	Enabled            int64  `json:"enabled"`
+	ID                 string `json:"id"`
+}
+
+func (q *Queries) UpdateVietQRProject(ctx context.Context, arg UpdateVietQRProjectParams) (PaymentVietqrProject, error) {
+	row := q.db.QueryRowContext(ctx, updateVietQRProject,
+		arg.Name,
+		arg.Description,
+		arg.TokenTtlSeconds,
+		arg.CallbackBaseUrl,
+		arg.CallbackTokenPath,
+		arg.CallbackSyncPath,
+		arg.CallbackUsername,
+		arg.CallbackPassword,
+		arg.DefaultBankCode,
+		arg.DefaultBankAccount,
+		arg.DefaultAccountName,
+		arg.Enabled,
+		arg.ID,
+	)
+	var i PaymentVietqrProject
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.VietqrUsername,
+		&i.VietqrPassword,
+		&i.JwtSecret,
+		&i.TokenTtlSeconds,
+		&i.CallbackBaseUrl,
+		&i.CallbackTokenPath,
+		&i.CallbackSyncPath,
+		&i.CallbackUsername,
+		&i.CallbackPassword,
+		&i.DefaultBankCode,
+		&i.DefaultBankAccount,
+		&i.DefaultAccountName,
+		&i.Enabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateVietQRProjectCredentials = `-- name: UpdateVietQRProjectCredentials :one
+UPDATE payment_vietqr_projects
+SET vietqr_username = ?,
+    vietqr_password = ?,
+    jwt_secret = ?,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = ?
+RETURNING id, name, description, vietqr_username, vietqr_password, jwt_secret, token_ttl_seconds, callback_base_url, callback_token_path, callback_sync_path, callback_username, callback_password, default_bank_code, default_bank_account, default_account_name, enabled, created_at, updated_at
+`
+
+type UpdateVietQRProjectCredentialsParams struct {
+	VietqrUsername string `json:"vietqr_username"`
+	VietqrPassword string `json:"vietqr_password"`
+	JwtSecret      string `json:"jwt_secret"`
+	ID             string `json:"id"`
+}
+
+func (q *Queries) UpdateVietQRProjectCredentials(ctx context.Context, arg UpdateVietQRProjectCredentialsParams) (PaymentVietqrProject, error) {
+	row := q.db.QueryRowContext(ctx, updateVietQRProjectCredentials,
+		arg.VietqrUsername,
+		arg.VietqrPassword,
+		arg.JwtSecret,
+		arg.ID,
+	)
+	var i PaymentVietqrProject
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.VietqrUsername,
+		&i.VietqrPassword,
+		&i.JwtSecret,
+		&i.TokenTtlSeconds,
+		&i.CallbackBaseUrl,
+		&i.CallbackTokenPath,
+		&i.CallbackSyncPath,
+		&i.CallbackUsername,
+		&i.CallbackPassword,
+		&i.DefaultBankCode,
+		&i.DefaultBankAccount,
+		&i.DefaultAccountName,
+		&i.Enabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateVietQRTransactionCallback = `-- name: UpdateVietQRTransactionCallback :one
+UPDATE payment_vietqr_transactions
+SET callback_status = ?,
+    callback_attempts = ?,
+    last_callback_http_status = ?,
+    last_callback_error = ?,
+    last_callback_request = ?,
+    last_callback_response = ?,
+    partner_ref_transaction_id = ?,
+    last_callback_at = ?,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = ?
+RETURNING id, project_id, transaction_ref_id, reference_number, order_id, bank_code, bank_name, bank_account, user_bank_name, amount, content, qr_type, trans_type, terminal_code, sub_terminal_code, service_code, url_link, note, sign, va_account, qr_code, qr_link, status, paid_at, callback_status, callback_attempts, last_callback_http_status, last_callback_error, last_callback_request, last_callback_response, partner_ref_transaction_id, last_callback_at, created_at, updated_at
+`
+
+type UpdateVietQRTransactionCallbackParams struct {
+	CallbackStatus          string       `json:"callback_status"`
+	CallbackAttempts        int64        `json:"callback_attempts"`
+	LastCallbackHttpStatus  int64        `json:"last_callback_http_status"`
+	LastCallbackError       string       `json:"last_callback_error"`
+	LastCallbackRequest     string       `json:"last_callback_request"`
+	LastCallbackResponse    string       `json:"last_callback_response"`
+	PartnerRefTransactionID string       `json:"partner_ref_transaction_id"`
+	LastCallbackAt          sql.NullTime `json:"last_callback_at"`
+	ID                      string       `json:"id"`
+}
+
+func (q *Queries) UpdateVietQRTransactionCallback(ctx context.Context, arg UpdateVietQRTransactionCallbackParams) (PaymentVietqrTransaction, error) {
+	row := q.db.QueryRowContext(ctx, updateVietQRTransactionCallback,
+		arg.CallbackStatus,
+		arg.CallbackAttempts,
+		arg.LastCallbackHttpStatus,
+		arg.LastCallbackError,
+		arg.LastCallbackRequest,
+		arg.LastCallbackResponse,
+		arg.PartnerRefTransactionID,
+		arg.LastCallbackAt,
+		arg.ID,
+	)
+	var i PaymentVietqrTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.TransactionRefID,
+		&i.ReferenceNumber,
+		&i.OrderID,
+		&i.BankCode,
+		&i.BankName,
+		&i.BankAccount,
+		&i.UserBankName,
+		&i.Amount,
+		&i.Content,
+		&i.QrType,
+		&i.TransType,
+		&i.TerminalCode,
+		&i.SubTerminalCode,
+		&i.ServiceCode,
+		&i.UrlLink,
+		&i.Note,
+		&i.Sign,
+		&i.VaAccount,
+		&i.QrCode,
+		&i.QrLink,
+		&i.Status,
+		&i.PaidAt,
+		&i.CallbackStatus,
+		&i.CallbackAttempts,
+		&i.LastCallbackHttpStatus,
+		&i.LastCallbackError,
+		&i.LastCallbackRequest,
+		&i.LastCallbackResponse,
+		&i.PartnerRefTransactionID,
+		&i.LastCallbackAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateVietQRTransactionPayment = `-- name: UpdateVietQRTransactionPayment :one
+UPDATE payment_vietqr_transactions
+SET status = ?,
+    paid_at = ?,
+    reference_number = ?,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = ?
+RETURNING id, project_id, transaction_ref_id, reference_number, order_id, bank_code, bank_name, bank_account, user_bank_name, amount, content, qr_type, trans_type, terminal_code, sub_terminal_code, service_code, url_link, note, sign, va_account, qr_code, qr_link, status, paid_at, callback_status, callback_attempts, last_callback_http_status, last_callback_error, last_callback_request, last_callback_response, partner_ref_transaction_id, last_callback_at, created_at, updated_at
+`
+
+type UpdateVietQRTransactionPaymentParams struct {
+	Status          string       `json:"status"`
+	PaidAt          sql.NullTime `json:"paid_at"`
+	ReferenceNumber string       `json:"reference_number"`
+	ID              string       `json:"id"`
+}
+
+func (q *Queries) UpdateVietQRTransactionPayment(ctx context.Context, arg UpdateVietQRTransactionPaymentParams) (PaymentVietqrTransaction, error) {
+	row := q.db.QueryRowContext(ctx, updateVietQRTransactionPayment,
+		arg.Status,
+		arg.PaidAt,
+		arg.ReferenceNumber,
+		arg.ID,
+	)
+	var i PaymentVietqrTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.TransactionRefID,
+		&i.ReferenceNumber,
+		&i.OrderID,
+		&i.BankCode,
+		&i.BankName,
+		&i.BankAccount,
+		&i.UserBankName,
+		&i.Amount,
+		&i.Content,
+		&i.QrType,
+		&i.TransType,
+		&i.TerminalCode,
+		&i.SubTerminalCode,
+		&i.ServiceCode,
+		&i.UrlLink,
+		&i.Note,
+		&i.Sign,
+		&i.VaAccount,
+		&i.QrCode,
+		&i.QrLink,
+		&i.Status,
+		&i.PaidAt,
+		&i.CallbackStatus,
+		&i.CallbackAttempts,
+		&i.LastCallbackHttpStatus,
+		&i.LastCallbackError,
+		&i.LastCallbackRequest,
+		&i.LastCallbackResponse,
+		&i.PartnerRefTransactionID,
+		&i.LastCallbackAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateVietQRTransactionStatus = `-- name: UpdateVietQRTransactionStatus :one
+UPDATE payment_vietqr_transactions
+SET status = ?,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = ?
+RETURNING id, project_id, transaction_ref_id, reference_number, order_id, bank_code, bank_name, bank_account, user_bank_name, amount, content, qr_type, trans_type, terminal_code, sub_terminal_code, service_code, url_link, note, sign, va_account, qr_code, qr_link, status, paid_at, callback_status, callback_attempts, last_callback_http_status, last_callback_error, last_callback_request, last_callback_response, partner_ref_transaction_id, last_callback_at, created_at, updated_at
+`
+
+type UpdateVietQRTransactionStatusParams struct {
+	Status string `json:"status"`
+	ID     string `json:"id"`
+}
+
+func (q *Queries) UpdateVietQRTransactionStatus(ctx context.Context, arg UpdateVietQRTransactionStatusParams) (PaymentVietqrTransaction, error) {
+	row := q.db.QueryRowContext(ctx, updateVietQRTransactionStatus, arg.Status, arg.ID)
+	var i PaymentVietqrTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.TransactionRefID,
+		&i.ReferenceNumber,
+		&i.OrderID,
+		&i.BankCode,
+		&i.BankName,
+		&i.BankAccount,
+		&i.UserBankName,
+		&i.Amount,
+		&i.Content,
+		&i.QrType,
+		&i.TransType,
+		&i.TerminalCode,
+		&i.SubTerminalCode,
+		&i.ServiceCode,
+		&i.UrlLink,
+		&i.Note,
+		&i.Sign,
+		&i.VaAccount,
+		&i.QrCode,
+		&i.QrLink,
+		&i.Status,
+		&i.PaidAt,
+		&i.CallbackStatus,
+		&i.CallbackAttempts,
+		&i.LastCallbackHttpStatus,
+		&i.LastCallbackError,
+		&i.LastCallbackRequest,
+		&i.LastCallbackResponse,
+		&i.PartnerRefTransactionID,
+		&i.LastCallbackAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const upsertSetting = `-- name: UpsertSetting :exec

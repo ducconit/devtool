@@ -264,3 +264,60 @@ type SSHTerminalService interface {
 	ListSessions(ctx context.Context) ([]domain.SSHTerminalSessionInfo, error)
 	CloseAll(ctx context.Context) error
 }
+
+// VietQRRepository defines consumer-side database operations for local VietQR payment emulation.
+type VietQRRepository interface {
+	ListVietQRProjects(ctx context.Context) ([]domain.VietQRProject, error)
+	GetVietQRProjectByID(ctx context.Context, id string) (*domain.VietQRProject, error)
+	GetVietQRProjectByUsername(ctx context.Context, username string) (*domain.VietQRProject, error)
+	CreateVietQRProject(ctx context.Context, p domain.VietQRProject) (*domain.VietQRProject, error)
+	UpdateVietQRProject(ctx context.Context, p domain.VietQRProject) (*domain.VietQRProject, error)
+	UpdateVietQRProjectCredentials(ctx context.Context, id, username, password, jwtSecret string) (*domain.VietQRProject, error)
+	DeleteVietQRProject(ctx context.Context, id string) error
+
+	CreateVietQRTransaction(ctx context.Context, tx domain.VietQRTransaction) (*domain.VietQRTransaction, error)
+	GetVietQRTransactionByID(ctx context.Context, id string) (*domain.VietQRTransaction, error)
+	GetVietQRTransactionByRefID(ctx context.Context, refID string) (*domain.VietQRTransaction, error)
+	FindLatestPendingVietQRTransaction(ctx context.Context, projectID, bankAccount, content string) (*domain.VietQRTransaction, error)
+	UpdateVietQRTransactionPayment(ctx context.Context, id, status, paidAtRFC3339, referenceNumber string) (*domain.VietQRTransaction, error)
+	UpdateVietQRTransactionCallback(
+		ctx context.Context,
+		id, callbackStatus string,
+		attempts int64,
+		httpStatus int64,
+		callbackError, requestJSON, responseJSON, partnerRefID, lastCallbackRFC3339 string,
+	) (*domain.VietQRTransaction, error)
+	UpdateVietQRTransactionStatus(ctx context.Context, id, status string) (*domain.VietQRTransaction, error)
+	DeleteVietQRTransaction(ctx context.Context, id string) error
+	ListVietQRTransactions(ctx context.Context, filter domain.VietQRTransactionFilter) ([]domain.VietQRTransaction, error)
+	CountVietQRTransactions(ctx context.Context, filter domain.VietQRTransactionFilter) (int64, error)
+	GetVietQRTransactionStats(ctx context.Context, projectID string) (domain.VietQRTransactionStats, error)
+}
+
+// VietQREventBroadcaster emits real-time transaction changes from the local VietQR server to the UI.
+type VietQREventBroadcaster interface {
+	BroadcastVietQRTransaction(tx domain.VietQRTransaction)
+}
+
+// VietQRService manages the embedded local VietQR emulator HTTP server, projects, and transactions.
+type VietQRService interface {
+	GetServerStatus(ctx context.Context) (domain.VietQRServerStatus, error)
+	StartServer(ctx context.Context) (domain.VietQRServerStatus, error)
+	StopServer(ctx context.Context) (domain.VietQRServerStatus, error)
+	UpdateServerConfig(ctx context.Context, cfg domain.VietQRServerConfig) (domain.VietQRServerStatus, error)
+	Shutdown(ctx context.Context) error
+
+	ListProjects(ctx context.Context) ([]domain.VietQRProject, error)
+	CreateProject(ctx context.Context, input domain.VietQRProjectInput) (*domain.VietQRProject, error)
+	UpdateProject(ctx context.Context, input domain.VietQRProjectInput) (*domain.VietQRProject, error)
+	DeleteProject(ctx context.Context, id string) error
+	RotateProjectCredentials(ctx context.Context, id string) (*domain.VietQRProject, error)
+
+	ListTransactions(ctx context.Context, filter domain.VietQRTransactionFilter) (domain.VietQRTransactionPage, error)
+	CreateManualTransaction(ctx context.Context, input domain.VietQRCreateTxInput) (*domain.VietQRTransaction, error)
+	MarkTransactionPaid(ctx context.Context, txID string, triggerCallback bool) (*domain.VietQRTransaction, error)
+	RetryTransactionCallback(ctx context.Context, txID string) (*domain.VietQRTransaction, error)
+	CancelTransaction(ctx context.Context, txID string) (*domain.VietQRTransaction, error)
+	DeleteTransaction(ctx context.Context, txID string) error
+	ListSupportedBanks(ctx context.Context) ([]domain.VietQRBankInfo, error)
+}
