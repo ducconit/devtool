@@ -1,9 +1,9 @@
 # Kiến trúc `devtool`
 
-`github.com/ducconit/devtool` là monorepo chứa các công cụ dòng lệnh (CLI) viết bằng Go, tổ chức theo nguyên tắc mỗi công cụ có thể cài đặt độc lập qua `go install`:
+`github.com/ducconit/gotool` là monorepo chứa các công cụ dòng lệnh (CLI) viết bằng Go, tổ chức theo nguyên tắc mỗi công cụ có thể cài đặt độc lập qua `go install`:
 
 ```bash
-go install github.com/ducconit/devtool/cmd/<tên-công-cụ>@<version>
+go install github.com/ducconit/gotool/cmd/<tên-công-cụ>@<version>
 ```
 
 ## Cấu trúc thư mục

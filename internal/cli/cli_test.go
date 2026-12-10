@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ducconit/devtool/internal/diagnostic"
-	"github.com/ducconit/devtool/internal/reporter"
+	"github.com/ducconit/gotool/internal/diagnostic"
+	"github.com/ducconit/gotool/internal/reporter"
 )
 
 func TestExecuteVersion(t *testing.T) {

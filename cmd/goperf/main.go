@@ -8,12 +8,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ducconit/devtool/internal/cli"
-	"github.com/ducconit/devtool/internal/config"
-	"github.com/ducconit/devtool/internal/diagnostic"
-	"github.com/ducconit/devtool/internal/goperf"
-	"github.com/ducconit/devtool/internal/reporter"
-	"github.com/ducconit/devtool/skills"
+	"github.com/ducconit/gotool/internal/cli"
+	"github.com/ducconit/gotool/internal/config"
+	"github.com/ducconit/gotool/internal/diagnostic"
+	"github.com/ducconit/gotool/internal/goperf"
+	"github.com/ducconit/gotool/internal/reporter"
+	"github.com/ducconit/gotool/skills"
 )
 
 var version = "0.1.0"

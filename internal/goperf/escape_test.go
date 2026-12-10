@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ducconit/devtool/internal/config"
-	"github.com/ducconit/devtool/internal/diagnostic"
+	"github.com/ducconit/gotool/internal/config"
+	"github.com/ducconit/gotool/internal/diagnostic"
 )
 
 func TestParseEscapeOutput(t *testing.T) {

@@ -1,4 +1,4 @@
-module github.com/ducconit/devtool
+module github.com/ducconit/gotool
 
 go 1.27.3
 

@@ -6,7 +6,7 @@
 
 ```bash
 # Cài đặt binary độc lập
-go install github.com/ducconit/devtool/cmd/goperf@latest
+go install github.com/ducconit/gotool/cmd/goperf@latest
 
 # Chạy phân tích tĩnh (mặc định, cực nhanh)
 goperf ./...

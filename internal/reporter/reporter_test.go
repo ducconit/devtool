@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ducconit/devtool/internal/diagnostic"
+	"github.com/ducconit/gotool/internal/diagnostic"
 )
 
 func TestParseFormat(t *testing.T) {

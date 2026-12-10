@@ -8,7 +8,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/ducconit/devtool/internal/diagnostic"
+	"github.com/ducconit/gotool/internal/diagnostic"
 )
 
 var candidateFilenames = []string{".devtool.yml", ".devtool.yaml"}

@@ -17,9 +17,9 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"github.com/ducconit/devtool/internal/config"
-	"github.com/ducconit/devtool/internal/diagnostic"
-	"github.com/ducconit/devtool/internal/reporter"
+	"github.com/ducconit/gotool/internal/config"
+	"github.com/ducconit/gotool/internal/diagnostic"
+	"github.com/ducconit/gotool/internal/reporter"
 )
 
 const escapeCmdTimeout = 60 * time.Second

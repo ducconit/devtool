@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ducconit/devtool/internal/diagnostic"
+	"github.com/ducconit/gotool/internal/diagnostic"
 )
 
 func buildTestBinary(t *testing.T) string {

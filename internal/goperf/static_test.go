@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ducconit/devtool/internal/config"
-	"github.com/ducconit/devtool/internal/diagnostic"
+	"github.com/ducconit/gotool/internal/config"
+	"github.com/ducconit/gotool/internal/diagnostic"
 )
 
 func fixtureDir(t *testing.T) string {
