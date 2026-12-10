@@ -1,17 +1,17 @@
 # devtool
 
-Bộ công cụ dòng lệnh (CLI) viết bằng Go (`github.com/ducconit/gotool`), thiết kế theo dạng đa công cụ trong thư mục `./cmd/` để có thể cài đặt độc lập từng công cụ qua `go install`.
+Bộ công cụ dòng lệnh (CLI) viết bằng Go (`github.com/ducconit/devtool`), thiết kế theo dạng đa công cụ trong thư mục `./cmd/` để có thể cài đặt độc lập từng công cụ qua `go install`.
 
 ## Cài đặt
 
 ```bash
-go install github.com/ducconit/gotool/cmd/<tên-công-cụ>@<version>
+go install github.com/ducconit/devtool/cmd/<tên-công-cụ>@<version>
 ```
 
 Ví dụ cài `goperf`:
 
 ```bash
-go install github.com/ducconit/gotool/cmd/goperf@latest
+go install github.com/ducconit/devtool/cmd/goperf@latest
 ```
 
 ## Cấu trúc dự án

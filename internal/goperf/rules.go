@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"github.com/ducconit/gotool/internal/diagnostic"
+	"github.com/ducconit/devtool/internal/diagnostic"
 )
 
 func packageTypeSizes(pkg *packages.Package) types.Sizes {

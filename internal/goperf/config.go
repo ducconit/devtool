@@ -3,7 +3,7 @@ package goperf
 import (
 	"slices"
 
-	"github.com/ducconit/gotool/internal/diagnostic"
+	"github.com/ducconit/devtool/internal/diagnostic"
 )
 
 const (

@@ -10,9 +10,9 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"github.com/ducconit/gotool/internal/config"
-	"github.com/ducconit/gotool/internal/diagnostic"
-	"github.com/ducconit/gotool/internal/reporter"
+	"github.com/ducconit/devtool/internal/config"
+	"github.com/ducconit/devtool/internal/diagnostic"
+	"github.com/ducconit/devtool/internal/reporter"
 )
 
 // LoadedTarget holds loaded Go packages and their base working directory.

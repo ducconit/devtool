@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ducconit/gotool/internal/diagnostic"
+	"github.com/ducconit/devtool/internal/diagnostic"
 )
 
 // Format identifies a supported report output format.

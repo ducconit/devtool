@@ -8,8 +8,8 @@ import (
 	"io"
 	"runtime"
 
-	"github.com/ducconit/gotool/internal/diagnostic"
-	"github.com/ducconit/gotool/internal/reporter"
+	"github.com/ducconit/devtool/internal/diagnostic"
+	"github.com/ducconit/devtool/internal/reporter"
 )
 
 const (
