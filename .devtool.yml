@@ -1,0 +1,15 @@
+global:
+  exclude:
+    - "**/vendor/**"
+    - "**/*_gen.go"
+    - "**/*.pb.go"
+  fail_on: warn
+
+goperf:
+  escape: false
+  escape_all: false
+  tests: false
+  max_struct_bytes: 64
+  disable_rules: []
+  only_rules: []
+  severity: info

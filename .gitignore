@@ -1,0 +1,14 @@
+# Binaries and build artifacts
+/goperf
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Agent / workspace state
+.agk/
+.superpowers/
+tmp/
