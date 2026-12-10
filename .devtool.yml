@@ -1,6 +1,7 @@
 global:
   exclude:
     - "**/vendor/**"
+    - "**/testdata/**"
     - "**/*_gen.go"
     - "**/*.pb.go"
   fail_on: warn
@@ -10,6 +11,37 @@ goperf:
   escape_all: false
   tests: false
   max_struct_bytes: 64
+  min_align_savings: 8
   disable_rules: []
   only_rules: []
   severity: info
+
+gocheck:
+  tools:
+    - gofmt
+    - govet
+    - gofix
+    - golangci
+    - govulncheck
+    - goperf
+  tests: false
+  escape: false
+  missing_tool: info
+  timeout_sec: 120
+
+gomap:
+  tests: false
+  unexported: false
+  deps: true
+  entrypoints: true
+  max_fields: 12
+  max_methods: 0
+
+profcheck:
+  bench: "."
+  bench_time: "1s"
+  top: 10
+  all_frames: false
+  warn_percent: 15.0
+  cpu_profile: ""
+  mem_profile: ""

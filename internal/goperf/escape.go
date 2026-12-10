@@ -121,7 +121,9 @@ func AnalyzeEscape(
 	if err != nil {
 		return nil, fmt.Errorf("create temp dir for escape analysis: %w", err)
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() {
+		_ = os.RemoveAll(tmpDir)
+	}()
 
 	var combinedStderr strings.Builder
 	buildArgs := []string{"build", "-gcflags=-m=2"}

@@ -13,25 +13,28 @@ const (
 	RuleStringConcatLoop = "GP004"
 	RuleDeferInLoop      = "GP005"
 	RuleSyncCopy         = "GP006"
+	RuleStructAlignment  = "GP007"
 	RuleHeapEscape       = "GP101"
 )
 
 // Config controls goperf analysis behavior and rule filtering.
 type Config struct {
-	Escape         bool                `yaml:"escape"`
-	EscapeAll      bool                `yaml:"escape_all"`
-	Tests          bool                `yaml:"tests"`
-	MaxStructBytes int64               `yaml:"max_struct_bytes"`
-	DisableRules   []string            `yaml:"disable_rules"`
-	OnlyRules      []string            `yaml:"only_rules"`
-	Severity       diagnostic.Severity `yaml:"severity"`
+	Escape          bool                `yaml:"escape"`
+	EscapeAll       bool                `yaml:"escape_all"`
+	Tests           bool                `yaml:"tests"`
+	MaxStructBytes  int64               `yaml:"max_struct_bytes"`
+	MinAlignSavings int64               `yaml:"min_align_savings"`
+	DisableRules    []string            `yaml:"disable_rules"`
+	OnlyRules       []string            `yaml:"only_rules"`
+	Severity        diagnostic.Severity `yaml:"severity"`
 }
 
 // DefaultConfig returns the default v1 configuration for goperf.
 func DefaultConfig() *Config {
 	return &Config{
-		MaxStructBytes: 64,
-		Severity:       diagnostic.SeverityInfo,
+		MaxStructBytes:  64,
+		MinAlignSavings: 8,
+		Severity:        diagnostic.SeverityInfo,
 	}
 }
 

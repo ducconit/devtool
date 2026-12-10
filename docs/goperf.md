@@ -49,6 +49,10 @@ goperf --format json --tests ./...
 - **Phát hiện:** Sao chép giá trị của struct chứa `sync.Mutex`, `sync.RWMutex`, `sync.WaitGroup` hoặc `sync.Once` (kể cả qua type alias hoặc value receiver).
 - **Cách sửa:** Luôn truyền và dùng con trỏ `*T`.
 
+#### `GP007` (`struct-field-alignment`)
+- **Phát hiện:** Thứ tự khai báo field trong struct làm phát sinh padding dư thừa từ `min_align_savings` bytes trở lên (mặc định `8` bytes, độ nghiêm trọng `info`). Tự động bỏ qua generic struct chứa type parameter.
+- **Cách sửa:** Sắp xếp lại các field theo alignment giảm dần (đưa các field zero-sized như `struct{}` lên đầu để tránh trailing padding).
+
 ---
 
 ### 2. Nhóm phân tích Compiler Escape (`--escape`, mặc định: `info`)

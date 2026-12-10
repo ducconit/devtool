@@ -46,6 +46,7 @@ description: Analyze Go code for performance, memory allocation, pointer vs. val
 | `GP004` | `warn` | String concatenation (`+=`) inside a loop | Use `strings.Builder` (`WriteString`) |
 | `GP005` | `warn` | `defer` called inside a `for`/`range` loop | Extract the loop body into a helper function so resources release per iteration |
 | `GP006` | `warn` | Struct containing `sync.Mutex`/`RWMutex`/`WaitGroup`/`Once` (or alias) copied by value | Pass/store/receive by pointer (`*T`) |
+| `GP007` | `info` | Struct field order wastes alignment padding (`>= min_align_savings`, default `8` bytes) | Reorder fields by alignment descending (zero-sized fields first) |
 | `GP101` | `info` | Compiler escape analysis (`--escape`) reports heap escape in loop, interface boxing, or large struct | Keep values on stack on hot paths, avoid interface boxing, or reuse buffers |
 
 ## Interpreting & Triaging Findings
@@ -71,6 +72,7 @@ goperf:
   escape_all: false
   tests: false
   max_struct_bytes: 64
+  min_align_savings: 8
   disable_rules: []
   only_rules: []
   severity: info

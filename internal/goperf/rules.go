@@ -7,6 +7,8 @@ import (
 	"go/token"
 	"go/types"
 	"runtime"
+	"slices"
+	"strings"
 
 	"golang.org/x/tools/go/packages"
 
@@ -80,6 +82,16 @@ func safeSizeof(sizes types.Sizes, t types.Type) (int64, bool) {
 		return 0, false
 	}
 	return sizes.Sizeof(t), true
+}
+
+func safeAlignof(sizes types.Sizes, t types.Type) (int64, bool) {
+	if sizes == nil || t == nil {
+		return 0, false
+	}
+	if hasTypeParam(t, make(map[types.Type]bool)) {
+		return 0, false
+	}
+	return sizes.Alignof(t), true
 }
 
 func containsSyncLocker(t types.Type, seen map[types.Type]bool) bool {
@@ -474,7 +486,7 @@ func checkLoopAppends(
 				diagnostic.SeverityWarn,
 				declPos,
 				fmt.Sprintf("slice %s appended inside loop without initial capacity", lhsVar.Name()),
-				fmt.Sprintf("Pre-allocate with make([]T, 0, len(...)) before the loop to avoid repeated reallocations"),
+				"Pre-allocate with make([]T, 0, len(...)) before the loop to avoid repeated reallocations",
 			)
 		}
 		return true
@@ -556,4 +568,142 @@ func inspectWithoutClosures(n ast.Node, fn func(ast.Node) bool) {
 		}
 		return fn(cur)
 	})
+}
+
+type structFieldLayout struct {
+	name    string
+	size    int64
+	align   int64
+	origIdx int
+}
+
+func checkStructAlignment(
+	pkg *packages.Package,
+	sizes types.Sizes,
+	cfg *Config,
+	stNode *ast.StructType,
+	add func(rule string, sev diagnostic.Severity, pos token.Pos, msg, suggestion string),
+) {
+	if pkg == nil || pkg.TypesInfo == nil || stNode == nil {
+		return
+	}
+	minSavings := cfg.MinAlignSavings
+	if minSavings <= 0 {
+		minSavings = 8
+	}
+
+	t := pkg.TypesInfo.TypeOf(stNode)
+	st, ok := isStructType(t)
+	if !ok || st.NumFields() < 2 {
+		return
+	}
+
+	curSize, ok := safeSizeof(sizes, st)
+	if !ok || curSize <= 0 {
+		return
+	}
+
+	fields := make([]structFieldLayout, 0, st.NumFields())
+	var maxAlign int64 = 1
+	var hasNonZero bool
+
+	for i := range st.NumFields() {
+		f := st.Field(i)
+		fSize, okS := safeSizeof(sizes, f.Type())
+		fAlign, okA := safeAlignof(sizes, f.Type())
+		if !okS || !okA {
+			return
+		}
+		if fAlign > maxAlign {
+			maxAlign = fAlign
+		}
+		if fSize > 0 {
+			hasNonZero = true
+		}
+		name := f.Name()
+		if f.Embedded() {
+			name = types.TypeString(f.Type(), func(p *types.Package) string {
+				if p == nil {
+					return ""
+				}
+				return p.Name()
+			})
+		}
+		fields = append(fields, structFieldLayout{
+			name:    name,
+			size:    fSize,
+			align:   fAlign,
+			origIdx: i,
+		})
+	}
+
+	if !hasNonZero {
+		return
+	}
+
+	// Place zero-sized fields first so they never force trailing padding,
+	// then sort non-zero fields by descending alignment and size.
+	slices.SortStableFunc(fields, func(a, b structFieldLayout) int {
+		aZero := a.size == 0
+		bZero := b.size == 0
+		if aZero != bZero {
+			if aZero {
+				return -1
+			}
+			return 1
+		}
+		if a.align != b.align {
+			if a.align > b.align {
+				return -1
+			}
+			return 1
+		}
+		if a.size != b.size {
+			if a.size > b.size {
+				return -1
+			}
+			return 1
+		}
+		if a.origIdx < b.origIdx {
+			return -1
+		}
+		if a.origIdx > b.origIdx {
+			return 1
+		}
+		return 0
+	})
+
+	var offset int64
+	order := make([]string, 0, len(fields))
+	for _, f := range fields {
+		order = append(order, f.name)
+		if f.size == 0 {
+			continue
+		}
+		offset = alignUp(offset, f.align) + f.size
+	}
+	optSize := alignUp(offset, maxAlign)
+	savings := curSize - optSize
+	if savings < minSavings {
+		return
+	}
+
+	add(
+		RuleStructAlignment,
+		diagnostic.SeverityInfo,
+		stNode.Struct,
+		fmt.Sprintf("struct uses %d bytes; reordering fields saves %d bytes (%d bytes optimal)", curSize, savings, optSize),
+		fmt.Sprintf("Reorder struct fields by alignment: %s", strings.Join(order, ", ")),
+	)
+}
+
+func alignUp(v, align int64) int64 {
+	if align <= 1 {
+		return v
+	}
+	rem := v % align
+	if rem == 0 {
+		return v
+	}
+	return v + (align - rem)
 }

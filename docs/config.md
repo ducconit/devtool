@@ -25,9 +25,34 @@ goperf:
   escape_all: false           # Tắt bộ lọc nhiễu của GP101 (hiện toàn bộ escapes)
   tests: false                # Quét thêm *_test.go
   max_struct_bytes: 64        # Ngưỡng cảnh báo GP001 (bytes)
+  min_align_savings: 8        # Ngưỡng tiết kiệm padding tối thiểu cho GP007 (bytes)
   disable_rules: []           # Danh sách rule bỏ qua, vd: ["GP004"]
   only_rules: []              # Nếu khác rỗng, chỉ chạy các rule trong danh sách
   severity: info              # Mức tối thiểu được in ra: info | warn | error
+
+gocheck:
+  tools: [gofmt, govet, gofix, golangci, govulncheck, goperf]
+  tests: false
+  escape: false
+  missing_tool: info          # info | skip | error khi thiếu tool ngoài
+  timeout_sec: 120
+
+gomap:
+  tests: false
+  unexported: false
+  deps: true
+  entrypoints: true
+  max_fields: 12
+  max_methods: 0
+
+profcheck:
+  bench: "."
+  bench_time: "1s"
+  top: 10
+  all_frames: false
+  warn_percent: 15.0
+  cpu_profile: ""
+  mem_profile: ""
 ```
 
 ## Thứ tự ưu tiên (Precedence)

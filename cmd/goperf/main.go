@@ -29,13 +29,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 
 	var (
-		flagSet        *flag.FlagSet
-		escapeFlag     bool
-		escapeAllFlag  bool
-		testsFlag      bool
-		maxStructBytes int64
-		severityFlag   string
-		disableRaw     string
+		flagSet         *flag.FlagSet
+		escapeFlag      bool
+		escapeAllFlag   bool
+		testsFlag       bool
+		maxStructBytes  int64
+		minAlignSavings int64
+		severityFlag    string
+		disableRaw      string
 	)
 
 	app := cli.App{
@@ -50,6 +51,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			fs.BoolVar(&escapeAllFlag, "escape-all", defaults.EscapeAll, "report all heap escapes without noise filtering (implies --escape)")
 			fs.BoolVar(&testsFlag, "tests", defaults.Tests, "include *_test.go files in analysis")
 			fs.Int64Var(&maxStructBytes, "max-struct-bytes", defaults.MaxStructBytes, "byte threshold for large struct copy warnings")
+			fs.Int64Var(&minAlignSavings, "min-align-savings", defaults.MinAlignSavings, "minimum byte savings for GP007 struct alignment hints")
 			fs.StringVar(&severityFlag, "severity", string(defaults.Severity), "minimum severity to report (info, warn, or error)")
 			fs.StringVar(&disableRaw, "disable-rule", "", "comma-separated rule IDs to disable (e.g. GP001,GP004)")
 		},
@@ -83,6 +85,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 						cfg.Tests = testsFlag
 					case "max-struct-bytes":
 						cfg.MaxStructBytes = maxStructBytes
+					case "min-align-savings":
+						cfg.MinAlignSavings = minAlignSavings
 					case "severity":
 						cfg.Severity = diagnostic.Severity(severityFlag)
 					case "disable-rule":
@@ -96,6 +100,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			}
 			if cfg.MaxStructBytes < 0 {
 				_, _ = fmt.Fprintf(stderr, "goperf: invalid max-struct-bytes %d: must be >= 0\n", cfg.MaxStructBytes)
+				return cli.ExitError
+			}
+			if cfg.MinAlignSavings < 0 {
+				_, _ = fmt.Fprintf(stderr, "goperf: invalid min-align-savings %d: must be >= 0\n", cfg.MinAlignSavings)
 				return cli.ExitError
 			}
 			if _, sevErr := diagnostic.ParseSeverity(string(cfg.Severity)); sevErr != nil {

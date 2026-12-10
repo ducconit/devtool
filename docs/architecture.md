@@ -12,14 +12,16 @@ go install github.com/ducconit/devtool/cmd/<tên-công-cụ>@<version>
 .
 ├── .devtool.yml          # Cấu hình dùng chung giữa các công cụ (mỗi tool 1 key riêng)
 ├── cmd/
-│   └── <tool>/           # Entrypoint tối giản (package main), gắn CLI + config + logic
+│   └── <tool>/           # Entrypoint tối giản (goperf, gocheck, gomap, profcheck)
 ├── docs/                 # Tài liệu kiến trúc, cấu hình và hướng dẫn sử dụng công cụ
 ├── internal/
 │   ├── cli/              # Router CLI nhẹ trên stdlib flag.FlagSet
 │   ├── config/           # Cơ chế tìm .devtool.yml và decode section theo từng tool
 │   ├── diagnostic/       # Chuẩn Finding, Severity, Summary, Report dùng chung
+│   ├── glob/             # Matcher ** glob cho global.exclude
+│   ├── goload/           # Loader go/packages dùng chung và lọc file theo exclude
 │   ├── reporter/         # Formatter text & json dùng chung
-│   └── <tool>/           # Logic lõi của từng công cụ
+│   └── <tool>/           # Logic lõi của từng công cụ (goperf, gocheck, gomap, profcheck)
 └── skills/
     ├── embed.go          # Nhúng */SKILL.md vào binary bằng //go:embed
     └── <tool>/SKILL.md   # Tài liệu vận hành công cụ cho AI coding agents

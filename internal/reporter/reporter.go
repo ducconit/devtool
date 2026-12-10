@@ -1,7 +1,8 @@
 package reporter
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -40,10 +41,11 @@ func Write(w io.Writer, format Format, report *diagnostic.Report) error {
 	}
 	switch format {
 	case FormatJSON:
-		enc := json.NewEncoder(w)
-		enc.SetIndent("", "  ")
-		if err := enc.Encode(report); err != nil {
+		if err := json.MarshalWrite(w, report, jsontext.WithIndent("  ")); err != nil {
 			return fmt.Errorf("encode json report: %w", err)
+		}
+		if _, err := io.WriteString(w, "\n"); err != nil {
+			return fmt.Errorf("encode json report newline: %w", err)
 		}
 		return nil
 	case FormatText:

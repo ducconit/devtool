@@ -8,10 +8,13 @@ Bộ công cụ dòng lệnh (CLI) viết bằng Go (`github.com/ducconit/devtoo
 go install github.com/ducconit/devtool/cmd/<tên-công-cụ>@<version>
 ```
 
-Ví dụ cài `goperf`:
+Ví dụ cài từng công cụ:
 
 ```bash
 go install github.com/ducconit/devtool/cmd/goperf@latest
+go install github.com/ducconit/devtool/cmd/gocheck@latest
+go install github.com/ducconit/devtool/cmd/gomap@latest
+go install github.com/ducconit/devtool/cmd/profcheck@latest
 ```
 
 ## Cấu trúc dự án
@@ -20,50 +23,84 @@ go install github.com/ducconit/devtool/cmd/goperf@latest
 .
 ├── .devtool.yml          # File cấu hình dùng chung (mỗi công cụ 1 key riêng + global)
 ├── cmd/
-│   └── goperf/           # CLI phân tích hiệu năng & tài nguyên code Go
+│   ├── goperf/           # CLI phân tích hiệu năng & tài nguyên code Go
+│   ├── gocheck/          # CLI điều phối gofmt, go vet, golangci-lint, govulncheck, goperf
+│   ├── gomap/            # CLI xuất bản đồ kiến trúc Go siêu gọn cho AI agent
+│   └── profcheck/        # CLI chạy benchmark & lọc nhiễu pprof theo file:line
 ├── docs/
 │   ├── architecture.md   # Kiến trúc tổng thể & hướng dẫn thêm tool mới
 │   ├── config.md         # Quy ước cấu hình dùng chung .devtool.yml
-│   └── goperf.md         # Tài liệu chi tiết rule & cách dùng goperf
+│   ├── goperf.md         # Tài liệu chi tiết rule & cách dùng goperf
+│   ├── gocheck.md        # Tài liệu điều phối các công cụ kiểm tra Go
+│   ├── gomap.md          # Tài liệu xuất bản đồ kiến trúc cho LLM
+│   └── profcheck.md      # Tài liệu phân tích benchmark & pprof
 ├── internal/
 │   ├── cli/              # Router CLI nhẹ trên stdlib flag.FlagSet
 │   ├── config/           # Đọc & decode .devtool.yml theo từng key công cụ
 │   ├── diagnostic/       # Kiểu dữ liệu Finding, Severity, Report
-│   ├── goperf/           # Engine phân tích tĩnh GP001-GP006 & escape analysis GP101
-│   └── reporter/         # Formatter đầu ra text & json
+│   ├── glob/             # Glob matcher hỗ trợ ** dùng chung
+│   ├── goload/           # Loader go/packages & lọc global.exclude dùng chung
+│   ├── reporter/         # Formatter đầu ra text & json
+│   ├── goperf/           # Engine phân tích tĩnh GP001-GP007 & escape analysis GP101
+│   ├── gocheck/          # Orchestrator & parser cho tool cộng đồng
+│   ├── gomap/            # Bộ trích xuất AST/type & formatter Markdown/JSON
+│   └── profcheck/        # Trình chạy go test -bench & parser pprof -top -lines
 ├── skills/
-│   ├── embed.go          # Nhúng SKILL.md vào binary để chạy `<tool> skill`
-│   └── goperf/SKILL.md   # Hướng dẫn sử dụng goperf dành cho AI agent
+│   ├── embed.go          # Nhúng */SKILL.md vào binary để chạy `<tool> skill`
+│   ├── goperf/SKILL.md
+│   ├── gocheck/SKILL.md
+│   ├── gomap/SKILL.md
+│   └── profcheck/SKILL.md
 ├── AGENTS.md
 └── README.md
 ```
 
-## Công cụ hiện có
+## Các công cụ hiện có
 
-### `goperf` (`./cmd/goperf`)
-
-Phân tích code Go để phát hiện các mẫu code chưa tối ưu tốc độ hoặc tốn tài nguyên bộ nhớ (copy struct lớn theo value, trộn lẫn pointer/value receiver, slice chưa pre-allocate, nối chuỗi trong vòng lặp, `defer` trong vòng lặp, copy `sync.*`, và compiler heap escape).
+### 1. `goperf` (`./cmd/goperf`)
+Phân tích tĩnh hiệu năng & bộ nhớ (`GP001`–`GP007`, gồm struct padding alignment) và compiler escape analysis (`--escape` / `GP101`).
 
 ```bash
-# Kiểm tra nhanh (phân tích tĩnh, mặc định)
 goperf ./...
-
-# Xuất JSON cho AI agent / CI
-goperf --format json ./...
-
-# Bật thêm compiler escape analysis (-gcflags="-m=2") có lọc nhiễu
-goperf --escape ./...
-
-# Xem tài liệu SKILL.md nhúng sẵn trong binary
+goperf --format json --escape ./...
 goperf skill
+```
+
+### 2. `gocheck` (`./cmd/gocheck`)
+Điều phối song song `gofmt`, `go vet`, `go tool fix` (chỉ đọc, không tự sửa code), `golangci-lint`, `govulncheck` và `goperf` (chạy trực tiếp in-process), chuẩn hóa mọi chẩn đoán về một JSON/text `Report` duy nhất.
+
+```bash
+gocheck ./...
+gocheck --format json ./...
+gocheck --missing-tool error ./...
+```
+
+### 3. `gomap` (`./cmd/gomap`)
+Tạo bản đồ kiến trúc Go gọn nhẹ (package graph, entrypoints, interface, struct và các interface đang implement, bỏ body hàm) để AI agent nắm ngữ cảnh nhanh và tiết kiệm token.
+
+```bash
+gomap ./...
+gomap --format json ./...
+gomap --unexported ./internal/...
+```
+
+### 4. `profcheck` (`./cmd/profcheck`)
+Chạy `go test -bench -benchmem` (hoặc đọc `--cpu` / `--mem` có sẵn), chạy `go tool pprof -top -lines` và lọc bỏ nhiễu `runtime.*`/`testing.*` để chỉ ra Top N hotspot (`PC001`–`PC003`) kèm `file:line`.
+
+```bash
+profcheck ./...
+profcheck --bench BenchmarkParse --benchtime 500ms ./internal/...
+profcheck --cpu cpu.pprof --mem mem.pprof --format json
 ```
 
 ## Tài liệu chi tiết
 
 - [Kiến trúc & hướng dẫn mở rộng](./docs/architecture.md)
 - [Cấu hình dùng chung `.devtool.yml`](./docs/config.md)
-- [Hướng dẫn sử dụng & bộ rule `goperf`](./docs/goperf.md)
-- [Agent Skill cho `goperf`](./skills/goperf/SKILL.md)
+- [Hướng dẫn `goperf`](./docs/goperf.md) · [Skill](./skills/goperf/SKILL.md)
+- [Hướng dẫn `gocheck`](./docs/gocheck.md) · [Skill](./skills/gocheck/SKILL.md)
+- [Hướng dẫn `gomap`](./docs/gomap.md) · [Skill](./skills/gomap/SKILL.md)
+- [Hướng dẫn `profcheck`](./docs/profcheck.md) · [Skill](./skills/profcheck/SKILL.md)
 
 ## Cấu hình dùng chung (`.devtool.yml`)
 
@@ -82,7 +119,32 @@ goperf:
   escape_all: false
   tests: false
   max_struct_bytes: 64
+  min_align_savings: 8
   disable_rules: []
   only_rules: []
   severity: info
+
+gocheck:
+  tools: [gofmt, govet, gofix, golangci, govulncheck, goperf]
+  tests: false
+  escape: false
+  missing_tool: info
+  timeout_sec: 120
+
+gomap:
+  tests: false
+  unexported: false
+  deps: true
+  entrypoints: true
+  max_fields: 12
+  max_methods: 0
+
+profcheck:
+  bench: "."
+  bench_time: "1s"
+  top: 10
+  all_frames: false
+  warn_percent: 15.0
+  cpu_profile: ""
+  mem_profile: ""
 ```

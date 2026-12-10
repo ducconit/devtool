@@ -5,71 +5,21 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
-	"path/filepath"
-	"strings"
 
 	"golang.org/x/tools/go/packages"
 
 	"github.com/ducconit/devtool/internal/config"
 	"github.com/ducconit/devtool/internal/diagnostic"
+	"github.com/ducconit/devtool/internal/goload"
 	"github.com/ducconit/devtool/internal/reporter"
 )
 
 // LoadedTarget holds loaded Go packages and their base working directory.
-type LoadedTarget struct {
-	WorkDir  string
-	Packages []*packages.Package
-}
+type LoadedTarget = goload.Target
 
 // Load resolves and type-checks Go packages for the given directory and patterns.
 func Load(ctx context.Context, dir string, patterns []string, includeTests bool) (*LoadedTarget, error) {
-	if len(patterns) == 0 {
-		patterns = []string{"./..."}
-	}
-	absDir, err := filepath.Abs(dir)
-	if err != nil {
-		return nil, fmt.Errorf("resolve target directory %q: %w", dir, err)
-	}
-
-	mode := packages.NeedName |
-		packages.NeedFiles |
-		packages.NeedCompiledGoFiles |
-		packages.NeedImports |
-		packages.NeedTypes |
-		packages.NeedTypesSizes |
-		packages.NeedSyntax |
-		packages.NeedTypesInfo |
-		packages.NeedModule
-
-	cfg := &packages.Config{
-		Context: ctx,
-		Dir:     absDir,
-		Mode:    mode,
-		Tests:   includeTests,
-	}
-
-	pkgs, err := packages.Load(cfg, patterns...)
-	if err != nil {
-		return nil, fmt.Errorf("load go packages: %w", err)
-	}
-	if len(pkgs) == 0 {
-		return nil, fmt.Errorf("no go packages matched %v", patterns)
-	}
-
-	var loadErrs []string
-	for _, pkg := range pkgs {
-		for _, pkgErr := range pkg.Errors {
-			loadErrs = append(loadErrs, pkgErr.Error())
-		}
-	}
-	if len(loadErrs) > 0 {
-		return nil, fmt.Errorf("go package errors:\n%s", strings.Join(loadErrs, "\n"))
-	}
-
-	return &LoadedTarget{
-		WorkDir:  absDir,
-		Packages: pkgs,
-	}, nil
+	return goload.Load(ctx, dir, patterns, includeTests, goload.DefaultMode)
 }
 
 // AnalyzeStatic runs static rules GP001-GP006 across non-excluded Go files in target.
@@ -148,6 +98,8 @@ func AnalyzeStatic(target *LoadedTarget, global config.GlobalConfig, cfg *Config
 					checkLoopBodyRules(pkg, node.Body, add)
 				case *ast.ForStmt:
 					checkLoopBodyRules(pkg, node.Body, add)
+				case *ast.StructType:
+					checkStructAlignment(pkg, sizes, cfg, node, add)
 				}
 				return true
 			})
@@ -158,20 +110,5 @@ func AnalyzeStatic(target *LoadedTarget, global config.GlobalConfig, cfg *Config
 }
 
 func filterPackageFiles(workDir string, pkg *packages.Package, excludes []string, includeTests bool) []*ast.File {
-	files := make([]*ast.File, 0, len(pkg.Syntax))
-	for _, f := range pkg.Syntax {
-		pos := pkg.Fset.Position(f.Pos())
-		if !pos.IsValid() {
-			continue
-		}
-		if !includeTests && strings.HasSuffix(pos.Filename, "_test.go") {
-			continue
-		}
-		rel := reporter.RelativePath(workDir, pos.Filename)
-		if MatchAnyGlob(excludes, rel) {
-			continue
-		}
-		files = append(files, f)
-	}
-	return files
+	return goload.FilterPackageFiles(workDir, pkg, excludes, includeTests)
 }

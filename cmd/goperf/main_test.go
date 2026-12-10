@@ -2,7 +2,7 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -108,6 +108,32 @@ func TestCLIExitCodes(t *testing.T) {
 		code2, _, _ := runBinary(t, bin, cleanDir, "--format", "xml", "./...")
 		if code2 != 2 {
 			t.Fatalf("invalid format code = %d, want 2", code2)
+		}
+
+		code3, _, _ := runBinary(t, bin, cleanDir, "--min-align-savings", "-1", "./...")
+		if code3 != 2 {
+			t.Fatalf("negative min-align-savings code = %d, want 2", code3)
+		}
+	})
+
+	t.Run("min-align-savings flag overrides default", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/aligncli\n\ngo 1.27.3\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte("package aligncli\n\ntype S struct{ a bool; b int64; c bool }\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		code, stdout, stderr := runBinary(t, bin, dir, "--format", "json", "--min-align-savings", "16", "./...")
+		if code != 0 {
+			t.Fatalf("code = %d, want 0 (stderr: %s)", code, stderr)
+		}
+		var rep diagnostic.Report
+		if err := json.Unmarshal([]byte(stdout), &rep); err != nil {
+			t.Fatalf("invalid json: %v\n%s", err, stdout)
+		}
+		if rep.Summary.Total != 0 {
+			t.Fatalf("expected 0 findings with --min-align-savings 16, got %+v", rep.Findings)
 		}
 	})
 
